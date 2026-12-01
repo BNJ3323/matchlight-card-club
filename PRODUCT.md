@@ -33,7 +33,7 @@ The application is a web project built and presented for a CDA evaluation. It sh
 Use an original working title and identity. Football-card collecting is the genre reference, not permission to use third-party branding or artwork.
 
 ## Evidence on Hand
-Premier League, Ligue 1, and La Liga squad entries are derived from OpenFootballBase-Data release 1.30.0, sourced from Wikipedia (CC BY-SA 4.0) and Wikidata (CC0). The 2026/27 roster is an in-progress snapshot. Gameplay ratings, rarity, and attributes are generated for this project; no official card images or logos are included. Pack animations stage the five pulls in ascending rarity and adapt their light and reveal to the rarest card.
+Premier League, Ligue 1, and La Liga squad entries are derived from OpenFootballBase-Data release 1.30.0, sourced from Wikipedia (CC BY-SA 4.0) and Wikidata (CC0). The 2026/27 roster is an in-progress snapshot. Gameplay ratings, rarity, and attributes are generated for this project; no official card images or logos are included. Pack animations stage the three pulls in ascending rarity and adapt their light and reveal to the rarest card.
 
 ## Product Principles
 - Make the end-to-end game demonstrable without setup beyond running the web app.

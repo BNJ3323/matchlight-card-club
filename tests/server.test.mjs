@@ -33,7 +33,7 @@ test("the local app reports that Supabase authentication is disabled by default"
   assert.deepEqual(await response.json(), { enabled: false });
 });
 
-test("pack opening debits credits and persists the five pulls", async () => {
+test("pack opening debits credits and persists the three pulls", async () => {
   const { baseUrl } = await startTestServer();
   const initial = await (await fetch(`${baseUrl}/api/state`)).json();
   assert.equal(initial.credits, 1200);
@@ -42,7 +42,7 @@ test("pack opening debits credits and persists the five pulls", async () => {
   const response = await fetch(`${baseUrl}/api/packs/open`, { method: "POST" });
   assert.equal(response.status, 201);
   const opened = await response.json();
-  assert.equal(opened.cards.length, 5);
+  assert.equal(opened.cards.length, 3);
   assert.equal(opened.cards.every((card) =>
     card.id.startsWith("pl-") || card.id.startsWith("l1-") || card.id.startsWith("es-")
   ), true);
@@ -52,8 +52,8 @@ test("pack opening debits credits and persists the five pulls", async () => {
     fetch(`${baseUrl}/api/state`).then((result) => result.json()),
     fetch(`${baseUrl}/api/collection`).then((result) => result.json())
   ]);
-  assert.equal(state.collectionCount, 5);
-  assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 5);
+  assert.equal(state.collectionCount, 3);
+  assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 3);
 });
 
 test("five free packs reset daily and do not replace credit packs", async () => {
@@ -83,7 +83,7 @@ test("five free packs reset daily and do not replace credit packs", async () => 
   const dailyState = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
   assert.equal(dailyState.dailyPacksRemaining, 0);
   assert.equal(dailyState.credits, 1200);
-  assert.equal(dailyState.collectionCount, 25);
+  assert.equal(dailyState.collectionCount, 15);
 
   const paidResponse = await fetch(`${baseUrl}/api/packs/open`, {
     method: "POST",
@@ -121,7 +121,7 @@ test("Ligue 1 cards are seeded and can supply packs", async () => {
   const response = await fetch(`${baseUrl}/api/packs/open`, { method: "POST" });
   assert.equal(response.status, 201);
   const opened = await response.json();
-  assert.equal(opened.cards.length, 5);
+  assert.equal(opened.cards.length, 3);
   assert.equal(opened.cards.every((card) => card.id.startsWith("l1-")), true);
 });
 
@@ -134,7 +134,7 @@ test("La Liga cards are seeded and can supply packs", async () => {
   const response = await fetch(`${baseUrl}/api/packs/open`, { method: "POST" });
   assert.equal(response.status, 201);
   const opened = await response.json();
-  assert.equal(opened.cards.length, 5);
+  assert.equal(opened.cards.length, 3);
   assert.equal(opened.cards.every((card) => card.id.startsWith("es-") && card.league === "La Liga"), true);
 });
 
@@ -291,7 +291,7 @@ test("legacy fictional starter cards are removed without resetting real club sta
   });
   assert.equal(imported.status, 201);
   first.db.prepare("INSERT INTO collection_cards (account_id, card_id, pack_id) VALUES ('demo-club', ?, ?)").run(demoCard.id, pack.packId);
-  first.db.prepare("INSERT INTO pack_cards (pack_id, card_id, slot) VALUES (?, ?, 6)").run(pack.packId, demoCard.id);
+  first.db.prepare("INSERT INTO pack_cards (pack_id, card_id, slot) VALUES (?, ?, 4)").run(pack.packId, demoCard.id);
 
   const trackedIndex = running.findIndex((app) => app.db === first.db);
   running.splice(trackedIndex, 1);
@@ -304,7 +304,7 @@ test("legacy fictional starter cards are removed without resetting real club sta
   const baseUrl = `http://127.0.0.1:${app.server.address().port}`;
   const state = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
   assert.equal(state.credits, 850);
-  assert.equal(state.collectionCount, 5);
+  assert.equal(state.collectionCount, 3);
   assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE player_id = 'lina-sol'").get().count, 0);
   assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM pack_cards WHERE card_id = 'lina-sol-spotlight'").get().count, 0);
 });
@@ -386,8 +386,8 @@ test("roster profile upgrades refresh card data without resetting the wallet or 
     .cards.find((card) => card.id === keeper.id);
   const refreshed = app.db.prepare("SELECT rarity, pace FROM cards WHERE id = ?").get(keeper.id);
   assert.equal(state.credits, 850);
-  assert.equal(state.collectionCount, 5);
-  assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 5);
+  assert.equal(state.collectionCount, 3);
+  assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 3);
   assert.equal(refreshed.rarity, sourceCard.rarity);
   assert.equal(refreshed.pace, sourceCard.stats.speed);
 });
@@ -410,6 +410,6 @@ test("wallet and collection survive reopening the SQLite database", async () => 
     fetch(`${baseUrl}/api/collection`).then((response) => response.json())
   ]);
   assert.equal(state.credits, 850);
-  assert.equal(state.collectionCount, 5);
-  assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 5);
+  assert.equal(state.collectionCount, 3);
+  assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 3);
 });
