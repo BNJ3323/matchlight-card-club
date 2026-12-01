@@ -1,0 +1,16 @@
+{
+  "name": "matchlight-card-club",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Original football card collecting game with local SQLite and optional Supabase accounts.",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test",
+    "supabase:init": "node --env-file-if-exists=.env scripts/init-supabase.mjs",
+    "supabase:seed": "node --env-file-if-exists=.env scripts/seed-supabase-catalog.mjs",
+    "supabase:migrate": "node --env-file-if-exists=.env scripts/migrate-supabase.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

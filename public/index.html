@@ -1,0 +1,273 @@
+<!doctype html>
+<!--
+THESIS: A stadium light cue turns each pack opening into a rarity-weighted reveal, not a standard card grid.
+OWN-WORLD: Black cyclorama, cobalt-to-rose-to-day horizon, stencil caps, named cue rails, and matte stage surfaces.
+STORY: Open a pack, watch three sourced player identities emerge, then find those pulls in a persistent collection.
+FIRST VIEWPORT: A sealed pack sits in the cobalt horizon; the headline, wallet, open action, cue timeline, and collection navigation remain legible around it.
+FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (club overview, pack reveal, player detail); seed 0d3774b0.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#050811">
+    <meta name="description" content="Matchlight, un jeu de collection avec les effectifs historiques de Ligue 1, de Premier League et de La Liga, sans images ni logos officiels.">
+    <title>Matchlight — Club de cartes</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main class="boot-screen" id="bootScreen" aria-live="polite">
+      <span class="boot-mark" aria-hidden="true">M</span>
+      <p>La scène se prépare.</p>
+    </main>
+
+    <section class="auth-scene" id="authView" aria-labelledby="authHeading" hidden>
+      <img class="auth-cyclorama" src="/stadium-cyclorama.svg" alt="" aria-hidden="true">
+      <a class="wordmark auth-wordmark" href="/" aria-label="Matchlight, accueil">
+        <span class="wordmark-mark" aria-hidden="true">M</span>
+        <span>MATCHLIGHT</span>
+      </a>
+      <div class="auth-layout">
+        <div class="auth-introduction">
+          <p class="phase-label"><span class="live-dot"></span> TON CLUB, TES TIRAGES</p>
+          <h1 id="authHeading">Un club à ton nom.</h1>
+          <p>Connecte-toi pour retrouver tes crédits, tes packs du jour et chaque carte de ta collection.</p>
+        </div>
+        <form class="auth-form" id="authForm">
+          <p class="auth-mode-label" id="authModeLabel">ACCÈS AU CLUB</p>
+          <label for="authEmail">Adresse courriel</label>
+          <input id="authEmail" name="email" type="email" autocomplete="email" required maxlength="254">
+          <label for="authPassword">Mot de passe</label>
+          <input id="authPassword" name="password" type="password" autocomplete="current-password" required minlength="6" maxlength="128">
+          <button class="primary-button auth-submit" id="authSubmit" type="submit">Se connecter <span aria-hidden="true">↗</span></button>
+          <p class="auth-feedback" id="authFeedback" role="status" aria-live="polite"></p>
+          <p class="auth-switch-copy"><span id="authSwitchPrompt">Nouveau sur Matchlight ?</span>
+            <button class="text-button auth-switch" id="authSwitch" type="button">Créer un compte</button>
+          </p>
+          <p class="auth-security-note">Crédits, packs et collection restent séparés entre les comptes.</p>
+        </form>
+      </div>
+    </section>
+
+    <div class="app-shell" id="gameApp" hidden>
+      <header class="topbar">
+        <a class="wordmark" href="#pack" aria-label="Matchlight, accueil">
+          <span class="wordmark-mark" aria-hidden="true">M</span>
+          <span>MATCHLIGHT</span>
+        </a>
+        <p class="topbar-note">Ligue 1 + Premier League + La Liga · Notes simulées · Démo CDA</p>
+        <div class="wallet" aria-live="polite" aria-label="Crédits disponibles">
+          <span class="wallet-label">CRÉDITS</span>
+          <strong id="creditCount">—</strong>
+        </div>
+        <button class="logout-button" id="logoutButton" type="button" hidden>Déconnexion</button>
+      </header>
+
+      <div class="workspace">
+        <aside class="cue-rail" aria-label="Navigation principale">
+          <p class="rail-heading">TON CLUB</p>
+          <nav class="main-nav">
+            <button class="nav-button is-active" data-view="pack" aria-current="page">
+              <span class="nav-indicator" aria-hidden="true"></span>
+              <span>Le plateau</span>
+              <span class="nav-code">LX 01</span>
+            </button>
+            <button class="nav-button" data-view="collection">
+              <span class="nav-indicator" aria-hidden="true"></span>
+              <span>Collection</span>
+              <span class="nav-code" id="collectionNavCount">00</span>
+            </button>
+            <button class="nav-button" data-view="catalogue">
+              <span class="nav-indicator" aria-hidden="true"></span>
+              <span>Catalogue</span>
+              <span class="nav-code">JSON</span>
+            </button>
+          </nav>
+
+          <div class="rail-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <div>
+              <span class="rail-heading">ÉTAT DU CLUB</span>
+              <strong>SOUS LES PROJECTEURS</strong>
+            </div>
+          </div>
+          <p class="rail-footnote">Trois championnats, sans images ni logos officiels.</p>
+        </aside>
+
+        <main class="main-content">
+          <section class="view is-visible" id="packView" data-view-panel="pack" aria-labelledby="packHeading">
+            <div class="stage-scene">
+              <img class="cyclorama-art" src="/stadium-cyclorama.svg" alt="" aria-hidden="true">
+
+              <div class="stage-headline">
+                <p class="phase-label"><span class="live-dot"></span> CUE EN COURS <strong id="currentCue">LX 001 · NOIR</strong></p>
+                <h1 id="packHeading">Une nouvelle équipe sort de l’ombre.</h1>
+                <p class="stage-copy">Trois joueurs de Ligue 1, de Premier League ou de La Liga. Leur rareté donne le ton de l’ouverture.</p>
+                <div class="pack-actions" id="packActions" role="group" aria-label="Choisir le pack à ouvrir" aria-busy="false">
+                  <button class="primary-button daily-pack-button" id="openDailyPackButton" disabled aria-describedby="packEconomyNote">
+                    <span>Pack gratuit</span><span class="button-arrow" aria-hidden="true">↗</span>
+                    <span class="button-cost" id="dailyPacksCount" aria-live="polite" aria-atomic="true">5 RESTANTS</span>
+                  </button>
+                  <button class="secondary-button paid-pack-button" id="openPackButton" disabled aria-describedby="packEconomyNote">
+                    <span class="paid-pack-label">Pack supplémentaire</span><span class="button-cost">350 CR</span>
+                  </button>
+                </div>
+                <p class="pack-economy-note" id="packEconomyNote">5 packs gratuits par jour ; les packs supplémentaires coûtent 350 crédits.</p>
+                <p class="stage-note">Pack découverte · notes et attributs de jeu fictifs</p>
+              </div>
+
+              <div class="pack-object" id="packObject" role="img" aria-label="Pack de cartes encore fermé">
+                <div class="pack-rim"></div>
+                <div class="pack-seam" aria-hidden="true"></div>
+                <div class="pack-wordmark">MATCHLIGHT</div>
+                <div class="pack-seal">SCELLÉ · 3 CARTES</div>
+                <div class="pack-emblem" aria-hidden="true">
+                  <span></span><span></span><span></span>
+                </div>
+                <div class="pack-title">NIGHT<br>SHIFT</div>
+                <div class="pack-footer"><span>3 JOUEURS</span><span>01 / 01</span></div>
+                <div class="pack-glint" aria-hidden="true"></div>
+                <div class="pack-flash" aria-hidden="true"></div>
+                <div class="pack-flap pack-flap-top" aria-hidden="true"></div>
+                <div class="pack-flap pack-flap-bottom" aria-hidden="true"></div>
+              </div>
+
+              <div class="stage-aside">
+                <span>COLLECTION</span>
+                <strong id="collectionCount">—</strong>
+                <span>CARTES EN CLUB</span>
+              </div>
+
+              <div class="cue-timeline" aria-label="Étapes de la révélation">
+                <div class="cue-track" aria-hidden="true"><span id="cueProgress"></span></div>
+                <ol class="cue-stops">
+                  <li class="is-current" data-cue="0"><span>LX 001</span><strong>NOIR</strong></li>
+                  <li data-cue="1"><span>LX 127</span><strong>COBALT</strong></li>
+                  <li data-cue="2"><span>LX 263</span><strong>ROSE</strong></li>
+                  <li data-cue="3"><span>LX 389</span><strong>AURORE</strong></li>
+                  <li data-cue="4"><span>LX 455</span><strong>JOUR</strong></li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="reveal-section" id="revealSection" hidden>
+              <div class="section-heading">
+                <div>
+                  <p class="section-overline">NOUVEAUX JOUEURS · PACK <span id="packIdLabel">—</span></p>
+                  <h2>La lumière tombe sur eux.</h2>
+                </div>
+                <button class="text-button" id="revealCollectionButton">Voir ma collection <span aria-hidden="true">↗</span></button>
+              </div>
+              <div class="card-stage" id="revealedCards" aria-live="polite"></div>
+            </div>
+          </section>
+
+          <section class="view" id="collectionView" data-view-panel="collection" aria-labelledby="collectionHeading" hidden>
+            <div class="subpage-header">
+              <div class="subpage-title">
+                <p class="phase-label"><span class="live-dot"></span> ARCHIVE DU CLUB</p>
+                <h1 id="collectionHeading">Chaque tirage reste.</h1>
+                <p class="subpage-copy">Tes cartes et tes doublons sont conservés dans le club.</p>
+              </div>
+              <div class="collection-total"><strong id="collectionTotal">0</strong><span>cartes en collection</span></div>
+            </div>
+            <div class="filters">
+              <label class="search-field">
+                <span class="sr-only">Rechercher une carte</span>
+                <span aria-hidden="true">⌕</span>
+                <input id="collectionSearch" type="search" placeholder="Joueur, club ou saison" autocomplete="off">
+              </label>
+              <label class="filter-label"><span class="sr-only">Filtrer par poste</span>
+                <select id="positionFilter">
+                  <option value="">Tous les postes</option><option>GK</option><option>DF</option><option>MF</option><option>FW</option><option>UNK</option><option>CB</option><option>LB</option><option>RB</option><option>CDM</option><option>CM</option><option>CAM</option><option>LW</option><option>RW</option><option>ST</option>
+                </select>
+              </label>
+              <label class="filter-label"><span class="sr-only">Filtrer par rareté</span>
+                <select id="rarityFilter">
+                  <option value="">Toutes les raretés</option><option value="COMMON">Fondation</option><option value="RARE">Rare</option><option value="ELITE">Projecteur</option>
+                </select>
+              </label>
+            </div>
+            <div class="collection-grid" id="collectionGrid"></div>
+            <p class="empty-state" id="collectionEmpty" hidden>Aucune carte ici pour l’instant. Ouvre un pack pour éclairer la collection.</p>
+          </section>
+
+          <section class="view detail-view" id="playerDetail" data-view-panel="detail" aria-labelledby="detailName" hidden>
+            <div class="player-detail">
+              <button class="detail-back" id="detailBackButton"><span aria-hidden="true">←</span> Retour à la collection</button>
+              <div class="detail-layout">
+                <div class="detail-card" id="detailCard">
+                  <div class="detail-card-top"><strong id="detailRating">—</strong><span id="detailPosition">—</span></div>
+                  <div class="detail-portrait" id="detailPortrait" aria-hidden="true"><span></span></div>
+                  <div class="detail-card-bottom"><strong id="detailCardName">—</strong><span id="detailRarity">—</span></div>
+                </div>
+                <div class="detail-copy">
+                  <p class="section-overline" id="detailEdition">—</p>
+                  <h2 id="detailName">—</h2>
+                  <p class="detail-meta" id="detailMeta">—</p>
+                  <dl class="detail-stats" id="detailStats"></dl>
+                  <p class="game-data-note">Notes et attributs générés. La rareté est une estimation de jeu, pas une mesure officielle de popularité.</p>
+                  <p class="detail-ownership" id="detailOwnership">—</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="view" id="catalogueView" data-view-panel="catalogue" aria-labelledby="catalogueHeading" hidden>
+            <div class="subpage-header">
+              <div class="subpage-title">
+                <p class="phase-label"><span class="live-dot"></span> LIGUE 1 · PREMIER LEAGUE · LA LIGA</p>
+                <h1 id="catalogueHeading">Trois ligues, onze saisons.</h1>
+                <p class="subpage-copy">Effectifs de 2016/17 à 2026/27, dernière saison en cours. Notes fictives ; rareté estimée selon la présence en saisons et la meilleure note. Chaque ligne ouvre une fiche.</p>
+              </div>
+              <button class="secondary-button" id="exportCatalogButton">Exporter le catalogue <span aria-hidden="true">↓</span></button>
+            </div>
+            <div class="catalogue-workbench">
+              <div class="import-console">
+                <div class="console-topline"><span>IMPORT LOCAL</span><span class="console-led"></span></div>
+                <h2>Charge de nouvelles cartes.</h2>
+                <p>Les cartes du fichier sont validées puis ajoutées au catalogue. Un identifiant existant met à jour sa carte.</p>
+                <label class="file-drop" for="catalogFile">
+                  <span class="upload-mark" aria-hidden="true">↑</span>
+                  <strong>Choisir un fichier JSON</strong>
+                  <span>Format <code>{ "cards": [...] }</code> · jusqu’à 20 000 cartes · limite 16 Mo</span>
+                </label>
+                <input class="sr-only" id="catalogFile" type="file" accept=".json,application/json">
+                <p class="import-feedback" id="importFeedback" role="status"></p>
+              </div>
+              <aside class="schema-note">
+                <h3>Un modèle ouvert.</h3>
+                <p>Chaque fiche relie un joueur, un club, une saison, un poste, une rareté et six attributs de jeu fictifs.</p>
+                <dl>
+                  <div><dt>ENTITÉS</dt><dd>Joueurs · clubs · cartes</dd></div>
+                  <div><dt>COLLECTION</dt><dd>Tirages et doublons conservés</dd></div>
+                  <div><dt>MODÈLE VIERGE</dt><dd><code>data/demo-cards.json</code></dd></div>
+                </dl>
+                <button class="text-button" id="downloadTemplateButton">Télécharger le modèle <span aria-hidden="true">↗</span></button>
+              </aside>
+            </div>
+            <p class="catalogue-provenance">
+              Effectifs Ligue 1, Premier League et La Liga : <a href="https://github.com/florentfougeres/OpenFootballBase-Data/releases/tag/data-1.30.0" target="_blank" rel="noreferrer">OpenFootballBase-Data 1.30.0</a>,
+              fondé sur Wikipedia (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>) et Wikidata (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noreferrer">CC0</a>).
+              Aucune image ni aucun logo officiel.
+            </p>
+            <div class="catalogue-list-header">
+              <h2>Cartes disponibles</h2>
+              <label class="search-field catalogue-search">
+                <span class="sr-only">Rechercher un joueur, un club ou une saison</span>
+                <span aria-hidden="true">⌕</span>
+                <input id="catalogueSearch" type="search" placeholder="Joueur, club ou saison" autocomplete="off">
+              </label>
+              <span id="catalogueCount">—</span>
+            </div>
+            <p class="catalogue-result-note" id="catalogueResultNote" aria-live="polite"></p>
+            <div class="catalogue-list" id="catalogueList"></div>
+            <button class="secondary-button catalogue-more-button" id="catalogueMoreButton" hidden>Afficher plus</button>
+          </section>
+          <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

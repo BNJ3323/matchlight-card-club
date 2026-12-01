@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+node_modules/
+data/matchlight.sqlite
+data/matchlight.sqlite-shm
+data/matchlight.sqlite-wal
+.impeccable/

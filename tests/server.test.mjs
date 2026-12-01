@@ -1,0 +1,415 @@
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { createAppServer } from "../server.mjs";
+
+const running = [];
+
+async function startTestServer() {
+  const directory = mkdtempSync(join(tmpdir(), "matchlight-test-"));
+  const app = createAppServer({ dbPath: join(directory, "test.sqlite") });
+  await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
+  const address = app.server.address();
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+  running.push({ ...app, directory });
+  return { ...app, baseUrl, directory };
+}
+
+afterEach(async () => {
+  for (const app of running.splice(0)) {
+    await new Promise((resolve) => app.server.close(resolve));
+    app.db.close();
+    rmSync(app.directory, { recursive: true, force: true });
+  }
+});
+
+test("the local app reports that Supabase authentication is disabled by default", async () => {
+  const { baseUrl } = await startTestServer();
+  const response = await fetch(`${baseUrl}/api/auth/config`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { enabled: false });
+});
+
+test("pack opening debits credits and persists the three pulls", async () => {
+  const { baseUrl } = await startTestServer();
+  const initial = await (await fetch(`${baseUrl}/api/state`)).json();
+  assert.equal(initial.credits, 1200);
+  assert.equal(initial.collectionCount, 0);
+
+  const response = await fetch(`${baseUrl}/api/packs/open`, { method: "POST" });
+  assert.equal(response.status, 201);
+  const opened = await response.json();
+  assert.equal(opened.cards.length, 3);
+  assert.equal(opened.cards.every((card) =>
+    card.id.startsWith("pl-") || card.id.startsWith("l1-") || card.id.startsWith("es-")
+  ), true);
+  assert.equal(opened.credits, 850);
+
+  const [state, collection] = await Promise.all([
+    fetch(`${baseUrl}/api/state`).then((result) => result.json()),
+    fetch(`${baseUrl}/api/collection`).then((result) => result.json())
+  ]);
+  assert.equal(state.collectionCount, 3);
+  assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 3);
+});
+
+test("five free packs reset daily and do not replace credit packs", async () => {
+  const { baseUrl, db } = await startTestServer();
+  db.prepare("INSERT INTO daily_pack_usage (account_id, day_key, packs_opened) VALUES (?, ?, ?)")
+    .run("demo-club", "2000-01-01", 5);
+
+  const initial = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
+  assert.equal(initial.dailyPacksLimit, 5);
+  assert.equal(initial.dailyPacksRemaining, 5);
+
+  const freeResponses = await Promise.all(Array.from({ length: 6 }, () => fetch(`${baseUrl}/api/packs/open`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source: "daily" })
+  })));
+  const successfulFreePacks = freeResponses.filter((response) => response.status === 201);
+  const rejectedFreePack = freeResponses.find((response) => response.status === 409);
+  assert.equal(successfulFreePacks.length, 5);
+  assert.ok(rejectedFreePack);
+  assert.match((await rejectedFreePack.json()).error, /cinq packs gratuits/);
+
+  const openedFreePacks = await Promise.all(successfulFreePacks.map((response) => response.json()));
+  assert.equal(openedFreePacks.every((pack) => pack.source === "daily" && pack.cost === 0 && pack.credits === 1200), true);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM packs WHERE cost = 0").get().count, 5);
+
+  const dailyState = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
+  assert.equal(dailyState.dailyPacksRemaining, 0);
+  assert.equal(dailyState.credits, 1200);
+  assert.equal(dailyState.collectionCount, 15);
+
+  const paidResponse = await fetch(`${baseUrl}/api/packs/open`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source: "paid" })
+  });
+  assert.equal(paidResponse.status, 201);
+  const paidPack = await paidResponse.json();
+  assert.equal(paidPack.source, "paid");
+  assert.equal(paidPack.cost, 350);
+  assert.equal(paidPack.credits, 850);
+
+  const invalidSource = await fetch(`${baseUrl}/api/packs/open`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source: "bonus" })
+  });
+  assert.equal(invalidSource.status, 400);
+});
+
+test("Ligue 1 cards are seeded and can supply packs", async () => {
+  const { baseUrl, db } = await startTestServer();
+  const counts = db.prepare(`
+    SELECT
+      SUM(CASE WHEN id LIKE 'pl-%' THEN 1 ELSE 0 END) AS premierLeague,
+      SUM(CASE WHEN id LIKE 'l1-%' THEN 1 ELSE 0 END) AS ligue1,
+      SUM(CASE WHEN id LIKE 'es-%' THEN 1 ELSE 0 END) AS laLiga
+    FROM cards
+  `).get();
+  assert.equal(counts.premierLeague, 6734);
+  assert.equal(counts.ligue1, 6833);
+  assert.equal(counts.laLiga, 6326);
+
+  db.exec("DELETE FROM cards WHERE id LIKE 'pl-%' OR id LIKE 'es-%'");
+  const response = await fetch(`${baseUrl}/api/packs/open`, { method: "POST" });
+  assert.equal(response.status, 201);
+  const opened = await response.json();
+  assert.equal(opened.cards.length, 3);
+  assert.equal(opened.cards.every((card) => card.id.startsWith("l1-")), true);
+});
+
+test("La Liga cards are seeded and can supply packs", async () => {
+  const { baseUrl, db } = await startTestServer();
+  const count = db.prepare("SELECT COUNT(*) AS count FROM cards WHERE id LIKE 'es-%' AND edition LIKE 'La Liga - 2026/%'").get().count;
+  assert.ok(count > 0);
+
+  db.exec("DELETE FROM cards WHERE id NOT LIKE 'es-%'");
+  const response = await fetch(`${baseUrl}/api/packs/open`, { method: "POST" });
+  assert.equal(response.status, 201);
+  const opened = await response.json();
+  assert.equal(opened.cards.length, 3);
+  assert.equal(opened.cards.every((card) => card.id.startsWith("es-") && card.league === "La Liga"), true);
+});
+
+test("catalog import validates a batch and makes cards available to the pack loop", async () => {
+  const { baseUrl } = await startTestServer();
+  const validCard = {
+    id: "demo-import-card",
+    playerId: "demo-import-player",
+    name: "Demo Import",
+    nationality: "Test Coast",
+    position: "CM",
+    rating: 71,
+    rarity: "RARE",
+    clubId: "demo-import-club",
+    club: "Demo Import Club",
+    league: "Test Circuit",
+    edition: "Imported",
+    stats: { pace: 60, shooting: 60, passing: 70, dribbling: 65, defending: 55, physical: 62 }
+  };
+  const imported = await fetch(`${baseUrl}/api/catalog/import`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cards: [validCard] })
+  });
+  assert.equal(imported.status, 201);
+  assert.equal((await imported.json()).imported, 1);
+
+  const invalid = await fetch(`${baseUrl}/api/catalog/import`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cards: [{ ...validCard, id: "invalid-card", rating: 120 }] })
+  });
+  assert.equal(invalid.status, 400);
+  const catalog = await (await fetch(`${baseUrl}/api/catalog`)).json();
+  assert.equal(catalog.cards.some((card) => card.id === validCard.id), true);
+  assert.equal(catalog.cards.some((card) => card.id === "invalid-card"), false);
+});
+
+test("goalkeeper imports and catalog cards use FIFA-style attribute names", async () => {
+  const { baseUrl } = await startTestServer();
+  const keeper = {
+    id: "demo-import-goalkeeper",
+    playerId: "demo-import-goalkeeper",
+    name: "Demo Keeper",
+    nationality: "Test Coast",
+    position: "GK",
+    rating: 74,
+    rarity: "RARE",
+    clubId: "demo-import-club",
+    club: "Demo Import Club",
+    league: "Test Circuit",
+    edition: "Imported",
+    stats: { diving: 80, handling: 78, kicking: 64, reflexes: 84, speed: 47, positioning: 79 }
+  };
+  const imported = await fetch(`${baseUrl}/api/catalog/import`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cards: [keeper] })
+  });
+  assert.equal(imported.status, 201);
+
+  const result = await (await fetch(`${baseUrl}/api/catalog?search=Demo%20Keeper`)).json();
+  assert.deepEqual(result.cards[0].stats, keeper.stats);
+});
+
+test("roster rarity follows the shared player popularity tier and goalkeeper stats are semantic", async () => {
+  const paths = [
+    "../data/premier-league-rosters-2016-2027.json",
+    "../data/ligue-1-rosters-2016-2027.json",
+    "../data/la-liga-rosters-2016-2027.json"
+  ];
+  const cards = paths.flatMap((path) =>
+    JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")).cards
+  );
+  const rarityByPlayer = new Map();
+  const rarityCounts = { COMMON: 0, RARE: 0, ELITE: 0 };
+  for (const card of cards) {
+    const previousRarity = rarityByPlayer.get(card.playerId);
+    if (previousRarity) assert.equal(card.rarity, previousRarity);
+    rarityByPlayer.set(card.playerId, card.rarity);
+    rarityCounts[card.rarity] += 1;
+    if (card.position === "GK") {
+      assert.deepEqual(Object.keys(card.stats), ["diving", "handling", "kicking", "reflexes", "speed", "positioning"]);
+    }
+  }
+  assert.ok(rarityCounts.COMMON > rarityCounts.RARE);
+  assert.ok(rarityCounts.RARE > rarityCounts.ELITE);
+  assert.ok(rarityCounts.ELITE > 0);
+
+  const { baseUrl } = await startTestServer();
+  const query = new URLSearchParams({ search: "Danijel Subašić" });
+  const result = await (await fetch(`${baseUrl}/api/catalog?${query}`)).json();
+  const keeper = result.cards.find((card) => card.position === "GK");
+  assert.deepEqual(Object.keys(keeper.stats), ["diving", "handling", "kicking", "reflexes", "speed", "positioning"]);
+});
+
+test("all three attributed league catalogs expose source metadata and preserve row provenance", async () => {
+  const { baseUrl } = await startTestServer();
+  const sources = [
+    { path: "../data/premier-league-rosters-2016-2027.json", count: 6734 },
+    { path: "../data/ligue-1-rosters-2016-2027.json", count: 6833 },
+    { path: "../data/la-liga-rosters-2016-2027.json", count: 6326 }
+  ];
+  for (const { path, count } of sources) {
+    const catalog = JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+    const response = await fetch(`${baseUrl}/api/catalog/import`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(catalog)
+    });
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).imported, count);
+  }
+
+  const result = await (await fetch(`${baseUrl}/api/catalog?search=2016%2F17`)).json();
+  assert.deepEqual(result.sources.map((source) => source.release), [
+    "data-1.30.0", "data-1.30.0", "data-1.30.0"
+  ]);
+  assert.equal(result.sources[2].competition, "ESP-LL");
+  assert.equal(result.cards.length > 0, true);
+  assert.equal(typeof result.cards[0].sourceTitle, "string");
+  assert.equal(Number.isInteger(result.cards[0].sourceRevision), true);
+});
+
+test("the import template is available to the catalogue screen", async () => {
+  const { baseUrl } = await startTestServer();
+  const response = await fetch(`${baseUrl}/demo-cards.json`);
+  assert.equal(response.status, 200);
+  const template = await response.json();
+  assert.deepEqual(template, { cards: [] });
+});
+
+test("legacy fictional starter cards are removed without resetting real club state", async () => {
+  const first = await startTestServer();
+  const pack = await fetch(`${first.baseUrl}/api/packs/open`, { method: "POST" }).then((response) => response.json());
+  const demoCard = {
+    id: "lina-sol-spotlight",
+    playerId: "lina-sol",
+    name: "Lina Sol",
+    nationality: "Costa Clara",
+    position: "GK",
+    rating: 79,
+    rarity: "ELITE",
+    clubId: "aurora-city",
+    club: "Aurora City",
+    league: "Northern Lights League",
+    edition: "Spotlight",
+    stats: { diving: 81, handling: 79, kicking: 64, reflexes: 85, speed: 52, positioning: 80 }
+  };
+  const imported = await fetch(`${first.baseUrl}/api/catalog/import`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cards: [demoCard] })
+  });
+  assert.equal(imported.status, 201);
+  first.db.prepare("INSERT INTO collection_cards (account_id, card_id, pack_id) VALUES ('demo-club', ?, ?)").run(demoCard.id, pack.packId);
+  first.db.prepare("INSERT INTO pack_cards (pack_id, card_id, slot) VALUES (?, ?, 4)").run(pack.packId, demoCard.id);
+
+  const trackedIndex = running.findIndex((app) => app.db === first.db);
+  running.splice(trackedIndex, 1);
+  await new Promise((resolve) => first.server.close(resolve));
+  first.db.close();
+
+  const app = createAppServer({ dbPath: join(first.directory, "test.sqlite") });
+  await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
+  running.push({ ...app, directory: first.directory });
+  const baseUrl = `http://127.0.0.1:${app.server.address().port}`;
+  const state = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
+  assert.equal(state.credits, 850);
+  assert.equal(state.collectionCount, 3);
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE player_id = 'lina-sol'").get().count, 0);
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM pack_cards WHERE card_id = 'lina-sol-spotlight'").get().count, 0);
+});
+
+test("a legacy SQLite database retains wallet and collection while roster columns migrate", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "matchlight-legacy-"));
+  const dbPath = join(directory, "legacy.sqlite");
+  const legacyDb = new DatabaseSync(dbPath);
+  legacyDb.exec(`
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE players (id TEXT PRIMARY KEY, name TEXT NOT NULL, nationality TEXT NOT NULL);
+    CREATE TABLE clubs (id TEXT PRIMARY KEY, name TEXT NOT NULL, league TEXT NOT NULL);
+    CREATE TABLE cards (
+      id TEXT PRIMARY KEY,
+      player_id TEXT NOT NULL REFERENCES players(id),
+      club_id TEXT NOT NULL REFERENCES clubs(id),
+      edition TEXT NOT NULL,
+      position TEXT NOT NULL,
+      rating INTEGER NOT NULL CHECK (rating BETWEEN 40 AND 99),
+      rarity TEXT NOT NULL CHECK (rarity IN ('COMMON', 'RARE', 'ELITE')),
+      pace INTEGER NOT NULL CHECK (pace BETWEEN 0 AND 99),
+      shooting INTEGER NOT NULL CHECK (shooting BETWEEN 0 AND 99),
+      passing INTEGER NOT NULL CHECK (passing BETWEEN 0 AND 99),
+      dribbling INTEGER NOT NULL CHECK (dribbling BETWEEN 0 AND 99),
+      defending INTEGER NOT NULL CHECK (defending BETWEEN 0 AND 99),
+      physical INTEGER NOT NULL CHECK (physical BETWEEN 0 AND 99),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+    CREATE TABLE wallets (account_id TEXT PRIMARY KEY REFERENCES accounts(id), credits INTEGER NOT NULL CHECK (credits >= 0));
+    CREATE TABLE packs (id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), cost INTEGER NOT NULL, opened_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE pack_cards (pack_id TEXT NOT NULL REFERENCES packs(id), card_id TEXT NOT NULL REFERENCES cards(id), slot INTEGER NOT NULL, PRIMARY KEY (pack_id, slot));
+    CREATE TABLE collection_cards (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id TEXT NOT NULL REFERENCES accounts(id), card_id TEXT NOT NULL REFERENCES cards(id), pack_id TEXT REFERENCES packs(id), acquired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    INSERT INTO players VALUES ('legacy-player', 'Legacy Player', 'Test');
+    INSERT INTO clubs VALUES ('legacy-club', 'Legacy Club', 'Test League');
+    INSERT INTO cards (id, player_id, club_id, edition, position, rating, rarity, pace, shooting, passing, dribbling, defending, physical)
+      VALUES ('legacy-card', 'legacy-player', 'legacy-club', 'Legacy', 'CM', 70, 'COMMON', 60, 60, 60, 60, 60, 60);
+    INSERT INTO accounts VALUES ('demo-club', 'Demo Club');
+    INSERT INTO wallets VALUES ('demo-club', 500);
+    INSERT INTO collection_cards (account_id, card_id) VALUES ('demo-club', 'legacy-card');
+  `);
+  legacyDb.close();
+
+  const app = createAppServer({ dbPath });
+  await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
+  running.push({ ...app, directory });
+  const baseUrl = `http://127.0.0.1:${app.server.address().port}`;
+  const [state, collection] = await Promise.all([
+    fetch(`${baseUrl}/api/state`).then((response) => response.json()),
+    fetch(`${baseUrl}/api/collection`).then((response) => response.json())
+  ]);
+  assert.equal(state.credits, 500);
+  assert.equal(state.collectionCount, 1);
+  assert.equal(collection.cards.some((card) => card.id === "legacy-card"), true);
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE source_title IS NOT NULL").get().count, 19893);
+});
+
+test("roster profile upgrades refresh card data without resetting the wallet or collection", async () => {
+  const first = await startTestServer();
+  await fetch(`${first.baseUrl}/api/packs/open`, { method: "POST" });
+  const keeper = first.db.prepare("SELECT id FROM cards WHERE id LIKE 'l1-%' AND position = 'GK' LIMIT 1").get();
+  first.db.prepare("UPDATE cards SET rarity = 'COMMON', pace = 30 WHERE id = ?").run(keeper.id);
+  first.db.prepare("DELETE FROM roster_catalog_versions WHERE prefix = 'l1'").run();
+
+  const trackedIndex = running.findIndex((app) => app.db === first.db);
+  running.splice(trackedIndex, 1);
+  await new Promise((resolve) => first.server.close(resolve));
+  first.db.close();
+
+  const app = createAppServer({ dbPath: join(first.directory, "test.sqlite") });
+  await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
+  running.push({ ...app, directory: first.directory });
+  const baseUrl = `http://127.0.0.1:${app.server.address().port}`;
+  const [state, collection] = await Promise.all([
+    fetch(`${baseUrl}/api/state`).then((response) => response.json()),
+    fetch(`${baseUrl}/api/collection`).then((response) => response.json())
+  ]);
+  const sourceCard = JSON.parse(readFileSync(new URL("../data/ligue-1-rosters-2016-2027.json", import.meta.url), "utf8"))
+    .cards.find((card) => card.id === keeper.id);
+  const refreshed = app.db.prepare("SELECT rarity, pace FROM cards WHERE id = ?").get(keeper.id);
+  assert.equal(state.credits, 850);
+  assert.equal(state.collectionCount, 3);
+  assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 3);
+  assert.equal(refreshed.rarity, sourceCard.rarity);
+  assert.equal(refreshed.pace, sourceCard.stats.speed);
+});
+
+test("wallet and collection survive reopening the SQLite database", async () => {
+  const first = await startTestServer();
+  await fetch(`${first.baseUrl}/api/packs/open`, { method: "POST" });
+
+  const trackedIndex = running.findIndex((app) => app.db === first.db);
+  running.splice(trackedIndex, 1);
+  await new Promise((resolve) => first.server.close(resolve));
+  first.db.close();
+
+  const reopened = createAppServer({ dbPath: join(first.directory, "test.sqlite") });
+  await new Promise((resolve) => reopened.server.listen(0, "127.0.0.1", resolve));
+  running.push({ ...reopened, directory: first.directory });
+  const baseUrl = `http://127.0.0.1:${reopened.server.address().port}`;
+  const [state, collection] = await Promise.all([
+    fetch(`${baseUrl}/api/state`).then((response) => response.json()),
+    fetch(`${baseUrl}/api/collection`).then((response) => response.json())
+  ]);
+  assert.equal(state.credits, 850);
+  assert.equal(state.collectionCount, 3);
+  assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 3);
+});

@@ -1,0 +1,576 @@
+const PACK_COST = 350;
+const DAILY_PACK_LIMIT = 5;
+const CATALOGUE_PAGE_SIZE = 200;
+const OUTFIELD_STATS = [
+  { key: "pace", compact: "PAC", label: "Vitesse" },
+  { key: "shooting", compact: "TIR", label: "Tir" },
+  { key: "passing", compact: "PAS", label: "Passe" },
+  { key: "dribbling", compact: "DRI", label: "Dribble" },
+  { key: "defending", compact: "DEF", label: "Défense" },
+  { key: "physical", compact: "PHY", label: "Physique" }
+];
+const GOALKEEPER_STATS = [
+  { key: "diving", compact: "PLG", label: "Plongeon" },
+  { key: "handling", compact: "MAI", label: "Jeu à la main" },
+  { key: "kicking", compact: "PIE", label: "Jeu au pied" },
+  { key: "reflexes", compact: "RFL", label: "Réflexes" },
+  { key: "speed", compact: "VIT", label: "Vitesse" },
+  { key: "positioning", compact: "POS", label: "Placement" }
+];
+const RARITY_LABELS = { COMMON: "FONDATION", RARE: "RARE", ELITE: "PROJECTEUR" };
+const RARITY_ORDER = { COMMON: 0, RARE: 1, ELITE: 2 };
+
+const elements = {
+  bootScreen: document.querySelector("#bootScreen"),
+  gameApp: document.querySelector("#gameApp"),
+  authView: document.querySelector("#authView"),
+  authForm: document.querySelector("#authForm"),
+  authEmail: document.querySelector("#authEmail"),
+  authPassword: document.querySelector("#authPassword"),
+  authSubmit: document.querySelector("#authSubmit"),
+  authFeedback: document.querySelector("#authFeedback"),
+  authModeLabel: document.querySelector("#authModeLabel"),
+  authSwitchPrompt: document.querySelector("#authSwitchPrompt"),
+  authSwitch: document.querySelector("#authSwitch"),
+  logoutButton: document.querySelector("#logoutButton"),
+  creditCount: document.querySelector("#creditCount"),
+  collectionCount: document.querySelector("#collectionCount"),
+  collectionNavCount: document.querySelector("#collectionNavCount"),
+  packActions: document.querySelector("#packActions"),
+  openDailyPackButton: document.querySelector("#openDailyPackButton"),
+  dailyPacksCount: document.querySelector("#dailyPacksCount"),
+  openPackButton: document.querySelector("#openPackButton"),
+  packScene: document.querySelector(".stage-scene"),
+  packObject: document.querySelector("#packObject"),
+  currentCue: document.querySelector("#currentCue"),
+  cueProgress: document.querySelector("#cueProgress"),
+  cueStops: [...document.querySelectorAll(".cue-stops li")],
+  revealSection: document.querySelector("#revealSection"),
+  revealedCards: document.querySelector("#revealedCards"),
+  packIdLabel: document.querySelector("#packIdLabel"),
+  collectionGrid: document.querySelector("#collectionGrid"),
+  collectionEmpty: document.querySelector("#collectionEmpty"),
+  collectionFilters: document.querySelector(".filters"),
+  detailBackButton: document.querySelector("#detailBackButton"),
+  detailCard: document.querySelector("#detailCard"),
+  detailRating: document.querySelector("#detailRating"),
+  detailPosition: document.querySelector("#detailPosition"),
+  detailPortrait: document.querySelector("#detailPortrait"),
+  detailCardName: document.querySelector("#detailCardName"),
+  detailRarity: document.querySelector("#detailRarity"),
+  detailEdition: document.querySelector("#detailEdition"),
+  detailName: document.querySelector("#detailName"),
+  detailMeta: document.querySelector("#detailMeta"),
+  detailStats: document.querySelector("#detailStats"),
+  detailOwnership: document.querySelector("#detailOwnership"),
+  collectionTotal: document.querySelector("#collectionTotal"),
+  collectionSearch: document.querySelector("#collectionSearch"),
+  positionFilter: document.querySelector("#positionFilter"),
+  rarityFilter: document.querySelector("#rarityFilter"),
+  catalogueList: document.querySelector("#catalogueList"),
+  catalogueCount: document.querySelector("#catalogueCount"),
+  catalogueSearch: document.querySelector("#catalogueSearch"),
+  catalogueResultNote: document.querySelector("#catalogueResultNote"),
+  catalogueMoreButton: document.querySelector("#catalogueMoreButton"),
+  catalogFile: document.querySelector("#catalogFile"),
+  importConsole: document.querySelector(".import-console"),
+  importFeedback: document.querySelector("#importFeedback"),
+  exportCatalogButton: document.querySelector("#exportCatalogButton"),
+  downloadTemplateButton: document.querySelector("#downloadTemplateButton"),
+  toast: document.querySelector("#toast")
+};
+
+let clubState = {
+  credits: 0,
+  collectionCount: 0,
+  catalogCount: 0,
+  dailyPacksRemaining: DAILY_PACK_LIMIT,
+  dailyPacksLimit: DAILY_PACK_LIMIT
+};
+let collectionCards = [];
+let catalogCards = [];
+let catalogSources = [];
+let catalogueVisibleCount = CATALOGUE_PAGE_SIZE;
+let toastTimer;
+let isOpeningPack = false;
+let activeView = "pack";
+let detailOriginView = "collection";
+let authEnabled = false;
+let authMode = "login";
+
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, {
+    headers: { "Content-Type": "application/json", ...options.headers },
+    credentials: "same-origin",
+    ...options
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || `Erreur ${response.status}`);
+  return payload;
+}
+
+function renderAuthMode() {
+  const isSignup = authMode === "signup";
+  document.querySelector("#authHeading").textContent = isSignup ? "Un club à ton nom." : "Retrouve ton club.";
+  elements.authModeLabel.textContent = isSignup ? "CRÉER UN COMPTE" : "ACCÈS AU CLUB";
+  elements.authSubmit.innerHTML = `${isSignup ? "Créer mon compte" : "Se connecter"} <span aria-hidden="true">↗</span>`;
+  elements.authSwitchPrompt.textContent = isSignup ? "Tu as déjà un compte ?" : "Nouveau sur Matchlight ?";
+  elements.authSwitch.textContent = isSignup ? "Se connecter" : "Créer un compte";
+  elements.authPassword.autocomplete = isSignup ? "new-password" : "current-password";
+}
+
+function showAuth(feedback = "", isError = false) {
+  elements.bootScreen.hidden = true;
+  elements.gameApp.hidden = true;
+  elements.authView.hidden = false;
+  elements.logoutButton.hidden = true;
+  elements.authFeedback.textContent = feedback;
+  elements.authFeedback.classList.toggle("is-error", isError);
+  renderAuthMode();
+}
+
+async function showGame() {
+  elements.bootScreen.hidden = true;
+  elements.authView.hidden = true;
+  elements.gameApp.hidden = false;
+  elements.logoutButton.hidden = !authEnabled;
+  try {
+    await refreshClub();
+  } catch (error) {
+    setToast(`Impossible de charger le club : ${error.message}`, true);
+  }
+}
+
+async function startApp() {
+  try {
+    const config = await requestJson("/api/auth/config");
+    authEnabled = Boolean(config.enabled);
+    if (!authEnabled) {
+      await showGame();
+      return;
+    }
+    const session = await requestJson("/api/auth/session");
+    if (session.authenticated) {
+      await showGame();
+    } else {
+      authMode = "login";
+      showAuth();
+    }
+  } catch (error) {
+    elements.bootScreen.querySelector("p").textContent = `Connexion impossible : ${error.message}`;
+  }
+}
+
+function setToast(message, isError = false) {
+  clearTimeout(toastTimer);
+  elements.toast.textContent = message;
+  elements.toast.classList.toggle("is-error", isError);
+  elements.toast.hidden = false;
+  toastTimer = setTimeout(() => { elements.toast.hidden = true; }, 4400);
+}
+
+function renderState() {
+  elements.importConsole.hidden = clubState.canImportCatalog === false;
+  elements.creditCount.textContent = clubState.credits.toLocaleString("fr-FR");
+  elements.collectionCount.textContent = String(clubState.collectionCount).padStart(2, "0");
+  elements.collectionNavCount.textContent = String(clubState.collectionCount).padStart(2, "0");
+  elements.collectionTotal.textContent = clubState.collectionCount.toLocaleString("fr-FR");
+  const dailyPacksLimit = clubState.dailyPacksLimit ?? DAILY_PACK_LIMIT;
+  const dailyPacksRemaining = Math.max(0, Math.min(dailyPacksLimit, clubState.dailyPacksRemaining ?? dailyPacksLimit));
+  elements.dailyPacksCount.textContent = `${dailyPacksRemaining} RESTANT${dailyPacksRemaining === 1 ? "" : "S"}`;
+  elements.openDailyPackButton.disabled = isOpeningPack || dailyPacksRemaining === 0;
+  elements.openDailyPackButton.setAttribute("aria-label", dailyPacksRemaining === 0
+    ? `Les ${dailyPacksLimit} packs gratuits du jour ont été utilisés.`
+    : `Ouvrir un pack gratuit, ${dailyPacksRemaining} restant${dailyPacksRemaining === 1 ? "" : "s"} aujourd’hui.`);
+  if (dailyPacksRemaining === 0) {
+    elements.openDailyPackButton.title = "Les packs gratuits seront de nouveau disponibles demain.";
+  } else {
+    elements.openDailyPackButton.removeAttribute("title");
+  }
+  elements.openPackButton.disabled = isOpeningPack || clubState.credits < PACK_COST;
+  elements.packActions.setAttribute("aria-busy", String(isOpeningPack));
+  if (clubState.credits < PACK_COST) {
+    elements.openPackButton.title = "Crédits insuffisants pour un pack supplémentaire.";
+  } else {
+    elements.openPackButton.removeAttribute("title");
+  }
+}
+
+function cardMarkup(card, index = 0, isPackPull = false) {
+  const statLabels = card.position === "GK" ? GOALKEEPER_STATS : OUTFIELD_STATS;
+  const stats = statLabels.map(({ key, compact }) => `
+    <span><strong>${card.stats[key]}</strong><b>${compact}</b></span>
+  `).join("");
+  const initials = card.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  const cardClass = isPackPull ? "player-card is-pack-pull" : "player-card";
+  const cardStyle = isPackPull ? `--reveal-delay:${index * 250}ms` : `animation-delay:${Math.min(index, 4) * 90}ms`;
+  return `
+    <article class="${cardClass}" data-rarity="${escapeHtml(card.rarity)}" style="${cardStyle}">
+      <div class="card-head">
+        <div class="card-rating">${card.rating}<span class="card-position">${escapeHtml(card.position)}</span></div>
+        <span class="card-rarity-mark"><span class="rarity-star" aria-hidden="true"></span>${RARITY_LABELS[card.rarity] || card.rarity}</span>
+      </div>
+      <div class="portrait" aria-hidden="true"><span>${initials}</span></div>
+      <div class="player-card-main">
+        <div class="card-identification">
+          <span class="card-edition">${escapeHtml(card.edition)}</span>
+          <h3>${escapeHtml(card.name)}</h3>
+          <p>${escapeHtml(card.club)}${card.ownedCount ? ` · ${card.ownedCount} ex.` : ""}</p>
+        </div>
+        <button class="inspect-card" type="button" data-card-detail="${escapeHtml(card.id)}" data-card-origin="collection" aria-label="Fiche complète de ${escapeHtml(card.name)}">Fiche <span aria-hidden="true">↗</span></button>
+      </div>
+      <div class="card-stats">${stats}</div>
+    </article>`;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function renderCatalogue() {
+  const query = elements.catalogueSearch.value.trim().toLocaleLowerCase("fr");
+  const filtered = catalogCards.filter((card) => !query || [
+    card.name, card.club, card.league, card.edition, card.position
+  ].some((value) => value.toLocaleLowerCase("fr").includes(query)));
+  const visible = filtered.slice(0, catalogueVisibleCount);
+  elements.catalogueCount.textContent = `${filtered.length.toLocaleString("fr-FR")} CARTES`;
+  elements.catalogueResultNote.textContent = filtered.length > visible.length
+    ? `Affichage des ${visible.length.toLocaleString("fr-FR")} premières sur ${filtered.length.toLocaleString("fr-FR")} cartes. Recherche par joueur, club ou saison pour affiner.`
+    : filtered.length
+      ? `${filtered.length.toLocaleString("fr-FR")} carte${filtered.length > 1 ? "s" : ""} affichée${filtered.length > 1 ? "s" : ""}.`
+      : "Aucune carte ne correspond à cette recherche.";
+  elements.catalogueMoreButton.hidden = filtered.length <= visible.length;
+  elements.catalogueMoreButton.textContent = `Afficher ${Math.min(CATALOGUE_PAGE_SIZE, filtered.length - visible.length)} cartes supplémentaires`;
+  elements.catalogueList.innerHTML = visible.map((card) => `
+    <div class="catalogue-row" data-rarity="${card.rarity}">
+      <strong class="catalogue-rating">${card.rating}</strong>
+      <div class="catalogue-name"><strong>${escapeHtml(card.name)}</strong><span>${escapeHtml(card.club)} · ${escapeHtml(card.edition)}</span></div>
+      <span>${escapeHtml(card.position)}</span>
+      <span>${escapeHtml(card.league)}</span>
+      <span class="catalogue-rarity">${RARITY_LABELS[card.rarity] || card.rarity}</span>
+      <button class="catalogue-detail-button" type="button" data-card-detail="${escapeHtml(card.id)}" data-card-origin="catalogue" aria-label="Ouvrir la fiche de ${escapeHtml(card.name)}">Fiche <span aria-hidden="true">↗</span></button>
+    </div>
+  `).join("");
+}
+
+function applyCollectionFilters() {
+  const query = elements.collectionSearch.value.trim().toLocaleLowerCase("fr");
+  const position = elements.positionFilter.value;
+  const rarity = elements.rarityFilter.value;
+  const filtered = collectionCards.filter((card) => {
+    const matchesText = !query || [card.name, card.club, card.edition].some((value) => value.toLocaleLowerCase("fr").includes(query));
+    return matchesText && (!position || card.position === position) && (!rarity || card.rarity === rarity);
+  });
+  elements.collectionGrid.innerHTML = filtered.map((card, index) => cardMarkup(card, index)).join("");
+  elements.collectionEmpty.hidden = filtered.length !== 0;
+  if (collectionCards.length === 0) {
+    elements.collectionEmpty.textContent = "Aucune carte ici pour l’instant. Ouvre un pack pour éclairer la collection.";
+  } else if (filtered.length === 0) {
+    elements.collectionEmpty.textContent = "Aucun joueur ne correspond à ces filtres.";
+  }
+}
+
+function showPlayerDetail(card) {
+  const initials = card.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  const statLabels = card.position === "GK" ? GOALKEEPER_STATS : OUTFIELD_STATS;
+  elements.detailCard.dataset.rarity = card.rarity;
+  elements.detailRating.textContent = String(card.rating);
+  elements.detailPosition.textContent = card.position;
+  elements.detailPortrait.querySelector("span").textContent = initials;
+  elements.detailCardName.textContent = card.name;
+  elements.detailRarity.textContent = RARITY_LABELS[card.rarity] || card.rarity;
+  elements.detailEdition.textContent = `${card.edition} · ${card.position}`;
+  elements.detailName.textContent = card.name;
+  elements.detailMeta.textContent = `${card.club} · ${card.league} · ${card.nationality}`;
+  elements.detailStats.innerHTML = statLabels.map(({ key, label }) => `
+    <div><dt>${label}</dt><dd>${card.stats[key]}</dd></div>
+  `).join("");
+  const ownedCount = card.ownedCount || 0;
+  elements.detailOwnership.textContent = ownedCount
+    ? `${ownedCount} exemplaire${ownedCount > 1 ? "s" : ""} dans ta collection`
+    : "Disponible au catalogue · pas encore dans ta collection";
+  detailOriginView = activeView;
+  const returnLabel = detailOriginView === "catalogue"
+    ? "au catalogue"
+    : detailOriginView === "pack" ? "au plateau" : "à la collection";
+  elements.detailBackButton.innerHTML = `<span aria-hidden="true">←</span> Retour ${returnLabel}`;
+  showView("detail");
+  elements.detailBackButton.focus();
+}
+
+async function refreshClub({ includeCatalog = true } = {}) {
+  const requests = [requestJson("/api/state"), requestJson("/api/collection")];
+  if (includeCatalog) requests.push(requestJson("/api/catalog"));
+  const [state, collection, catalogue] = await Promise.all(requests);
+  clubState = state;
+  collectionCards = collection.cards;
+  renderState();
+  applyCollectionFilters();
+  if (catalogue) {
+    const ownedCounts = new Map(collectionCards.map((card) => [card.id, card.ownedCount]));
+    catalogCards = catalogue.cards.map((card) => ({
+      ...card,
+      ownedCount: ownedCounts.get(card.id) || 0
+    })).sort((a, b) => {
+      const aIsRoster = a.id.startsWith("pl-") || a.id.startsWith("l1-") || a.id.startsWith("es-");
+      const bIsRoster = b.id.startsWith("pl-") || b.id.startsWith("l1-") || b.id.startsWith("es-");
+      const rosterOrder = Number(!aIsRoster) - Number(!bIsRoster);
+      return rosterOrder || b.edition.localeCompare(a.edition) || a.club.localeCompare(b.club) || a.name.localeCompare(b.name);
+    });
+    catalogSources = catalogue.sources;
+    renderCatalogue();
+  }
+}
+
+function setCue(index) {
+  const cue = elements.cueStops[index];
+  if (!cue) return;
+  elements.cueStops.forEach((stop, stopIndex) => {
+    stop.classList.toggle("is-current", stopIndex === index);
+    stop.classList.toggle("is-done", stopIndex < index);
+  });
+  elements.currentCue.textContent = `${cue.querySelector("span").textContent} · ${cue.querySelector("strong").textContent}`;
+  elements.cueProgress.style.transform = `scaleX(${index / 4})`;
+  const atmosphere = ["night", "cobalt", "rose", "dawn", "day"][index];
+  elements.packScene.dataset.cue = atmosphere;
+}
+
+function delay(milliseconds) {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+async function openPack(source) {
+  if (isOpeningPack) return;
+  isOpeningPack = true;
+  renderState();
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  elements.packScene.dataset.packRarity = "COMMON";
+  elements.packObject.setAttribute("aria-label", "Pack de cartes encore fermé");
+  elements.packScene.classList.remove("has-reveal", "is-opening");
+  elements.revealedCards.innerHTML = "";
+  elements.revealSection.hidden = true;
+  setCue(0);
+  elements.packScene.classList.add("is-opening");
+  try {
+    const result = await requestJson("/api/packs/open", {
+      method: "POST",
+      body: JSON.stringify({ source })
+    });
+    const revealedCards = [...result.cards].sort((left, right) =>
+      (RARITY_ORDER[left.rarity] ?? -1) - (RARITY_ORDER[right.rarity] ?? -1));
+    const bestRarity = revealedCards[revealedCards.length - 1]?.rarity || "COMMON";
+    elements.packScene.dataset.packRarity = bestRarity;
+    elements.packObject.setAttribute("aria-label", `Pack ouvert, meilleure rareté : ${RARITY_LABELS[bestRarity] || bestRarity}`);
+    elements.packScene.classList.remove("is-opening");
+    void elements.packObject.offsetWidth;
+    elements.packScene.classList.add("is-opening");
+    elements.packIdLabel.textContent = result.packId.slice(0, 8).toUpperCase();
+    elements.revealedCards.innerHTML = revealedCards.map((card, index) => cardMarkup(card, index, true)).join("");
+    let refreshError;
+    try {
+      await refreshClub({ includeCatalog: false });
+    } catch (error) {
+      refreshError = error;
+    }
+
+    if (reducedMotion) {
+      elements.packScene.classList.remove("is-opening");
+      elements.packScene.classList.add("has-reveal");
+      elements.revealSection.hidden = false;
+      setCue(4);
+      elements.revealSection.scrollIntoView({ behavior: "auto", block: "start" });
+    } else {
+      setCue(1);
+      await delay(240);
+      setCue(2);
+      await delay(260);
+      setCue(3);
+      await delay(260);
+      elements.packScene.classList.remove("is-opening");
+      elements.packScene.classList.add("has-reveal");
+      elements.revealSection.hidden = false;
+      elements.revealSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      setCue(4);
+      await delay(1500);
+    }
+    if (refreshError) {
+      setToast(`Pack ouvert, mais l’actualisation du club a échoué : ${refreshError.message}`, true);
+    } else if (source === "daily") {
+      const remaining = clubState.dailyPacksRemaining;
+      const remainingLabel = remaining === 1 ? "1 pack gratuit reste" : `${remaining} packs gratuits restent`;
+      setToast(`Pack gratuit ouvert. ${remainingLabel} aujourd’hui ; les trois cartes sont dans ta collection.`);
+    } else {
+      setToast("Pack supplémentaire ouvert. Les trois cartes sont ajoutées à ta collection.");
+    }
+  } catch (error) {
+    elements.packScene.classList.remove("has-reveal");
+    elements.packScene.dataset.packRarity = "COMMON";
+    elements.packObject.setAttribute("aria-label", "Pack de cartes encore fermé");
+    elements.revealSection.hidden = true;
+    elements.revealedCards.innerHTML = "";
+    setCue(0);
+    setToast(error.message, true);
+    try {
+      await refreshClub({ includeCatalog: false });
+    } catch (refreshError) {
+      setToast(`${error.message} L’état du club n’a pas pu être actualisé : ${refreshError.message}`, true);
+    }
+  } finally {
+    elements.packScene.classList.remove("is-opening");
+    isOpeningPack = false;
+    renderState();
+  }
+}
+
+function showView(name) {
+  if (name !== "detail") activeView = name;
+  const navView = name === "detail" ? detailOriginView : name;
+  document.querySelectorAll("[data-view-panel]").forEach((panel) => {
+    const active = panel.dataset.viewPanel === name;
+    panel.hidden = !active;
+    panel.classList.toggle("is-visible", active);
+  });
+  document.querySelectorAll(".nav-button").forEach((button) => {
+    const active = button.dataset.view === navView;
+    button.classList.toggle("is-active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  if (name === "collection") applyCollectionFilters();
+  if (name === "catalogue") renderCatalogue();
+  if (name === "pack") setCue(0);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function downloadJson(filename, payload) {
+  const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function importCatalog(file) {
+  elements.importFeedback.classList.remove("is-error");
+  elements.importFeedback.textContent = "";
+  if (!file) return;
+  if (file.size > 16_000_000) {
+    elements.importFeedback.textContent = "Fichier trop volumineux (limite : 16 Mo).";
+    elements.importFeedback.classList.add("is-error");
+    return;
+  }
+  try {
+    const parsed = JSON.parse(await file.text());
+    const result = await requestJson("/api/catalog/import", {
+      method: "POST",
+      body: JSON.stringify(parsed)
+    });
+    elements.importFeedback.textContent = `${result.imported} carte${result.imported > 1 ? "s" : ""} importée${result.imported > 1 ? "s" : ""}.`;
+    await refreshClub();
+    setToast("Le catalogue SQLite a été mis à jour.");
+  } catch (error) {
+    elements.importFeedback.textContent = error.message;
+    elements.importFeedback.classList.add("is-error");
+  } finally {
+    elements.catalogFile.value = "";
+  }
+}
+
+document.querySelectorAll(".nav-button").forEach((button) => {
+  button.addEventListener("click", () => showView(button.dataset.view));
+});
+elements.authSwitch.addEventListener("click", () => {
+  authMode = authMode === "login" ? "signup" : "login";
+  elements.authFeedback.textContent = "";
+  elements.authFeedback.classList.remove("is-error");
+  renderAuthMode();
+});
+elements.authForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  elements.authSubmit.disabled = true;
+  elements.authFeedback.textContent = "";
+  elements.authFeedback.classList.remove("is-error");
+  try {
+    const result = await requestJson(`/api/auth/${authMode}`, {
+      method: "POST",
+      body: JSON.stringify({
+        email: elements.authEmail.value,
+        password: elements.authPassword.value
+      })
+    });
+    if (result.confirmationRequired) {
+      authMode = "login";
+      elements.authPassword.value = "";
+      renderAuthMode();
+      elements.authFeedback.textContent = "Compte créé. Confirme ton adresse courriel depuis le message reçu, puis connecte-toi.";
+      return;
+    }
+    await showGame();
+  } catch (error) {
+    elements.authFeedback.textContent = error.message;
+    elements.authFeedback.classList.add("is-error");
+  } finally {
+    elements.authSubmit.disabled = false;
+  }
+});
+elements.logoutButton.addEventListener("click", async () => {
+  try {
+    await requestJson("/api/auth/logout", { method: "POST", body: "{}" });
+    authMode = "login";
+    showAuth("Tu es déconnecté.");
+  } catch (error) {
+    authMode = "login";
+    showAuth(`Déconnexion locale effectuée. ${error.message}`, true);
+  }
+});
+document.querySelector(".wordmark").addEventListener("click", (event) => {
+  event.preventDefault();
+  showView("pack");
+});
+elements.openDailyPackButton.addEventListener("click", () => openPack("daily"));
+elements.openPackButton.addEventListener("click", () => openPack("paid"));
+document.querySelector("#revealCollectionButton").addEventListener("click", () => showView("collection"));
+elements.collectionSearch.addEventListener("input", applyCollectionFilters);
+elements.positionFilter.addEventListener("change", applyCollectionFilters);
+elements.rarityFilter.addEventListener("change", applyCollectionFilters);
+elements.catalogueSearch.addEventListener("input", () => {
+  catalogueVisibleCount = CATALOGUE_PAGE_SIZE;
+  renderCatalogue();
+});
+elements.catalogueMoreButton.addEventListener("click", () => {
+  catalogueVisibleCount += CATALOGUE_PAGE_SIZE;
+  renderCatalogue();
+});
+elements.detailBackButton.addEventListener("click", () => showView(detailOriginView));
+document.body.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-card-detail]");
+  if (!button) return;
+  const sourceCards = button.dataset.cardOrigin === "catalogue" ? catalogCards : collectionCards;
+  const card = sourceCards.find((entry) => entry.id === button.dataset.cardDetail)
+    || catalogCards.find((entry) => entry.id === button.dataset.cardDetail);
+  if (!card) {
+    setToast("Fiche introuvable. Recharge le catalogue pour réessayer.", true);
+    return;
+  }
+  showPlayerDetail(card);
+});
+elements.catalogFile.addEventListener("change", (event) => importCatalog(event.target.files[0]));
+elements.exportCatalogButton.addEventListener("click", () => downloadJson("matchlight-catalogue.json", {
+  sources: catalogSources,
+  cards: catalogCards
+}));
+elements.downloadTemplateButton.addEventListener("click", async () => {
+  try {
+    const response = await fetch("/demo-cards.json");
+    if (!response.ok) throw new Error("Le modèle d’import est introuvable.");
+    downloadJson("matchlight-cards-template.json", await response.json());
+  } catch (error) {
+    setToast(error.message, true);
+  }
+});
+
+startApp();

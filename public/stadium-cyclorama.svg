@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 760" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="760" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#070A13"/>
+      <stop offset=".43" stop-color="#0B1230"/>
+      <stop offset=".62" stop-color="#101A4C"/>
+      <stop offset="1" stop-color="#080A12"/>
+    </linearGradient>
+    <linearGradient id="horizon" x1="724" y1="365" x2="768" y2="638" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0A33FF" stop-opacity=".04"/>
+      <stop offset=".25" stop-color="#123DFF" stop-opacity=".92"/>
+      <stop offset=".48" stop-color="#6650D9" stop-opacity=".94"/>
+      <stop offset=".72" stop-color="#F15B9F" stop-opacity=".91"/>
+      <stop offset=".89" stop-color="#FFC1D6" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#F7F5FF" stop-opacity=".58"/>
+    </linearGradient>
+    <linearGradient id="pitch" x1="710" y1="550" x2="698" y2="746" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#141629" stop-opacity=".45"/>
+      <stop offset=".48" stop-color="#0A0C17" stop-opacity=".92"/>
+      <stop offset="1" stop-color="#080A11"/>
+    </linearGradient>
+    <linearGradient id="leftFade" x1="0" y1="0" x2="650" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#070A12" stop-opacity=".96"/>
+      <stop offset=".42" stop-color="#070A12" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#070A12" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="cobaltBloom" cx="0" cy="0" r="1" gradientTransform="matrix(0 168 -690 0 867 473)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3055FF" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#3055FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="roseBloom" cx="0" cy="0" r="1" gradientTransform="matrix(0 182 -410 0 1160 514)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF8CBF" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#FF8CBF" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="crowd" width="38" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="8" r="2" fill="#CDD2E5" fill-opacity=".26"/>
+      <circle cx="18" cy="14" r="1.5" fill="#AEB8E6" fill-opacity=".2"/>
+      <circle cx="31" cy="6" r="1.7" fill="#FFD4E5" fill-opacity=".24"/>
+    </pattern>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="7"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1440v760H0z"/>
+  <path fill="url(#cobaltBloom)" d="M0 305h1440v340H0z"/>
+  <path fill="url(#roseBloom)" d="M0 330h1440v360H0z"/>
+  <path fill="url(#horizon)" d="M0 493c186-18 278-92 477-88 197 4 269 40 444 18 179-23 338-82 519-71v408H0V493Z"/>
+  <path fill="#090B16" fill-opacity=".66" d="M0 493c186-18 278-92 477-88 197 4 269 40 444 18 179-23 338-82 519-71v36c-181-9-340 49-519 70-175 21-247-14-444-17-199-4-291 67-477 86v-34Z"/>
+  <path fill="url(#crowd)" opacity=".73" d="M0 445h1440v140H0z"/>
+  <path stroke="#D6D8E9" stroke-opacity=".22" stroke-width="2" d="M0 548c268 4 512-1 731 0 272 1 472-6 709 0"/>
+  <path stroke="#D6D8E9" stroke-opacity=".12" stroke-width="1" d="M0 565c275 2 495 0 731 0 285 0 470-2 709 0"/>
+  <path fill="url(#pitch)" d="M0 567c258 8 485-1 731 0 275 1 476-6 709 0v193H0V567Z"/>
+  <path stroke="#E4DDF2" stroke-opacity=".24" stroke-width="2" d="M0 615c278 8 495-4 731 0 275 5 476-7 709 0"/>
+  <path stroke="#E4DDF2" stroke-opacity=".2" stroke-width="2" d="M728 615v145"/>
+  <path stroke="#E4DDF2" stroke-opacity=".18" stroke-width="2" d="M728 660c-42 0-67 29-67 61"/>
+  <g fill="#070A11">
+    <circle cx="585" cy="491" r="13"/><path d="M572 509h27l12 52h-15l-9-31-9 31h-15l12-52Z"/>
+    <circle cx="653" cy="479" r="15"/><path d="M638 498h31l13 65h-16l-10-42-9 42h-16l12-65Z"/>
+    <circle cx="725" cy="489" r="13"/><path d="M712 506h27l11 56h-14l-9-34-8 34h-15l8-56Z"/>
+    <circle cx="787" cy="475" r="15"/><path d="M772 494h31l15 68h-16l-12-43-8 43h-16l11-68Z"/>
+    <circle cx="856" cy="488" r="13"/><path d="M843 505h27l11 56h-15l-8-34-9 34h-14l8-56Z"/>
+    <circle cx="921" cy="480" r="14"/><path d="M907 498h29l13 64h-16l-9-39-8 39h-15l11-64Z"/>
+  </g>
+  <path fill="url(#leftFade)" d="M0 0h1440v760H0z"/>
+  <path filter="url(#grain)" opacity=".09" style="mix-blend-mode:soft-light" d="M0 0h1440v760H0z"/>
+</svg>

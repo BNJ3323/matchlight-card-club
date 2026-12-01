@@ -1,0 +1,531 @@
+import { createServer as createHttpServer } from "node:http";
+import { readFileSync, mkdirSync, existsSync } from "node:fs";
+import { dirname, extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { POSITIONS, RARITIES, STAT_KEYS, normalizeCard, presentCard } from "./card-domain.mjs";
+import { createSupabaseApiHandler } from "./supabase-backend.mjs";
+import { createSupabaseAuthHandler } from "./supabase-auth.mjs";
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = join(ROOT, "public");
+const DEMO_CARDS = join(ROOT, "data", "demo-cards.json");
+const PREMIER_LEAGUE_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "premier-league-rosters-2016-2027.json"), "utf8"));
+const LIGUE_1_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "ligue-1-rosters-2016-2027.json"), "utf8"));
+const LA_LIGA_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "la-liga-rosters-2016-2027.json"), "utf8"));
+const LEGACY_DEMO_PLAYER_IDS = [
+  "lina-sol", "mateo-rin", "ines-caro", "elio-marin", "noa-kessler", "amara-diallo",
+  "theo-vale", "sana-kiro", "lucas-fenn", "mira-voss", "ravi-sen", "yara-bell"
+];
+const ROSTER_CATALOGS = [
+  { prefix: "pl", catalog: PREMIER_LEAGUE_CATALOG },
+  { prefix: "l1", catalog: LIGUE_1_CATALOG },
+  { prefix: "es", catalog: LA_LIGA_CATALOG }
+];
+const ACCOUNT_ID = "demo-club";
+const PACK_COST = 350;
+const PACK_SIZE = 3;
+const DAILY_PACK_LIMIT = 5;
+const ROSTER_CATALOG_VERSION = 3;
+const MAX_BODY_BYTES = 16_000_000;
+const MAX_CARDS = 20_000;
+const MIME_TYPES = {
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml"
+};
+
+function getLocalDayKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function getDailyPacksRemaining(db, dayKey = getLocalDayKey()) {
+  const usage = db.prepare(`
+    SELECT packs_opened FROM daily_pack_usage
+    WHERE account_id = ? AND day_key = ?
+  `).get(ACCOUNT_ID, dayKey);
+  return DAILY_PACK_LIMIT - (usage?.packs_opened || 0);
+}
+
+function removeLegacyDemoCards(db) {
+  const playerPlaceholders = LEGACY_DEMO_PLAYER_IDS.map(() => "?").join(", ");
+  const cardIds = db.prepare(`SELECT id FROM cards WHERE player_id IN (${playerPlaceholders})`)
+    .all(...LEGACY_DEMO_PLAYER_IDS).map((row) => row.id);
+  if (cardIds.length === 0) return;
+
+  const clubIds = db.prepare(`SELECT DISTINCT club_id FROM cards WHERE player_id IN (${playerPlaceholders})`)
+    .all(...LEGACY_DEMO_PLAYER_IDS).map((row) => row.club_id);
+  const cardPlaceholders = cardIds.map(() => "?").join(", ");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare(`DELETE FROM pack_cards WHERE card_id IN (${cardPlaceholders})`).run(...cardIds);
+    db.prepare(`DELETE FROM collection_cards WHERE card_id IN (${cardPlaceholders})`).run(...cardIds);
+    db.prepare(`DELETE FROM cards WHERE id IN (${cardPlaceholders})`).run(...cardIds);
+    db.prepare(`DELETE FROM players
+      WHERE id IN (${playerPlaceholders})
+        AND NOT EXISTS (SELECT 1 FROM cards WHERE cards.player_id = players.id)
+    `).run(...LEGACY_DEMO_PLAYER_IDS);
+    for (const clubId of clubIds) {
+      db.prepare("DELETE FROM clubs WHERE id = ? AND NOT EXISTS (SELECT 1 FROM cards WHERE cards.club_id = clubs.id)")
+        .run(clubId);
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+function createDatabase(dbPath) {
+  mkdirSync(dirname(dbPath), { recursive: true });
+  const db = new DatabaseSync(dbPath);
+  db.exec(`
+    PRAGMA foreign_keys = ON;
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS players (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      nationality TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS clubs (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      league TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS cards (
+      id TEXT PRIMARY KEY,
+      player_id TEXT NOT NULL REFERENCES players(id),
+      club_id TEXT NOT NULL REFERENCES clubs(id),
+      edition TEXT NOT NULL,
+      position TEXT NOT NULL,
+      rating INTEGER NOT NULL CHECK (rating BETWEEN 40 AND 99),
+      rarity TEXT NOT NULL CHECK (rarity IN ('COMMON', 'RARE', 'ELITE')),
+      pace INTEGER NOT NULL CHECK (pace BETWEEN 0 AND 99),
+      shooting INTEGER NOT NULL CHECK (shooting BETWEEN 0 AND 99),
+      passing INTEGER NOT NULL CHECK (passing BETWEEN 0 AND 99),
+      dribbling INTEGER NOT NULL CHECK (dribbling BETWEEN 0 AND 99),
+      defending INTEGER NOT NULL CHECK (defending BETWEEN 0 AND 99),
+      physical INTEGER NOT NULL CHECK (physical BETWEEN 0 AND 99),
+      source_title TEXT,
+      source_revision INTEGER,
+      source_url TEXT,
+      source_language TEXT,
+      source_confidence TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS accounts (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS roster_catalog_versions (
+      prefix TEXT PRIMARY KEY,
+      version INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS wallets (
+      account_id TEXT PRIMARY KEY REFERENCES accounts(id),
+      credits INTEGER NOT NULL CHECK (credits >= 0)
+    );
+    CREATE TABLE IF NOT EXISTS packs (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      cost INTEGER NOT NULL,
+      opened_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS daily_pack_usage (
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      day_key TEXT NOT NULL,
+      packs_opened INTEGER NOT NULL CHECK (packs_opened BETWEEN 0 AND 5),
+      PRIMARY KEY (account_id, day_key)
+    );
+    CREATE TABLE IF NOT EXISTS pack_cards (
+      pack_id TEXT NOT NULL REFERENCES packs(id),
+      card_id TEXT NOT NULL REFERENCES cards(id),
+      slot INTEGER NOT NULL,
+      PRIMARY KEY (pack_id, slot)
+    );
+    CREATE TABLE IF NOT EXISTS collection_cards (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      card_id TEXT NOT NULL REFERENCES cards(id),
+      pack_id TEXT REFERENCES packs(id),
+      acquired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_collection_account ON collection_cards(account_id);
+    CREATE INDEX IF NOT EXISTS idx_cards_position ON cards(position);
+    CREATE INDEX IF NOT EXISTS idx_cards_rarity ON cards(rarity);
+  `);
+
+  const cardColumns = new Set(db.prepare("PRAGMA table_info(cards)").all().map((column) => column.name));
+  for (const [name, type] of [
+    ["source_title", "TEXT"],
+    ["source_revision", "INTEGER"],
+    ["source_url", "TEXT"],
+    ["source_language", "TEXT"],
+    ["source_confidence", "TEXT"]
+  ]) {
+    if (!cardColumns.has(name)) db.exec(`ALTER TABLE cards ADD COLUMN ${name} ${type}`);
+  }
+
+  db.prepare("INSERT OR IGNORE INTO accounts (id, name) VALUES (?, ?)").run(ACCOUNT_ID, "Demo Club");
+  db.prepare("INSERT OR IGNORE INTO wallets (account_id, credits) VALUES (?, ?)").run(ACCOUNT_ID, 1200);
+  removeLegacyDemoCards(db);
+  for (const { prefix, catalog } of ROSTER_CATALOGS) {
+    const rosterCount = db.prepare("SELECT COUNT(*) AS count FROM cards WHERE id LIKE ?").get(`${prefix}-%`).count;
+    const syncedVersion = db.prepare("SELECT version FROM roster_catalog_versions WHERE prefix = ?").get(prefix)?.version;
+    if (rosterCount !== catalog.cards.length || syncedVersion !== ROSTER_CATALOG_VERSION) {
+      importCards(db, catalog.cards);
+      db.prepare(`
+        INSERT INTO roster_catalog_versions (prefix, version) VALUES (?, ?)
+        ON CONFLICT(prefix) DO UPDATE SET version = excluded.version
+      `).run(prefix, ROSTER_CATALOG_VERSION);
+    }
+  }
+  return db;
+}
+
+function importCards(db, input) {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_CARDS) {
+    throw Object.assign(new Error(`Provide between 1 and ${MAX_CARDS} cards.`), { status: 400 });
+  }
+  const cards = input.map(normalizeCard);
+  const ids = new Set();
+  for (const card of cards) {
+    if (ids.has(card.id)) throw Object.assign(new Error(`Duplicate card id in import: ${card.id}.`), { status: 400 });
+    ids.add(card.id);
+  }
+
+  const player = db.prepare(`
+    INSERT INTO players (id, name, nationality) VALUES (?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET name = excluded.name, nationality = excluded.nationality
+  `);
+  const club = db.prepare(`
+    INSERT INTO clubs (id, name, league) VALUES (?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET name = excluded.name, league = excluded.league
+  `);
+  const insertCard = db.prepare(`
+    INSERT INTO cards (
+      id, player_id, club_id, edition, position, rating, rarity,
+      pace, shooting, passing, dribbling, defending, physical,
+      source_title, source_revision, source_url, source_language, source_confidence
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      player_id = excluded.player_id, club_id = excluded.club_id,
+      edition = excluded.edition, position = excluded.position,
+      rating = excluded.rating, rarity = excluded.rarity,
+      pace = excluded.pace, shooting = excluded.shooting,
+      passing = excluded.passing, dribbling = excluded.dribbling,
+      defending = excluded.defending, physical = excluded.physical,
+      source_title = excluded.source_title, source_revision = excluded.source_revision,
+      source_url = excluded.source_url, source_language = excluded.source_language,
+      source_confidence = excluded.source_confidence
+  `);
+
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const card of cards) {
+      player.run(card.playerId, card.name, card.nationality);
+      club.run(card.clubId, card.club, card.league);
+      insertCard.run(
+        card.id, card.playerId, card.clubId, card.edition, card.position, card.rating, card.rarity,
+        card.stats.pace, card.stats.shooting, card.stats.passing,
+        card.stats.dribbling, card.stats.defending, card.stats.physical,
+        card.sourceTitle, card.sourceRevision, card.sourceUrl, card.sourceLanguage, card.sourceConfidence
+      );
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+  return cards.length;
+}
+
+const CARD_SELECT = `
+  SELECT c.id, p.id AS playerId, p.name, p.nationality, c.position, c.rating, c.rarity,
+    cl.id AS clubId, cl.name AS club, cl.league, c.edition,
+    c.pace, c.shooting, c.passing, c.dribbling, c.defending, c.physical,
+    c.source_title AS sourceTitle, c.source_revision AS sourceRevision,
+    c.source_url AS sourceUrl, c.source_language AS sourceLanguage,
+    c.source_confidence AS confidence
+  FROM cards c
+  JOIN players p ON p.id = c.player_id
+  JOIN clubs cl ON cl.id = c.club_id
+`;
+
+function sendJson(response, status, value) {
+  response.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff"
+  });
+  response.end(JSON.stringify(value));
+}
+
+async function readJson(request) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) {
+      throw Object.assign(new Error("Request body exceeds 16 MB."), { status: 413 });
+    }
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw Object.assign(new Error("Request body must be valid JSON."), { status: 400 });
+  }
+}
+
+function getCatalog(db, url) {
+  const clauses = [];
+  const params = [];
+  const search = url.searchParams.get("search")?.trim();
+  const position = url.searchParams.get("position");
+  const rarity = url.searchParams.get("rarity");
+  if (search) {
+    clauses.push("(p.name LIKE ? OR cl.name LIKE ? OR cl.league LIKE ? OR c.edition LIKE ?)");
+    params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+  }
+  if (position && POSITIONS.has(position)) {
+    clauses.push("c.position = ?");
+    params.push(position);
+  }
+  if (rarity && RARITIES.has(rarity)) {
+    clauses.push("c.rarity = ?");
+    params.push(rarity);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  const rows = db.prepare(`${CARD_SELECT} ${where} ORDER BY c.rating DESC, p.name`).all(...params);
+  return rows.map(presentCard);
+}
+
+function getCollection(db) {
+  const rows = db.prepare(`
+    ${CARD_SELECT}
+    JOIN collection_cards cc ON cc.card_id = c.id
+    WHERE cc.account_id = ?
+    GROUP BY c.id
+    ORDER BY MAX(cc.acquired_at) DESC, c.rating DESC
+  `).all(ACCOUNT_ID);
+  const counts = db.prepare(`
+    SELECT card_id, COUNT(*) AS ownedCount
+    FROM collection_cards WHERE account_id = ? GROUP BY card_id
+  `).all(ACCOUNT_ID);
+  const countById = new Map(counts.map((row) => [row.card_id, row.ownedCount]));
+  return rows.map((row) => ({ ...presentCard(row), ownedCount: countById.get(row.id) || 0 }));
+}
+
+function createApiHandler(db) {
+  return async (request, response, url) => {
+    if (request.method === "GET" && url.pathname === "/api/state") {
+      const wallet = db.prepare("SELECT credits FROM wallets WHERE account_id = ?").get(ACCOUNT_ID);
+      const collection = db.prepare("SELECT COUNT(*) AS count FROM collection_cards WHERE account_id = ?").get(ACCOUNT_ID);
+      const catalog = db.prepare("SELECT COUNT(*) AS count FROM cards").get();
+      return sendJson(response, 200, {
+        credits: wallet.credits,
+        collectionCount: collection.count,
+        catalogCount: catalog.count,
+        dailyPacksRemaining: getDailyPacksRemaining(db),
+        dailyPacksLimit: DAILY_PACK_LIMIT
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/api/catalog") {
+      return sendJson(response, 200, {
+        cards: getCatalog(db, url),
+        sources: ROSTER_CATALOGS.map(({ catalog }) => catalog.source)
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/api/collection") {
+      return sendJson(response, 200, { cards: getCollection(db) });
+    }
+    if (request.method === "POST" && url.pathname === "/api/catalog/import") {
+      const payload = await readJson(request);
+      const count = importCards(db, payload.cards);
+      return sendJson(response, 201, { imported: count, catalogCount: db.prepare("SELECT COUNT(*) AS count FROM cards").get().count });
+    }
+    if (request.method === "POST" && url.pathname === "/api/packs/open") {
+      const hasBody = Number(request.headers["content-length"] || 0) > 0 || request.headers["transfer-encoding"] !== undefined;
+      const payload = hasBody ? await readJson(request) : {};
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+        throw Object.assign(new Error("Pack request must be a JSON object."), { status: 400 });
+      }
+      const source = payload.source ?? "paid";
+      if (source !== "daily" && source !== "paid") {
+        throw Object.assign(new Error("Pack source must be 'daily' or 'paid'."), { status: 400 });
+      }
+      const dayKey = getLocalDayKey();
+      const catalogCount = db.prepare("SELECT COUNT(*) AS count FROM cards WHERE id LIKE 'pl-%' OR id LIKE 'l1-%' OR id LIKE 'es-%'").get().count;
+      if (catalogCount < PACK_SIZE) return sendJson(response, 409, { error: "Les catalogues Premier League, Ligue 1 et La Liga doivent contenir au moins trois cartes pour ouvrir un pack." });
+      const pullRows = db.prepare(`${CARD_SELECT} WHERE c.id LIKE 'pl-%' OR c.id LIKE 'l1-%' OR c.id LIKE 'es-%' ORDER BY RANDOM() LIMIT ?`).all(PACK_SIZE);
+      const packId = randomUUID();
+      const cost = source === "daily" ? 0 : PACK_COST;
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const wallet = db.prepare("SELECT credits FROM wallets WHERE account_id = ?").get(ACCOUNT_ID);
+        if (source === "paid") {
+          if (wallet.credits < PACK_COST) throw Object.assign(new Error("Crédits insuffisants pour ouvrir ce pack."), { status: 409 });
+          db.prepare("UPDATE wallets SET credits = credits - ? WHERE account_id = ?").run(PACK_COST, ACCOUNT_ID);
+        } else {
+          const usage = db.prepare(`
+            SELECT packs_opened FROM daily_pack_usage
+            WHERE account_id = ? AND day_key = ?
+          `).get(ACCOUNT_ID, dayKey);
+          const packsOpened = usage?.packs_opened || 0;
+          if (packsOpened >= DAILY_PACK_LIMIT) {
+            throw Object.assign(new Error("Tes cinq packs gratuits du jour ont été utilisés. Les packs supplémentaires coûtent 350 crédits."), { status: 409 });
+          }
+          if (usage) {
+            db.prepare(`
+              UPDATE daily_pack_usage SET packs_opened = packs_opened + 1
+              WHERE account_id = ? AND day_key = ?
+            `).run(ACCOUNT_ID, dayKey);
+          } else {
+            db.prepare("INSERT INTO daily_pack_usage (account_id, day_key, packs_opened) VALUES (?, ?, 1)").run(ACCOUNT_ID, dayKey);
+          }
+        }
+        db.prepare("INSERT INTO packs (id, account_id, cost) VALUES (?, ?, ?)").run(packId, ACCOUNT_ID, cost);
+        const packCard = db.prepare("INSERT INTO pack_cards (pack_id, card_id, slot) VALUES (?, ?, ?)");
+        const collectionCard = db.prepare("INSERT INTO collection_cards (account_id, card_id, pack_id) VALUES (?, ?, ?)");
+        pullRows.forEach((card, index) => {
+          packCard.run(packId, card.id, index + 1);
+          collectionCard.run(ACCOUNT_ID, card.id, packId);
+        });
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+      const wallet = db.prepare("SELECT credits FROM wallets WHERE account_id = ?").get(ACCOUNT_ID);
+      return sendJson(response, 201, {
+        packId,
+        credits: wallet.credits,
+        source,
+        cost,
+        dailyPacksRemaining: getDailyPacksRemaining(db, dayKey),
+        dailyPacksLimit: DAILY_PACK_LIMIT,
+        cards: pullRows.map(presentCard)
+      });
+    }
+    return sendJson(response, 404, { error: "Route API introuvable." });
+  };
+}
+
+function serveStatic(response, pathname) {
+  const requestedPath = pathname === "/" ? "/index.html" : decodeURIComponent(pathname);
+  const filePath = requestedPath === "/demo-cards.json"
+    ? DEMO_CARDS
+    : resolve(PUBLIC_DIR, `.${requestedPath}`);
+  if (filePath !== DEMO_CARDS && !filePath.startsWith(`${PUBLIC_DIR}${sep}`)) {
+    response.writeHead(403);
+    return response.end("Forbidden");
+  }
+  if (!existsSync(filePath)) {
+    response.writeHead(404);
+    return response.end("Not found");
+  }
+  const contentType = MIME_TYPES[extname(filePath)] || "application/octet-stream";
+  response.writeHead(200, {
+    "Content-Type": contentType,
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-cache"
+  });
+  response.end(readFileSync(filePath));
+}
+
+function getSupabaseConfig(env) {
+  if (env.STORAGE_MODE !== "supabase") return null;
+  const missing = ["SUPABASE_URL", "SUPABASE_ANON_KEY"]
+    .filter((name) => !env[name]);
+  if (missing.length) {
+    throw new Error(`Supabase mode requires ${missing.join(", ")}.`);
+  }
+  let url;
+  try {
+    url = new URL(env.SUPABASE_URL).origin;
+  } catch {
+    throw new Error("SUPABASE_URL must be a valid absolute URL.");
+  }
+  return {
+    supabaseUrl: url,
+    anonKey: env.SUPABASE_ANON_KEY,
+    serviceRoleKey: env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || ""
+  };
+}
+
+export function createAppServer({
+  dbPath = join(ROOT, "data", "matchlight.sqlite"),
+  env = process.env,
+  fetchImpl = fetch
+} = {}) {
+  const supabaseConfig = getSupabaseConfig(env);
+  const db = supabaseConfig ? null : createDatabase(dbPath);
+  const pool = null;
+  const auth = supabaseConfig ? createSupabaseAuthHandler({ ...supabaseConfig, fetchImpl }) : null;
+  const api = supabaseConfig
+    ? createSupabaseApiHandler({
+        ...supabaseConfig,
+        rosterSources: ROSTER_CATALOGS.map(({ catalog }) => catalog.source),
+        catalogAdminEmail: env.SUPABASE_CATALOG_ADMIN_EMAIL,
+        fetchImpl
+      })
+    : createApiHandler(db);
+  const server = createHttpServer(async (request, response) => {
+    const url = new URL(request.url || "/", "http://localhost");
+    if (url.pathname.startsWith("/api/")) {
+      try {
+        if (request.method === "GET" && url.pathname === "/api/auth/config") {
+          return sendJson(response, 200, {
+            enabled: Boolean(supabaseConfig)
+          });
+        }
+        if (auth) {
+          const handled = await auth.handle(request, response, url);
+          if (handled !== false) return;
+          const user = await auth.user(request, response);
+          if (!user) return sendJson(response, 401, { error: "Connecte-toi pour accéder à ton club." });
+          await api(request, response, url, user.user, user.accessToken);
+        } else {
+          await api(request, response, url);
+        }
+      } catch (error) {
+        sendJson(response, error.status || 500, {
+          error: error.status ? error.message : "The request could not be completed."
+        });
+      }
+      return;
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      response.writeHead(405, { Allow: "GET, HEAD" });
+      return response.end("Method not allowed");
+    }
+    serveStatic(response, url.pathname);
+  });
+  return { server, db, pool };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.PORT || 4173);
+  const host = process.env.HOST || (process.env.RENDER ? "0.0.0.0" : "127.0.0.1");
+  const { server, db, pool } = createAppServer();
+  server.listen(port, host, () => {
+    console.log(`Matchlight is running at http://127.0.0.1:${port}`);
+    console.log(process.env.STORAGE_MODE === "supabase"
+      ? "Supabase Data API storage enabled."
+      : "SQLite database: data/matchlight.sqlite");
+  });
+  const close = () => server.close(async () => {
+    db?.close();
+    await pool?.end();
+    process.exit(0);
+  });
+  process.on("SIGINT", close);
+  process.on("SIGTERM", close);
+}
