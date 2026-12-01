@@ -400,9 +400,9 @@ async function openPack(source) {
     } else if (source === "daily") {
       const remaining = clubState.dailyPacksRemaining;
       const remainingLabel = remaining === 1 ? "1 pack gratuit reste" : `${remaining} packs gratuits restent`;
-      setToast(`Pack gratuit ouvert. ${remainingLabel} aujourd’hui ; les cinq cartes sont dans ta collection.`);
+      setToast(`Pack gratuit ouvert. ${remainingLabel} aujourd’hui ; les trois cartes sont dans ta collection.`);
     } else {
-      setToast("Pack supplémentaire ouvert. Les cinq cartes sont ajoutées à ta collection.");
+      setToast("Pack supplémentaire ouvert. Les trois cartes sont ajoutées à ta collection.");
     }
   } catch (error) {
     elements.packScene.classList.remove("has-reveal");

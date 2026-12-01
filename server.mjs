@@ -25,7 +25,7 @@ const ROSTER_CATALOGS = [
 ];
 const ACCOUNT_ID = "demo-club";
 const PACK_COST = 350;
-const PACK_SIZE = 5;
+const PACK_SIZE = 3;
 const DAILY_PACK_LIMIT = 5;
 const ROSTER_CATALOG_VERSION = 3;
 const MAX_BODY_BYTES = 16_000_000;
@@ -363,7 +363,7 @@ function createApiHandler(db) {
       }
       const dayKey = getLocalDayKey();
       const catalogCount = db.prepare("SELECT COUNT(*) AS count FROM cards WHERE id LIKE 'pl-%' OR id LIKE 'l1-%' OR id LIKE 'es-%'").get().count;
-      if (catalogCount < PACK_SIZE) return sendJson(response, 409, { error: "Les catalogues Premier League, Ligue 1 et La Liga doivent contenir au moins cinq cartes pour ouvrir un pack." });
+      if (catalogCount < PACK_SIZE) return sendJson(response, 409, { error: "Les catalogues Premier League, Ligue 1 et La Liga doivent contenir au moins trois cartes pour ouvrir un pack." });
       const pullRows = db.prepare(`${CARD_SELECT} WHERE c.id LIKE 'pl-%' OR c.id LIKE 'l1-%' OR c.id LIKE 'es-%' ORDER BY RANDOM() LIMIT ?`).all(PACK_SIZE);
       const packId = randomUUID();
       const cost = source === "daily" ? 0 : PACK_COST;
