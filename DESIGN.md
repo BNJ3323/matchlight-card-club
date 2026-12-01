@@ -183,7 +183,7 @@ Surfaces are square-cornered and defined by thin, translucent strokes. The pack 
 - **Mobile:** At 860px and below, the rail becomes a horizontal three-item row; preserve the active indicator and readable labels.
 
 ### Sealed Pack
-The signature pack is a tall, slightly rotated rectangle with layered rims, a sealed seam, restrained diagonal glint, and a cobalt-to-rose print. Opening it tears the foil along its seam with COMMON cobalt, RARE dawn, or ELITE rose light, then reveals three inspectable cards from lowest to highest rarity. Respect reduced-motion preferences.
+The signature pack is a tall, slightly rotated rectangle with layered rims, a sealed seam, restrained diagonal glint, and a cobalt-to-rose print. Opening it tears the foil along its seam with COMMON cobalt, RARE dawn, or ELITE rose light, then reveals five inspectable cards from lowest to highest rarity. Respect reduced-motion preferences.
 
 ## Do's and Don'ts
 
