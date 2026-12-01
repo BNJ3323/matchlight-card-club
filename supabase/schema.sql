@@ -580,6 +580,41 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.matchlight_limit_auth_accounts()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_account_count bigint;
+BEGIN
+  -- Serialize signups so concurrent inserts cannot exceed the account cap.
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtext('matchlight:auth-account-limit')
+  );
+
+  SELECT count(*) INTO v_account_count
+  FROM auth.users
+  WHERE deleted_at IS NULL;
+
+  IF v_account_count >= 20 THEN
+    RAISE EXCEPTION 'The maximum of 20 Matchlight accounts has been reached.'
+      USING ERRCODE = 'P0001';
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_limit_auth_accounts() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS matchlight_auth_account_limit ON auth.users;
+CREATE TRIGGER matchlight_auth_account_limit
+  BEFORE INSERT ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.matchlight_limit_auth_accounts();
+
 REVOKE ALL ON FUNCTION public.matchlight_ensure_account() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_state(date) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_catalog(text, text, text) FROM PUBLIC, anon, authenticated;

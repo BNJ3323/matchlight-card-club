@@ -14,7 +14,7 @@ Open `http://127.0.0.1:4173`. By default, the server creates `data/matchlight.sq
 
 ## Supabase accounts and cloud storage
 
-1. In the Supabase Dashboard, open **SQL Editor**, create a query, paste the complete contents of `supabase/schema.sql`, and run it once. This creates the tables and secure RPC functions. No database password or `DATABASE_URL` is needed.
+1. In the Supabase Dashboard, open **SQL Editor**, create a query, paste the complete contents of `supabase/schema.sql`, and run it once. This creates the tables, secure RPC functions, and a database-enforced limit of 20 non-deleted Auth accounts. Existing accounts count toward the limit, including unconfirmed accounts. Re-running the schema on an existing project is safe and preserves game data. No database password or `DATABASE_URL` is needed.
 2. In **Project Settings → API Keys**, copy the project URL and publishable/anon key. A server-only **secret key** is needed to seed/migrate the catalog and use the admin import. Keep it in `.env` only; never put it in browser code or share it.
 3. Copy `.env.example` to `.env`. Set `STORAGE_MODE=supabase`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`. For catalog seeding, set `SUPABASE_SECRET_KEY`; older projects can use the legacy `SUPABASE_SERVICE_ROLE_KEY` instead. Set `SUPABASE_CATALOG_ADMIN_EMAIL` and `MIGRATION_USER_EMAIL` to the email used for your Matchlight account.
 4. Import the built-in player catalog:
