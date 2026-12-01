@@ -55,7 +55,7 @@ node --test
 
 ## Play
 
-The demo club starts with 1,200 credits. It receives five free packs per local calendar day; each pack contains three player pulls and does not spend credits. Additional packs cost 350 credits each. Pulls from the Ligue 1, Premier League, or La Liga rosters join the persistent collection. The pack tears open and reveals cards in rarity order; the light, foil split, and card entrance intensify for rarer pulls. Reduced-motion preferences are respected. The collection view supports text, position, and rarity filters. Every visible catalog row opens a complete player-card sheet, and each card in the collection does the same. Pack history, daily free-pack usage, wallet changes, and duplicate pulls are stored in SQLite locally or in Supabase for cloud accounts.
+The demo club starts with 1,200 credits. It receives five free packs per local calendar day; each pack contains five player pulls and does not spend credits. Additional packs cost 350 credits each. Pulls from the Ligue 1, Premier League, or La Liga rosters join the persistent collection. The pack tears open and reveals cards in rarity order; the light, foil split, and card entrance intensify for rarer pulls. Reduced-motion preferences are respected. The collection view supports text, position, and rarity filters. Every visible catalog row opens a complete player-card sheet, and each card in the collection does the same. Pack history, daily free-pack usage, wallet changes, and duplicate pulls are stored in SQLite locally or in Supabase for cloud accounts.
 
 ## Import a card catalog
 
