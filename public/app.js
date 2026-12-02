@@ -76,6 +76,7 @@ const elements = {
   collectionSearch: document.querySelector("#collectionSearch"),
   positionFilter: document.querySelector("#positionFilter"),
   rarityFilter: document.querySelector("#rarityFilter"),
+  sortFilter: document.querySelector("#sortFilter"),
   catalogueList: document.querySelector("#catalogueList"),
   catalogueCount: document.querySelector("#catalogueCount"),
   catalogueSearch: document.querySelector("#catalogueSearch"),
@@ -374,6 +375,11 @@ function applyCollectionFilters() {
     const matchesText = !query || [card.name, card.club, card.edition].some((value) => value.toLocaleLowerCase("fr").includes(query));
     return matchesText && (!position || card.position === position) && (!rarity || card.rarity === rarity);
   });
+  const order = elements.sortFilter.value;
+  if (order) {
+    const direction = order === "rating-asc" ? 1 : -1;
+    filtered.sort((left, right) => direction * (left.rating - right.rating));
+  }
   elements.collectionGrid.innerHTML = filtered.map((card, index) => cardMarkup(card, index)).join("");
   elements.collectionEmpty.hidden = filtered.length !== 0;
   if (collectionCards.length === 0) {
@@ -652,6 +658,7 @@ document.querySelector("#revealCollectionButton").addEventListener("click", () =
 elements.collectionSearch.addEventListener("input", applyCollectionFilters);
 elements.positionFilter.addEventListener("change", applyCollectionFilters);
 elements.rarityFilter.addEventListener("change", applyCollectionFilters);
+elements.sortFilter.addEventListener("change", applyCollectionFilters);
 elements.catalogueSearch.addEventListener("input", () => {
   catalogueVisibleCount = CATALOGUE_PAGE_SIZE;
   renderCatalogue();
