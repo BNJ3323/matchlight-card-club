@@ -1,3 +1,5 @@
+import { createTeamView } from "/team.js";
+
 const PACK_COST = 350;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
@@ -561,6 +563,7 @@ function showView(name) {
   });
   if (name === "collection") applyCollectionFilters();
   if (name === "catalogue") renderCatalogue();
+  if (name === "team") teamView.show();
   if (name === "pack") setCue(0);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -699,6 +702,14 @@ elements.downloadTemplateButton.addEventListener("click", async () => {
   } catch (error) {
     setToast(error.message, true);
   }
+});
+
+const teamView = createTeamView({
+  requestJson,
+  setToast,
+  getCards: () => collectionCards,
+  escapeHtml,
+  safeImageUrl
 });
 
 startApp();

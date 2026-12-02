@@ -78,6 +78,11 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               <span>Collection</span>
               <span class="nav-code" id="collectionNavCount">00</span>
             </button>
+            <button class="nav-button" data-view="team">
+              <span class="nav-indicator" aria-hidden="true"></span>
+              <span>Équipe</span>
+              <span class="nav-code">XI</span>
+            </button>
             <button class="nav-button" data-view="catalogue">
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Catalogue</span>
@@ -233,6 +238,44 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
                 </div>
               </div>
             </div>
+          </section>
+
+          <section class="view" id="teamView" data-view-panel="team" aria-labelledby="teamHeading" hidden>
+            <div class="subpage-header">
+              <div class="subpage-title">
+                <p class="phase-label"><span class="live-dot"></span> COMPOSITION</p>
+                <h1 id="teamHeading">Ton onze de départ.</h1>
+                <p class="subpage-copy">Choisis une formation, place tes cartes et prépare ton banc.</p>
+              </div>
+            </div>
+            <div class="team-toolbar">
+              <label class="filter-label"><span class="sr-only">Formation</span>
+                <select id="teamFormation"></select>
+              </label>
+              <button class="team-clear" id="teamClear" type="button">Vider l’équipe</button>
+              <span class="team-status" id="teamStatus" role="status" aria-live="polite"></span>
+            </div>
+            <p class="empty-state" id="teamEmpty" hidden>Ta collection est vide : ouvre un pack pour avoir des joueurs à aligner.</p>
+            <div class="team-layout">
+              <div class="team-pitch" id="teamPitch" aria-label="Terrain"></div>
+              <div class="team-side">
+                <div class="team-summary" id="teamSummary"></div>
+                <h2 class="team-bench-title">Remplaçants</h2>
+                <div class="team-bench" id="teamBench"></div>
+              </div>
+            </div>
+            <dialog class="team-picker" id="teamPicker" aria-labelledby="teamPickerTitle">
+              <div class="team-picker-head">
+                <h2 id="teamPickerTitle">Choisir un joueur</h2>
+                <button type="button" class="team-picker-close" id="teamPickerClose" aria-label="Fermer">✕</button>
+              </div>
+              <div class="team-picker-filters">
+                <input id="teamPickerSearch" type="search" placeholder="Joueur, club ou saison" autocomplete="off" aria-label="Rechercher une carte">
+                <select id="teamPickerGroup" aria-label="Filtrer par poste"></select>
+              </div>
+              <ul class="team-picker-list" id="teamPickerList"></ul>
+              <button type="button" class="team-picker-remove" id="teamPickerRemove" hidden>Retirer ce joueur de l’équipe</button>
+            </dialog>
           </section>
 
           <section class="view" id="catalogueView" data-view-panel="catalogue" aria-labelledby="catalogueHeading" hidden>

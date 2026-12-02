@@ -1,0 +1,303 @@
+// "Équipe" tab: pick a formation, 11 starters and 7 substitutes from the collection.
+// The server stores card ids only; this module resolves them against the collection.
+
+const STARTERS = 11;
+const BENCH = 7;
+const FORMATION_ORDER = ["4-3-3", "4-4-2", "4-2-3-1", "3-5-2", "3-4-3", "5-3-2"];
+// Lines go from the goalkeeper up to the strikers. Slot order is the flattened list.
+const FORMATION_LINES = {
+  "4-3-3": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MC", "MC", "MC"]], ["FW", ["AG", "BU", "AD"]]],
+  "4-4-2": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MG", "MC", "MC", "MD"]], ["FW", ["BU", "BU"]]],
+  "4-2-3-1": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MDC", "MDC"]], ["MF", ["MG", "MOC", "MD"]], ["FW", ["BU"]]],
+  "3-5-2": [["GK", ["GB"]], ["DF", ["DC", "DC", "DC"]], ["MF", ["MG", "MC", "MC", "MC", "MD"]], ["FW", ["BU", "BU"]]],
+  "3-4-3": [["GK", ["GB"]], ["DF", ["DC", "DC", "DC"]], ["MF", ["MG", "MC", "MC", "MD"]], ["FW", ["AG", "BU", "AD"]]],
+  "5-3-2": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DC", "DD"]], ["MF", ["MC", "MC", "MC"]], ["FW", ["BU", "BU"]]]
+};
+const GROUP_LABELS = { GK: "Gardiens", DF: "Défenseurs", MF: "Milieux", FW: "Attaquants" };
+const GROUP_OF = {
+  GK: "GK", DF: "DF", CB: "DF", LB: "DF", RB: "DF",
+  MF: "MF", CDM: "MF", CM: "MF", CAM: "MF", FW: "FW", LW: "FW", RW: "FW", ST: "FW"
+};
+const PICKER_LIMIT = 60;
+
+export function groupOf(position) {
+  return GROUP_OF[position] || null;
+}
+
+export function formationSlots(formation) {
+  const lines = FORMATION_LINES[formation] || FORMATION_LINES[FORMATION_ORDER[0]];
+  const slots = [];
+  lines.forEach(([group, labels], lineIndex) => {
+    labels.forEach((label, position) => {
+      slots.push({
+        group,
+        label,
+        x: ((position + 1) / (labels.length + 1)) * 100,
+        y: 88 - lineIndex * (76 / (lines.length - 1))
+      });
+    });
+  });
+  return slots;
+}
+
+// Moves starters to the new formation: each slot group receives the cards that were in
+// slots of the same group, in order. Cards left without a slot go to the first free bench slots.
+export function regroupLineup(lineup, formation) {
+  const before = formationSlots(lineup.formation);
+  const after = formationSlots(formation);
+  const pool = {};
+  before.forEach((slot, index) => {
+    const id = lineup.starters[index];
+    if (id) (pool[slot.group] ||= []).push(id);
+  });
+  const starters = after.map((slot) => (pool[slot.group] || []).shift() || null);
+  const bench = [...lineup.bench];
+  for (const leftovers of Object.values(pool)) {
+    for (const id of leftovers) {
+      const free = bench.indexOf(null);
+      if (free !== -1) bench[free] = id;
+    }
+  }
+  return { formation, starters, bench };
+}
+
+// Puts a card into a slot. A card already in the team swaps places with the slot's occupant.
+export function placeCard(lineup, zone, index, cardId) {
+  const next = { ...lineup, starters: [...lineup.starters], bench: [...lineup.bench] };
+  const previous = next[zone][index];
+  const from = findCard(next, cardId);
+  next[zone][index] = cardId;
+  if (from) next[from.zone][from.index] = previous;
+  return next;
+}
+
+export function removeCard(lineup, zone, index) {
+  const next = { ...lineup, starters: [...lineup.starters], bench: [...lineup.bench] };
+  next[zone][index] = null;
+  return next;
+}
+
+export function findCard(lineup, cardId) {
+  for (const zone of ["starters", "bench"]) {
+    const index = lineup[zone].indexOf(cardId);
+    if (index !== -1) return { zone, index };
+  }
+  return null;
+}
+
+export function createTeamView({ requestJson, setToast, getCards, escapeHtml, safeImageUrl }) {
+  const root = document.querySelector("#teamView");
+  const formationSelect = root.querySelector("#teamFormation");
+  const pitch = root.querySelector("#teamPitch");
+  const benchEl = root.querySelector("#teamBench");
+  const summary = root.querySelector("#teamSummary");
+  const clearButton = root.querySelector("#teamClear");
+  const statusEl = root.querySelector("#teamStatus");
+  const emptyHint = root.querySelector("#teamEmpty");
+  const dialog = root.querySelector("#teamPicker");
+  const pickerTitle = root.querySelector("#teamPickerTitle");
+  const pickerSearch = root.querySelector("#teamPickerSearch");
+  const pickerGroup = root.querySelector("#teamPickerGroup");
+  const pickerList = root.querySelector("#teamPickerList");
+  const pickerRemove = root.querySelector("#teamPickerRemove");
+  const pickerClose = root.querySelector("#teamPickerClose");
+
+  let lineup = emptyLineup();
+  let target = null;
+  let saving = Promise.resolve();
+  let loaded = false;
+
+  function emptyLineup() {
+    return { formation: FORMATION_ORDER[0], starters: Array(STARTERS).fill(null), bench: Array(BENCH).fill(null) };
+  }
+
+  const cardsById = () => new Map(getCards().map((card) => [card.id, card]));
+
+  function initials(card) {
+    return card.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  }
+
+  function shortName(card) {
+    const parts = card.name.split(/\s+/);
+    return parts.length > 1 ? parts.slice(1).join(" ") : card.name;
+  }
+
+  function slotMarkup(zone, index, slot, card) {
+    const label = slot ? slot.label : `R${index + 1}`;
+    const offPosition = Boolean(card && slot && groupOf(card.position) && groupOf(card.position) !== slot.group);
+    const place = zone === "starters" ? `titulaire ${label}` : `remplaçant ${index + 1}`;
+    const style = slot ? ` style="left:${slot.x}%;top:${slot.y}%"` : "";
+    if (!card) {
+      return `<button type="button" class="team-slot is-empty" data-zone="${zone}" data-index="${index}"${style} aria-label="Choisir un ${place}">
+        <span class="team-slot-face" aria-hidden="true">+</span><span class="team-slot-name">${label}</span></button>`;
+    }
+    const photo = safeImageUrl(card.imageUrl);
+    return `<button type="button" class="team-slot${offPosition ? " is-off-position" : ""}" data-zone="${zone}" data-index="${index}" data-rarity="${escapeHtml(card.rarity)}"${style}
+        aria-label="${escapeHtml(card.name)}, ${card.rating}, ${place}${offPosition ? ", hors poste" : ""}. Modifier">
+      <span class="team-slot-face">${photo
+        ? `<img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async">`
+        : `<span aria-hidden="true">${escapeHtml(initials(card))}</span>`}<b class="team-slot-rating">${card.rating}</b></span>
+      <span class="team-slot-name">${escapeHtml(shortName(card))}</span>
+      <span class="team-slot-pos">${escapeHtml(card.position)}${offPosition ? " · hors poste" : ""}</span>
+    </button>`;
+  }
+
+  function render() {
+    const cards = cardsById();
+    const slots = formationSlots(lineup.formation);
+    formationSelect.value = lineup.formation;
+    pitch.innerHTML = slots.map((slot, index) => slotMarkup("starters", index, slot, cards.get(lineup.starters[index]))).join("");
+    benchEl.innerHTML = lineup.bench.map((id, index) => slotMarkup("bench", index, null, cards.get(id))).join("");
+    const starters = lineup.starters.map((id) => cards.get(id)).filter(Boolean);
+    const bench = lineup.bench.map((id) => cards.get(id)).filter(Boolean);
+    const average = starters.length ? Math.round(starters.reduce((sum, card) => sum + card.rating, 0) / starters.length) : null;
+    const off = lineup.starters.filter((id, index) => {
+      const card = cards.get(id);
+      return card && groupOf(card.position) && groupOf(card.position) !== slots[index].group;
+    }).length;
+    summary.innerHTML = `
+      <div><strong>${average ?? "—"}</strong><span>Note moyenne</span></div>
+      <div><strong>${starters.length}/${STARTERS}</strong><span>Titulaires</span></div>
+      <div><strong>${bench.length}/${BENCH}</strong><span>Remplaçants</span></div>
+      <div class="${off ? "has-warning" : ""}"><strong>${off}</strong><span>Hors poste</span></div>`;
+    emptyHint.hidden = getCards().length > 0;
+    clearButton.disabled = starters.length + bench.length === 0;
+  }
+
+  function setStatus(text, isError = false) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle("is-error", isError);
+  }
+
+  // Saves are queued so quick successive edits reach the server in order.
+  function persist() {
+    const snapshot = JSON.parse(JSON.stringify(lineup));
+    setStatus("Enregistrement…");
+    saving = saving.then(async () => {
+      try {
+        await requestJson("/api/lineup", { method: "PUT", body: JSON.stringify(snapshot) });
+        setStatus("Équipe enregistrée.");
+      } catch (error) {
+        setStatus(error.message, true);
+        setToast(`Équipe non enregistrée : ${error.message}`, true);
+      }
+    });
+  }
+
+  function update(next) {
+    lineup = next;
+    render();
+    persist();
+  }
+
+  // --- picker -----------------------------------------------------------------------
+  function usedPlayers() {
+    const cards = cardsById();
+    const used = new Map();
+    for (const zone of ["starters", "bench"]) {
+      lineup[zone].forEach((id, index) => {
+        const card = cards.get(id);
+        if (card) used.set(card.playerId, { id, zone, index });
+      });
+    }
+    return used;
+  }
+
+  function renderPicker() {
+    const query = pickerSearch.value.trim().toLocaleLowerCase("fr");
+    const group = pickerGroup.value;
+    const used = usedPlayers();
+    const current = lineup[target.zone][target.index];
+    const rows = getCards()
+      .filter((card) => !group || groupOf(card.position) === group)
+      .filter((card) => !query || [card.name, card.club, card.edition].some((value) => value.toLocaleLowerCase("fr").includes(query)))
+      .sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name, "fr"));
+    const shown = rows.slice(0, PICKER_LIMIT);
+    pickerList.innerHTML = shown.map((card) => {
+      const holder = used.get(card.playerId);
+      // The same player in another season cannot be added, unless that card is the one being replaced.
+      const blocked = Boolean(holder && holder.id !== card.id && holder.id !== current);
+      const where = holder && holder.id === card.id
+        ? `<em>${holder.zone === "starters" ? "Titulaire" : "Remplaçant"}${holder.id === current ? " ici" : ""}</em>`
+        : blocked ? "<em>Joueur déjà aligné</em>" : "";
+      return `<li><button type="button" class="team-pick" data-card="${escapeHtml(card.id)}" data-rarity="${escapeHtml(card.rarity)}"${blocked ? " disabled" : ""}>
+        <b>${card.rating}</b>
+        <span><strong>${escapeHtml(card.name)}</strong><small>${escapeHtml(card.edition)} · ${escapeHtml(card.club)}</small></span>
+        <span class="team-pick-pos">${escapeHtml(card.position)}</span>${where}</button></li>`;
+    }).join("");
+    if (rows.length === 0) {
+      pickerList.innerHTML = `<li class="team-pick-empty">${getCards().length ? "Aucune carte ne correspond." : "Ouvre des packs pour avoir des cartes à aligner."}</li>`;
+    } else if (rows.length > shown.length) {
+      pickerList.insertAdjacentHTML("beforeend", `<li class="team-pick-empty">${rows.length - shown.length} autres cartes : affine la recherche.</li>`);
+    }
+  }
+
+  function openPicker(zone, index) {
+    target = { zone, index };
+    const slots = formationSlots(lineup.formation);
+    const slot = zone === "starters" ? slots[index] : null;
+    pickerTitle.textContent = zone === "starters" ? `Titulaire · ${slot.label}` : `Remplaçant ${index + 1}`;
+    pickerSearch.value = "";
+    pickerGroup.value = slot ? slot.group : "";
+    pickerRemove.hidden = !lineup[zone][index];
+    renderPicker();
+    if (!dialog.open) dialog.showModal();
+    pickerSearch.focus();
+  }
+
+  function closePicker() {
+    if (dialog.open) dialog.close();
+    target = null;
+  }
+
+  // --- events -----------------------------------------------------------------------
+  root.addEventListener("click", (event) => {
+    const slot = event.target.closest(".team-slot");
+    if (slot) openPicker(slot.dataset.zone, Number(slot.dataset.index));
+  });
+  pickerList.addEventListener("click", (event) => {
+    const pick = event.target.closest(".team-pick");
+    if (!pick || !target) return;
+    const { zone, index } = target;
+    closePicker();
+    update(placeCard(lineup, zone, index, pick.dataset.card));
+  });
+  pickerRemove.addEventListener("click", () => {
+    const { zone, index } = target;
+    closePicker();
+    update(removeCard(lineup, zone, index));
+  });
+  pickerClose.addEventListener("click", closePicker);
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) closePicker(); });
+  pickerSearch.addEventListener("input", renderPicker);
+  pickerGroup.addEventListener("change", renderPicker);
+  formationSelect.addEventListener("change", () => update(regroupLineup(lineup, formationSelect.value)));
+  clearButton.addEventListener("click", () => update({ ...emptyLineup(), formation: lineup.formation }));
+
+  formationSelect.innerHTML = FORMATION_ORDER.map((name) => `<option value="${name}">${name}</option>`).join("");
+  pickerGroup.innerHTML = `<option value="">Tous les postes</option>${Object.entries(GROUP_LABELS)
+    .map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}`;
+
+  return {
+    // Loads the saved team the first time, then just redraws (the collection may have changed).
+    async show() {
+      render();
+      if (loaded) return;
+      try {
+        const saved = await requestJson("/api/lineup");
+        const known = new Set(getCards().map((card) => card.id));
+        const clean = (ids) => ids.map((id) => (known.has(id) ? id : null));
+        lineup = { formation: saved.formation, starters: clean(saved.starters), bench: clean(saved.bench) };
+        loaded = true;
+        render();
+      } catch (error) {
+        setStatus(error.message, true);
+        setToast(`Impossible de charger l’équipe : ${error.message}`, true);
+      }
+    },
+    reset() {
+      loaded = false;
+      lineup = emptyLineup();
+    }
+  };
+}
