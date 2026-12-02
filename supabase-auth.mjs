@@ -1,5 +1,8 @@
+import { createHash, randomBytes } from "node:crypto";
+
 const ACCESS_COOKIE = "matchlight_access";
 const REFRESH_COOKIE = "matchlight_refresh";
+const VERIFIER_COOKIE = "matchlight_pkce";
 const MAX_AUTH_BODY_BYTES = 16_000;
 
 function sendJson(response, status, value) {
@@ -28,12 +31,13 @@ function cookieSettings(request) {
   return `Path=/; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
 }
 
-function setSessionCookies(request, response, session) {
+function setSessionCookies(request, response, session, extraCookies = []) {
   const settings = cookieSettings(request);
   const expiresIn = Math.max(60, Math.min(Number(session.expires_in) || 3600, 86_400));
   response.setHeader("Set-Cookie", [
     `${ACCESS_COOKIE}=${encodeURIComponent(session.access_token)}; ${settings}; Max-Age=${expiresIn}`,
-    `${REFRESH_COOKIE}=${encodeURIComponent(session.refresh_token)}; ${settings}; Max-Age=31536000`
+    `${REFRESH_COOKIE}=${encodeURIComponent(session.refresh_token)}; ${settings}; Max-Age=31536000`,
+    ...extraCookies
   ]);
 }
 
@@ -43,6 +47,26 @@ function clearSessionCookies(request, response) {
     `${ACCESS_COOKIE}=; ${settings}; Max-Age=0`,
     `${REFRESH_COOKIE}=; ${settings}; Max-Age=0`
   ]);
+}
+
+function requestOrigin(request) {
+  const forwardedProtocol = request.headers["x-forwarded-proto"]?.split(",")[0]?.trim();
+  const protocol = request.socket.encrypted || forwardedProtocol === "https" ? "https" : "http";
+  const host = request.headers["x-forwarded-host"]?.split(",")[0]?.trim() || request.headers.host || "localhost";
+  return `${protocol}://${host}`;
+}
+
+function redirect(response, location, extraCookies = []) {
+  response.writeHead(302, {
+    Location: location,
+    "Cache-Control": "no-store",
+    ...(extraCookies.length ? { "Set-Cookie": extraCookies } : {})
+  });
+  response.end();
+}
+
+function authErrorRedirect(response, message, extraCookies = []) {
+  redirect(response, `/?auth_error=${encodeURIComponent(message)}`, extraCookies);
 }
 
 async function readJson(request) {
@@ -134,6 +158,40 @@ export function createSupabaseAuthHandler({ supabaseUrl, anonKey, fetchImpl = fe
       if (request.method === "GET" && url.pathname === "/api/auth/session") {
         const session = await getSession(request, response);
         return sendJson(response, 200, { authenticated: Boolean(session) });
+      }
+      if (request.method === "GET" && url.pathname === "/api/auth/google") {
+        // Authorization-code flow with PKCE: the verifier never leaves the server and a short-lived cookie.
+        const settings = await authRequest("settings", { method: "GET" });
+        if (settings.response.ok && settings.payload.external?.google === false) {
+          return authErrorRedirect(response, "La connexion Google n’est pas activée sur ce site.");
+        }
+        const verifier = randomBytes(48).toString("base64url");
+        const challenge = createHash("sha256").update(verifier).digest("base64url");
+        const authorize = new URL(`${baseUrl}/auth/v1/authorize`);
+        authorize.searchParams.set("provider", "google");
+        authorize.searchParams.set("redirect_to", `${requestOrigin(request)}/api/auth/callback`);
+        authorize.searchParams.set("code_challenge", challenge);
+        authorize.searchParams.set("code_challenge_method", "s256");
+        return redirect(response, authorize.toString(), [
+          `${VERIFIER_COOKIE}=${encodeURIComponent(verifier)}; ${cookieSettings(request)}; Max-Age=600`
+        ]);
+      }
+      if (request.method === "GET" && url.pathname === "/api/auth/callback") {
+        const clearVerifier = `${VERIFIER_COOKIE}=; ${cookieSettings(request)}; Max-Age=0`;
+        const verifier = getCookie(request, VERIFIER_COOKIE);
+        const code = url.searchParams.get("code") || "";
+        const providerError = url.searchParams.get("error_description") || url.searchParams.get("error");
+        if (providerError) return authErrorRedirect(response, "Connexion Google annulée ou refusée.", [clearVerifier]);
+        if (!code || !verifier) {
+          return authErrorRedirect(response, "La connexion Google a expiré. Réessaie.", [clearVerifier]);
+        }
+        const result = await authRequest("token?grant_type=pkce", { body: { auth_code: code, code_verifier: verifier } });
+        if (!result.response.ok || !result.payload.access_token || !result.payload.refresh_token) {
+          return authErrorRedirect(response, "Connexion Google impossible. Réessaie.", [clearVerifier]);
+        }
+        setSessionCookies(request, response, result.payload, [clearVerifier]);
+        response.writeHead(302, { Location: "/", "Cache-Control": "no-store" });
+        return response.end();
       }
       if (request.method === "POST" && url.pathname === "/api/auth/signup") {
         const payload = await readJson(request);

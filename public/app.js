@@ -163,11 +163,14 @@ async function startApp() {
       return;
     }
     const session = await requestJson("/api/auth/session");
+    const params = new URLSearchParams(location.search);
+    const authError = params.get("auth_error");
+    if (authError) history.replaceState(null, "", location.pathname);
     if (session.authenticated) {
       await showGame();
     } else {
       authMode = "login";
-      showAuth();
+      showAuth(authError || undefined, Boolean(authError));
     }
   } catch (error) {
     elements.bootScreen.querySelector("p").textContent = `Connexion impossible : ${error.message}`;

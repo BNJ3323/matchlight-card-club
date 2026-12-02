@@ -199,3 +199,58 @@ test("catalog import uses the server-only role key and remains email-gated", asy
   assert.equal(importCall.headers.Authorization, undefined);
   assert.equal(importCall.body.p_cards[0].player_id, card.playerId);
 });
+
+test("Google sign-in redirects to Supabase with PKCE and exchanges the code into cookies", async () => {
+  let exchanged;
+  const fetchImpl = async (url, options = {}) => {
+    if (url.endsWith("/auth/v1/settings")) {
+      return new Response(JSON.stringify({ external: { google: true } }), { status: 200 });
+    }
+    if (url.endsWith("/auth/v1/token?grant_type=pkce")) {
+      exchanged = JSON.parse(options.body);
+      return new Response(JSON.stringify({
+        access_token: "google-access", refresh_token: "google-refresh", expires_in: 3600, user: { id: "u1" }
+      }), { status: 200 });
+    }
+    throw new Error(`Unexpected Supabase request: ${url}`);
+  };
+  const { baseUrl } = await startCloudServer(fetchImpl);
+  const start = await fetch(`${baseUrl}/api/auth/google`, { redirect: "manual" });
+  assert.equal(start.status, 302);
+  const target = new URL(start.headers.get("location"));
+  assert.equal(target.origin + target.pathname, "https://example.supabase.co/auth/v1/authorize");
+  assert.equal(target.searchParams.get("provider"), "google");
+  assert.equal(target.searchParams.get("code_challenge_method"), "s256");
+  assert.equal(target.searchParams.get("redirect_to"), `${baseUrl}/api/auth/callback`);
+  const verifierCookie = start.headers.get("set-cookie");
+  assert.match(verifierCookie, /HttpOnly/);
+  const verifier = verifierCookie.match(/matchlight_pkce=([^;]+)/)[1];
+
+  const callback = await fetch(`${baseUrl}/api/auth/callback?code=abc`, {
+    redirect: "manual",
+    headers: { Cookie: `matchlight_pkce=${verifier}` }
+  });
+  assert.equal(callback.status, 302);
+  assert.equal(callback.headers.get("location"), "/");
+  assert.deepEqual(exchanged, { auth_code: "abc", code_verifier: verifier });
+  const cookies = callback.headers.get("set-cookie");
+  assert.match(cookies, /matchlight_access=google-access/);
+  assert.match(cookies, /matchlight_refresh=google-refresh/);
+});
+
+test("Google sign-in reports a disabled provider and bad callbacks without creating a session", async () => {
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/auth/v1/settings")) {
+      return new Response(JSON.stringify({ external: { google: false } }), { status: 200 });
+    }
+    throw new Error(`Unexpected Supabase request: ${url}`);
+  };
+  const { baseUrl } = await startCloudServer(fetchImpl);
+  const disabled = await fetch(`${baseUrl}/api/auth/google`, { redirect: "manual" });
+  assert.match(disabled.headers.get("location"), /^\/\?auth_error=/);
+  const noVerifier = await fetch(`${baseUrl}/api/auth/callback?code=abc`, { redirect: "manual" });
+  assert.match(noVerifier.headers.get("location"), /^\/\?auth_error=/);
+  assert.doesNotMatch(noVerifier.headers.get("set-cookie") || "", /matchlight_access=[^;]/);
+  const denied = await fetch(`${baseUrl}/api/auth/callback?error=access_denied`, { redirect: "manual" });
+  assert.match(denied.headers.get("location"), /^\/\?auth_error=/);
+});

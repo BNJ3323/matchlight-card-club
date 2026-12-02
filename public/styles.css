@@ -991,3 +991,10 @@ button, select, label { touch-action: manipulation; }
   .team-summary div:nth-child(2) { border-right: 0; }
   .team-summary div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
 }
+
+/* Google sign-in */
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 16px 0 12px; color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line-strong); }
+.google-button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 4px; background: #fff; color: #1f1f1f; font-size: 14px; font-weight: 600; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.google-button:hover { background: #f2f2f2; }
+.google-button:focus-visible { outline: 2px solid var(--dawn); outline-offset: 2px; }
