@@ -1,8 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { normalizeCard, presentCard, POSITIONS, RARITIES } from "./card-domain.mjs";
 
 const MAX_BODY_BYTES = 16_000_000;
 const MAX_CARDS = 20_000;
 const IMPORT_BATCH_SIZE = 200;
+const IMAGE_BUCKET = "player-images";
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const PLAYER_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/i;
+const PLAYER_IMAGE_ROUTE = /^\/api\/players\/([^/]+)\/image$/;
 
 function sendJson(response, status, value) {
   response.writeHead(status, {
@@ -28,6 +33,37 @@ async function readJson(request) {
   } catch {
     throw Object.assign(new Error("Request body must be valid JSON."), { status: 400 });
   }
+}
+
+async function readBinary(request, maxBytes) {
+  const tooLarge = () => Object.assign(
+    new Error(`L’image dépasse ${maxBytes / 1024 / 1024} Mo.`),
+    { status: 413 }
+  );
+  if (Number(request.headers["content-length"] || 0) > maxBytes) throw tooLarge();
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > maxBytes) throw tooLarge();
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+// The file's own bytes decide its type; the declared Content-Type is not trusted.
+// SVG is deliberately unsupported because it can carry scripts.
+function sniffImageType(bytes) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { mime: "image/jpeg", extension: "jpg" };
+  }
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return { mime: "image/png", extension: "png" };
+  }
+  if (bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") {
+    return { mime: "image/webp", extension: "webp" };
+  }
+  return null;
 }
 
 export function toDatabaseCard(card) {
@@ -79,6 +115,76 @@ export function createSupabaseApiHandler({
   const baseUrl = supabaseUrl.replace(/\/+$/, "");
   const adminEmail = catalogAdminEmail.trim().toLowerCase();
 
+  function storagePath(path) {
+    return path.split("/").map(encodeURIComponent).join("/");
+  }
+
+  function publicImageUrl(path) {
+    return `${baseUrl}/storage/v1/object/public/${IMAGE_BUCKET}/${storagePath(path)}`;
+  }
+
+  function storageHeaders(extra = {}) {
+    const headers = { apikey: serviceRoleKey, ...extra };
+    // New-style secret keys (sb_secret_...) are not JWTs: the gateway adds the
+    // Authorization header itself. Legacy service_role keys are JWTs.
+    if (serviceRoleKey.startsWith("eyJ")) headers.Authorization = `Bearer ${serviceRoleKey}`;
+    return headers;
+  }
+
+  async function uploadImage(path, bytes, mime) {
+    let response;
+    try {
+      response = await fetchImpl(`${baseUrl}/storage/v1/object/${IMAGE_BUCKET}/${storagePath(path)}`, {
+        method: "POST",
+        // Every upload gets a fresh path, so the object never changes and can be cached for good.
+        headers: storageHeaders({ "Content-Type": mime, "Cache-Control": "max-age=31536000", "x-upsert": "false" }),
+        body: bytes
+      });
+    } catch {
+      throw Object.assign(new Error("Supabase Storage est momentanément indisponible."), { status: 502 });
+    }
+    if (!response.ok) {
+      await response.text().catch(() => "");
+      throw Object.assign(new Error("L’image n’a pas pu être enregistrée dans Supabase Storage."), {
+        status: response.status === 413 ? 413 : 502
+      });
+    }
+  }
+
+  // Best effort: a leftover object is harmless, so a failed delete never fails the request.
+  async function deleteImage(path) {
+    try {
+      const response = await fetchImpl(`${baseUrl}/storage/v1/object/${IMAGE_BUCKET}/${storagePath(path)}`, {
+        method: "DELETE",
+        headers: storageHeaders()
+      });
+      await response.text().catch(() => "");
+    } catch {
+      // ignored on purpose
+    }
+  }
+
+  function canManageImages(user) {
+    return Boolean(serviceRoleKey && adminEmail && user.email?.toLowerCase() === adminEmail);
+  }
+
+  // Photos are decoration: if they cannot be read (for instance the schema upgrade
+  // has not been run yet) the game keeps working and cards fall back to initials.
+  async function imageUrlsByPlayer(accessToken) {
+    try {
+      const rows = await rpc("matchlight_player_images", {}, { accessToken });
+      if (!Array.isArray(rows)) return new Map();
+      return new Map(rows.map((row) => [row.player_id, publicImageUrl(row.image_path)]));
+    } catch {
+      return new Map();
+    }
+  }
+
+  function attachImages(cards, images) {
+    if (images.size === 0) return cards;
+    return cards.map((card) => (images.has(card.playerId) ? { ...card, imageUrl: images.get(card.playerId) } : card));
+  }
+
   function dayKey(date = new Date()) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   }
@@ -126,7 +232,8 @@ export function createSupabaseApiHandler({
         ...state,
         canImportCatalog: Boolean(
           serviceRoleKey && adminEmail && user.email?.toLowerCase() === adminEmail
-        )
+        ),
+        canManageImages: canManageImages(user)
       });
     }
 
@@ -138,24 +245,30 @@ export function createSupabaseApiHandler({
       const rarity = RARITIES.has(url.searchParams.get("rarity"))
         ? url.searchParams.get("rarity")
         : null;
-      const rows = await rpc("matchlight_catalog", {
-        p_search: search,
-        p_position: position,
-        p_rarity: rarity
-      }, { accessToken });
+      const [rows, images] = await Promise.all([
+        rpc("matchlight_catalog", {
+          p_search: search,
+          p_position: position,
+          p_rarity: rarity
+        }, { accessToken }),
+        imageUrlsByPlayer(accessToken)
+      ]);
       return sendJson(response, 200, {
-        cards: rows.map(presentCard),
+        cards: attachImages(rows.map(presentCard), images),
         sources: rosterSources
       });
     }
 
     if (request.method === "GET" && url.pathname === "/api/collection") {
-      const rows = await rpc("matchlight_collection", {}, { accessToken });
+      const [rows, images] = await Promise.all([
+        rpc("matchlight_collection", {}, { accessToken }),
+        imageUrlsByPlayer(accessToken)
+      ]);
       return sendJson(response, 200, {
-        cards: rows.map((row) => ({
+        cards: attachImages(rows.map((row) => ({
           ...presentCard(row),
           ownedCount: Number(row.ownedCount)
-        }))
+        })), images)
       });
     }
 
@@ -187,6 +300,54 @@ export function createSupabaseApiHandler({
       return sendJson(response, 201, { imported, catalogCount: Number(state.catalogCount) });
     }
 
+    const imageRoute = PLAYER_IMAGE_ROUTE.exec(url.pathname);
+    if (imageRoute && (request.method === "PUT" || request.method === "DELETE")) {
+      if (!adminEmail || user.email?.toLowerCase() !== adminEmail) {
+        throw Object.assign(new Error("Seul le compte administrateur peut modifier les photos des joueurs."), { status: 403 });
+      }
+      if (!serviceRoleKey) {
+        throw Object.assign(new Error("L’import des photos nécessite la clé secrète Supabase côté serveur."), { status: 503 });
+      }
+      let playerId;
+      try {
+        playerId = decodeURIComponent(imageRoute[1]);
+      } catch {
+        playerId = "";
+      }
+      if (!PLAYER_ID_PATTERN.test(playerId)) {
+        throw Object.assign(new Error("Identifiant de joueur invalide."), { status: 400 });
+      }
+
+      if (request.method === "DELETE") {
+        const previous = await rpc("matchlight_set_player_image", {
+          p_player_id: playerId,
+          p_image_path: null
+        }, { serviceRole: true });
+        if (typeof previous === "string") await deleteImage(previous);
+        return sendJson(response, 200, { playerId, imageUrl: null });
+      }
+
+      const bytes = await readBinary(request, MAX_IMAGE_BYTES);
+      const type = sniffImageType(bytes);
+      if (!type) {
+        throw Object.assign(new Error("Format d’image non pris en charge : utilise un fichier JPEG, PNG ou WebP."), { status: 415 });
+      }
+      const path = `${playerId}/${randomUUID()}.${type.extension}`;
+      await uploadImage(path, bytes, type.mime);
+      let previous;
+      try {
+        previous = await rpc("matchlight_set_player_image", {
+          p_player_id: playerId,
+          p_image_path: path
+        }, { serviceRole: true });
+      } catch (error) {
+        await deleteImage(path);
+        throw error;
+      }
+      if (typeof previous === "string" && previous !== path) await deleteImage(previous);
+      return sendJson(response, 200, { playerId, imageUrl: publicImageUrl(path) });
+    }
+
     if (request.method === "POST" && url.pathname === "/api/packs/open") {
       const hasBody = Number(request.headers["content-length"] || 0) > 0
         || request.headers["transfer-encoding"] !== undefined;
@@ -202,6 +363,9 @@ export function createSupabaseApiHandler({
         p_source: source,
         p_day_key: dayKey()
       }, { accessToken });
+      if (Array.isArray(result.cards)) {
+        result.cards = attachImages(result.cards, await imageUrlsByPlayer(accessToken));
+      }
       return sendJson(response, 201, result);
     }
 

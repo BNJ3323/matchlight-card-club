@@ -629,3 +629,89 @@ GRANT EXECUTE ON FUNCTION public.matchlight_collection() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_open_pack(text, date) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_import_catalog(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.matchlight_migrate_local(uuid, text, text, integer, jsonb, jsonb, jsonb, jsonb) TO service_role;
+
+-- Player photos -------------------------------------------------------------
+-- Images live in a public Storage bucket (readable by URL, never listable).
+-- No storage.objects policies are created on purpose: clients cannot write.
+-- Only the server, holding the secret key, uploads and links images.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'player-images', 'player-images', true, 2097152,
+  ARRAY['image/jpeg', 'image/png', 'image/webp']
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = EXCLUDED.public,
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+CREATE TABLE IF NOT EXISTS player_images (
+  player_id text PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+  image_path text NOT NULL CHECK (
+    image_path ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,63}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$'
+  ),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE player_images ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE player_images FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_player_images()
+RETURNS TABLE (player_id text, image_path text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+  SELECT pi.player_id, pi.image_path
+  FROM public.player_images AS pi
+  WHERE auth.uid() IS NOT NULL;
+$function$;
+
+-- Links (or, with a NULL path, unlinks) a player's image and returns the
+-- previously linked path so the server can delete the old Storage object.
+CREATE OR REPLACE FUNCTION public.matchlight_set_player_image(
+  p_player_id text,
+  p_image_path text
+)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_previous text;
+BEGIN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
+    RAISE EXCEPTION 'Player images require the server-side service role.' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.players AS p WHERE p.id = p_player_id) THEN
+    RAISE EXCEPTION 'Unknown player.' USING ERRCODE = '22023';
+  END IF;
+  IF p_image_path IS NOT NULL
+     AND left(p_image_path, length(p_player_id) + 1) IS DISTINCT FROM p_player_id || '/' THEN
+    RAISE EXCEPTION 'The image path must belong to the player.' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT pi.image_path INTO v_previous
+  FROM public.player_images AS pi
+  WHERE pi.player_id = p_player_id
+  FOR UPDATE;
+
+  IF p_image_path IS NULL THEN
+    DELETE FROM public.player_images AS pi WHERE pi.player_id = p_player_id;
+  ELSE
+    INSERT INTO public.player_images (player_id, image_path)
+    VALUES (p_player_id, p_image_path)
+    ON CONFLICT (player_id) DO UPDATE
+      SET image_path = EXCLUDED.image_path, updated_at = now();
+  END IF;
+
+  RETURN v_previous;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_player_images() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_set_player_image(text, text) FROM PUBLIC, anon, authenticated, service_role;
+
+GRANT EXECUTE ON FUNCTION public.matchlight_player_images() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_set_player_image(text, text) TO service_role;

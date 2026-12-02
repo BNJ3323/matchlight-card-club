@@ -1,4 +1,6 @@
 const PACK_COST = 350;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 const DAILY_PACK_LIMIT = 5;
 const CATALOGUE_PAGE_SIZE = 200;
 const OUTFIELD_STATS = [
@@ -63,6 +65,11 @@ const elements = {
   detailMeta: document.querySelector("#detailMeta"),
   detailStats: document.querySelector("#detailStats"),
   detailOwnership: document.querySelector("#detailOwnership"),
+  detailPhotoAdmin: document.querySelector("#detailPhotoAdmin"),
+  detailPhotoFile: document.querySelector("#detailPhotoFile"),
+  detailPhotoLabel: document.querySelector("#detailPhotoLabel"),
+  detailPhotoRemove: document.querySelector("#detailPhotoRemove"),
+  detailPhotoFeedback: document.querySelector("#detailPhotoFeedback"),
   collectionTotal: document.querySelector("#collectionTotal"),
   collectionSearch: document.querySelector("#collectionSearch"),
   positionFilter: document.querySelector("#positionFilter"),
@@ -97,6 +104,7 @@ let activeView = "pack";
 let detailOriginView = "collection";
 let authEnabled = false;
 let authMode = "login";
+let openedDetail = null;
 
 async function requestJson(url, options = {}) {
   const response = await fetch(url, {
@@ -202,7 +210,8 @@ function cardMarkup(card, index = 0, isPackPull = false) {
     <span><strong>${card.stats[key]}</strong><b>${compact}</b></span>
   `).join("");
   const initials = card.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
-  const cardClass = isPackPull ? "player-card is-pack-pull" : "player-card";
+  const photo = safeImageUrl(card.imageUrl);
+  const cardClass = `${isPackPull ? "player-card is-pack-pull" : "player-card"}${photo ? " has-photo" : ""}`;
   const cardStyle = isPackPull ? `--reveal-delay:${index * 250}ms` : `animation-delay:${Math.min(index, 4) * 90}ms`;
   return `
     <article class="${cardClass}" data-rarity="${escapeHtml(card.rarity)}" style="${cardStyle}">
@@ -210,7 +219,9 @@ function cardMarkup(card, index = 0, isPackPull = false) {
         <div class="card-rating">${card.rating}<span class="card-position">${escapeHtml(card.position)}</span></div>
         <span class="card-rarity-mark"><span class="rarity-star" aria-hidden="true"></span>${RARITY_LABELS[card.rarity] || card.rarity}</span>
       </div>
-      <div class="portrait" aria-hidden="true"><span>${initials}</span></div>
+      <div class="portrait${photo ? " has-photo" : ""}" aria-hidden="true">${photo
+        ? `<img class="portrait-photo" src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async">`
+        : `<span>${initials}</span>`}</div>
       <div class="player-card-main">
         <div class="card-identification">
           <span class="card-edition">${escapeHtml(card.edition)}</span>
@@ -221,6 +232,82 @@ function cardMarkup(card, index = 0, isPackPull = false) {
       </div>
       <div class="card-stats">${stats}</div>
     </article>`;
+}
+
+function safeImageUrl(value) {
+  return typeof value === "string" && /^https?:\/\//i.test(value) ? value : "";
+}
+
+function setPhotoFeedback(message, isError = false) {
+  elements.detailPhotoFeedback.textContent = message;
+  elements.detailPhotoFeedback.classList.toggle("is-error", isError);
+}
+
+function renderDetailPhoto() {
+  const photo = openedDetail ? safeImageUrl(openedDetail.imageUrl) : "";
+  const image = elements.detailPortrait.querySelector("img");
+  elements.detailPortrait.classList.toggle("has-photo", Boolean(photo));
+  if (photo) {
+    image.src = photo;
+    image.hidden = false;
+  } else {
+    image.removeAttribute("src");
+    image.hidden = true;
+  }
+  elements.detailPhotoAdmin.hidden = clubState.canManageImages !== true;
+  elements.detailPhotoLabel.textContent = photo ? "Remplacer la photo" : "Ajouter une photo";
+  elements.detailPhotoRemove.hidden = !photo;
+}
+
+function applyPlayerImage(playerId, imageUrl) {
+  const cards = [...collectionCards, ...catalogCards];
+  if (openedDetail) cards.push(openedDetail);
+  for (const card of cards) {
+    if (card.playerId !== playerId) continue;
+    if (imageUrl) card.imageUrl = imageUrl;
+    else delete card.imageUrl;
+  }
+  renderDetailPhoto();
+  applyCollectionFilters();
+  renderCatalogue();
+}
+
+async function changePlayerPhoto(file, { remove = false } = {}) {
+  const card = openedDetail;
+  setPhotoFeedback("");
+  if (!card) return;
+  if (!remove) {
+    if (!file) return;
+    if (!PHOTO_TYPES.includes(file.type)) {
+      setPhotoFeedback("Choisis un fichier JPEG, PNG ou WebP.", true);
+      elements.detailPhotoFile.value = "";
+      return;
+    }
+    if (file.size > PHOTO_MAX_BYTES) {
+      setPhotoFeedback("Image trop volumineuse (limite : 2 Mo).", true);
+      elements.detailPhotoFile.value = "";
+      return;
+    }
+  }
+  elements.detailPhotoAdmin.setAttribute("aria-busy", "true");
+  elements.detailPhotoFile.disabled = true;
+  elements.detailPhotoRemove.disabled = true;
+  try {
+    const response = await fetch(`/api/players/${encodeURIComponent(card.playerId)}/image`, remove
+      ? { method: "DELETE", credentials: "same-origin" }
+      : { method: "PUT", headers: { "Content-Type": file.type }, credentials: "same-origin", body: file });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || `Erreur ${response.status}`);
+    applyPlayerImage(card.playerId, payload.imageUrl);
+    setPhotoFeedback(remove ? "Photo retirée." : "Photo enregistrée.");
+  } catch (error) {
+    setPhotoFeedback(error.message, true);
+  } finally {
+    elements.detailPhotoFile.value = "";
+    elements.detailPhotoFile.disabled = false;
+    elements.detailPhotoRemove.disabled = false;
+    elements.detailPhotoAdmin.removeAttribute("aria-busy");
+  }
 }
 
 function escapeHtml(value) {
@@ -279,6 +366,9 @@ function showPlayerDetail(card) {
   elements.detailRating.textContent = String(card.rating);
   elements.detailPosition.textContent = card.position;
   elements.detailPortrait.querySelector("span").textContent = initials;
+  openedDetail = card;
+  setPhotoFeedback("");
+  renderDetailPhoto();
   elements.detailCardName.textContent = card.name;
   elements.detailRarity.textContent = RARITY_LABELS[card.rarity] || card.rarity;
   elements.detailEdition.textContent = `${card.edition} · ${card.position}`;
@@ -559,6 +649,8 @@ document.body.addEventListener("click", (event) => {
   showPlayerDetail(card);
 });
 elements.catalogFile.addEventListener("change", (event) => importCatalog(event.target.files[0]));
+elements.detailPhotoFile.addEventListener("change", (event) => changePlayerPhoto(event.target.files[0]));
+elements.detailPhotoRemove.addEventListener("click", () => changePlayerPhoto(null, { remove: true }));
 elements.exportCatalogButton.addEventListener("click", () => downloadJson("matchlight-catalogue.json", {
   sources: catalogSources,
   cards: catalogCards
