@@ -210,7 +210,13 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
                   <p class="game-data-note">Notes et attributs générés. La rareté est une estimation de jeu, pas une mesure officielle de popularité.</p>
                   <p class="detail-ownership" id="detailOwnership">—</p>
                   <div class="photo-admin" id="detailPhotoAdmin" hidden>
-                    <h3>Photo du joueur</h3>
+                    <h3>Photo de la carte</h3>
+                    <p id="detailPhotoState">—</p>
+                    <fieldset class="photo-scope">
+                      <legend class="sr-only">Portée de la photo</legend>
+                      <label><input type="radio" name="photoScope" value="cards" checked><span>Cette saison <em id="detailPhotoEdition"></em></span></label>
+                      <label><input type="radio" name="photoScope" value="players"><span>Toutes les saisons</span></label>
+                    </fieldset>
                     <p>Importe uniquement une image que tu as le droit de publier. JPEG, PNG ou WebP · 2 Mo maximum.</p>
                     <div class="photo-admin-actions">
                       <label class="secondary-button photo-upload" for="detailPhotoFile"><span id="detailPhotoLabel">Ajouter une photo</span></label>

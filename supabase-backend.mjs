@@ -6,8 +6,20 @@ const MAX_CARDS = 20_000;
 const IMPORT_BATCH_SIZE = 200;
 const IMAGE_BUCKET = "player-images";
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-const PLAYER_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/i;
-const PLAYER_IMAGE_ROUTE = /^\/api\/players\/([^/]+)\/image$/;
+const IMAGE_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/i;
+const IMAGE_ROUTE = /^\/api\/(players|cards)\/([^/]+)\/image$/;
+// A photo can belong to a player (the default for every season) or to one card,
+// which is that player in one season. A card photo wins over the player photo.
+const IMAGE_SCOPES = {
+  players: {
+    idKey: "playerId", rpc: "matchlight_set_player_image", param: "p_player_id",
+    folder: "", invalid: "Identifiant de joueur invalide."
+  },
+  cards: {
+    idKey: "cardId", rpc: "matchlight_set_card_image", param: "p_card_id",
+    folder: "cards/", invalid: "Identifiant de carte invalide."
+  }
+};
 
 function sendJson(response, status, value) {
   response.writeHead(status, {
@@ -170,19 +182,38 @@ export function createSupabaseApiHandler({
 
   // Photos are decoration: if they cannot be read (for instance the schema upgrade
   // has not been run yet) the game keeps working and cards fall back to initials.
-  async function imageUrlsByPlayer(accessToken) {
-    try {
-      const rows = await rpc("matchlight_player_images", {}, { accessToken });
-      if (!Array.isArray(rows)) return new Map();
-      return new Map(rows.map((row) => [row.player_id, publicImageUrl(row.image_path)]));
-    } catch {
-      return new Map();
-    }
+  async function loadImageUrls(accessToken) {
+    const read = async (name, key) => {
+      try {
+        const rows = await rpc(name, {}, { accessToken });
+        if (!Array.isArray(rows)) return new Map();
+        return new Map(rows.map((row) => [row[key], publicImageUrl(row.image_path)]));
+      } catch {
+        return new Map();
+      }
+    };
+    const [players, cards] = await Promise.all([
+      read("matchlight_player_images", "player_id"),
+      read("matchlight_card_images", "card_id")
+    ]);
+    return { players, cards };
   }
 
+  // imageUrl is the photo to show: the card's own, else the player's default.
+  // The two sources are also passed along so the sheet can tell them apart.
   function attachImages(cards, images) {
-    if (images.size === 0) return cards;
-    return cards.map((card) => (images.has(card.playerId) ? { ...card, imageUrl: images.get(card.playerId) } : card));
+    if (images.players.size === 0 && images.cards.size === 0) return cards;
+    return cards.map((card) => {
+      const cardImageUrl = images.cards.get(card.id);
+      const playerImageUrl = images.players.get(card.playerId);
+      if (!cardImageUrl && !playerImageUrl) return card;
+      return {
+        ...card,
+        imageUrl: cardImageUrl ?? playerImageUrl,
+        ...(cardImageUrl ? { cardImageUrl } : {}),
+        ...(playerImageUrl ? { playerImageUrl } : {})
+      };
+    });
   }
 
   function dayKey(date = new Date()) {
@@ -251,7 +282,7 @@ export function createSupabaseApiHandler({
           p_position: position,
           p_rarity: rarity
         }, { accessToken }),
-        imageUrlsByPlayer(accessToken)
+        loadImageUrls(accessToken)
       ]);
       return sendJson(response, 200, {
         cards: attachImages(rows.map(presentCard), images),
@@ -262,7 +293,7 @@ export function createSupabaseApiHandler({
     if (request.method === "GET" && url.pathname === "/api/collection") {
       const [rows, images] = await Promise.all([
         rpc("matchlight_collection", {}, { accessToken }),
-        imageUrlsByPlayer(accessToken)
+        loadImageUrls(accessToken)
       ]);
       return sendJson(response, 200, {
         cards: attachImages(rows.map((row) => ({
@@ -300,31 +331,32 @@ export function createSupabaseApiHandler({
       return sendJson(response, 201, { imported, catalogCount: Number(state.catalogCount) });
     }
 
-    const imageRoute = PLAYER_IMAGE_ROUTE.exec(url.pathname);
+    const imageRoute = IMAGE_ROUTE.exec(url.pathname);
     if (imageRoute && (request.method === "PUT" || request.method === "DELETE")) {
+      const scope = IMAGE_SCOPES[imageRoute[1]];
       if (!adminEmail || user.email?.toLowerCase() !== adminEmail) {
         throw Object.assign(new Error("Seul le compte administrateur peut modifier les photos des joueurs."), { status: 403 });
       }
       if (!serviceRoleKey) {
         throw Object.assign(new Error("L’import des photos nécessite la clé secrète Supabase côté serveur."), { status: 503 });
       }
-      let playerId;
+      let id;
       try {
-        playerId = decodeURIComponent(imageRoute[1]);
+        id = decodeURIComponent(imageRoute[2]);
       } catch {
-        playerId = "";
+        id = "";
       }
-      if (!PLAYER_ID_PATTERN.test(playerId)) {
-        throw Object.assign(new Error("Identifiant de joueur invalide."), { status: 400 });
+      if (!IMAGE_ID_PATTERN.test(id)) {
+        throw Object.assign(new Error(scope.invalid), { status: 400 });
       }
 
       if (request.method === "DELETE") {
-        const previous = await rpc("matchlight_set_player_image", {
-          p_player_id: playerId,
+        const previous = await rpc(scope.rpc, {
+          [scope.param]: id,
           p_image_path: null
         }, { serviceRole: true });
         if (typeof previous === "string") await deleteImage(previous);
-        return sendJson(response, 200, { playerId, imageUrl: null });
+        return sendJson(response, 200, { [scope.idKey]: id, imageUrl: null });
       }
 
       const bytes = await readBinary(request, MAX_IMAGE_BYTES);
@@ -332,12 +364,12 @@ export function createSupabaseApiHandler({
       if (!type) {
         throw Object.assign(new Error("Format d’image non pris en charge : utilise un fichier JPEG, PNG ou WebP."), { status: 415 });
       }
-      const path = `${playerId}/${randomUUID()}.${type.extension}`;
+      const path = `${scope.folder}${id}/${randomUUID()}.${type.extension}`;
       await uploadImage(path, bytes, type.mime);
       let previous;
       try {
-        previous = await rpc("matchlight_set_player_image", {
-          p_player_id: playerId,
+        previous = await rpc(scope.rpc, {
+          [scope.param]: id,
           p_image_path: path
         }, { serviceRole: true });
       } catch (error) {
@@ -345,7 +377,7 @@ export function createSupabaseApiHandler({
         throw error;
       }
       if (typeof previous === "string" && previous !== path) await deleteImage(previous);
-      return sendJson(response, 200, { playerId, imageUrl: publicImageUrl(path) });
+      return sendJson(response, 200, { [scope.idKey]: id, imageUrl: publicImageUrl(path) });
     }
 
     if (request.method === "POST" && url.pathname === "/api/packs/open") {
@@ -364,7 +396,7 @@ export function createSupabaseApiHandler({
         p_day_key: dayKey()
       }, { accessToken });
       if (Array.isArray(result.cards)) {
-        result.cards = attachImages(result.cards, await imageUrlsByPlayer(accessToken));
+        result.cards = attachImages(result.cards, await loadImageUrls(accessToken));
       }
       return sendJson(response, 201, result);
     }

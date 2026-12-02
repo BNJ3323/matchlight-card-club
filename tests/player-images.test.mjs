@@ -232,6 +232,7 @@ test("catalog, collection and opened packs carry the photo URL of each player", 
       if (url.endsWith("/rest/v1/rpc/matchlight_player_images")) {
         return json([{ player_id: "p-with-photo", image_path: imagePath }]);
       }
+      if (url.endsWith("/rest/v1/rpc/matchlight_card_images")) return json([]);
       if (url.endsWith("/rest/v1/rpc/matchlight_catalog")) {
         return json([cardRow("p-with-photo"), cardRow("p-without-photo")]);
       }
@@ -278,6 +279,151 @@ test("the game keeps working with initials when the photo lookup is unavailable"
   const catalog = await response.json();
   assert.equal(catalog.cards.length, 1);
   assert.equal("imageUrl" in catalog.cards[0], false);
+});
+
+const MBAPPE_2017 = "l1-2017-18-kylian-mbapp-fecf72084c56ea8f";
+const MBAPPE_2025 = "es-2025-26-kylian-mbappe-ca8e70b97a8856";
+
+test("an admin uploads a photo for one season (one card) without touching the player's photo", async () => {
+  const previousPath = `cards/${MBAPPE_2017}/44444444-4444-4444-8444-444444444444.jpg`;
+  const { baseUrl, calls, headers } = await start({
+    handle: (url, options) => {
+      if (url.startsWith(OBJECT_PREFIX) && ["POST", "DELETE"].includes(options.method)) return json({ Key: "ok" });
+      if (url.endsWith("/rest/v1/rpc/matchlight_set_card_image")) return json(previousPath);
+    }
+  });
+  const response = await fetch(`${baseUrl}/api/cards/${MBAPPE_2017}/image`, {
+    method: "PUT", headers: headers({ "Content-Type": "image/png" }), body: PNG
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.cardId, MBAPPE_2017);
+  assert.equal("playerId" in payload, false);
+  assert.match(payload.imageUrl, new RegExp(`^${PUBLIC_PREFIX}cards/${MBAPPE_2017}/${UUID}\\.png$`));
+
+  const [upload, removal] = storageCalls(calls);
+  assert.ok(upload.url.startsWith(`${OBJECT_PREFIX}cards/${MBAPPE_2017}/`));
+  assert.deepEqual(JSON.parse(rpcCalls(calls, "matchlight_set_card_image")[0].body), {
+    p_card_id: MBAPPE_2017,
+    p_image_path: payload.imageUrl.slice(PUBLIC_PREFIX.length)
+  });
+  assert.equal(rpcCalls(calls, "matchlight_set_player_image").length, 0);
+  assert.equal(removal.method, "DELETE");
+  assert.equal(removal.url, `${OBJECT_PREFIX}${previousPath}`);
+});
+
+test("season photos are admin-only, validate the card id and can be removed", async () => {
+  const outsider = await start({ email: "someone@example.test" });
+  const put = await fetch(`${outsider.baseUrl}/api/cards/${MBAPPE_2017}/image`, {
+    method: "PUT", headers: outsider.headers({ "Content-Type": "image/png" }), body: PNG
+  });
+  const del = await fetch(`${outsider.baseUrl}/api/cards/${MBAPPE_2017}/image`, { method: "DELETE", headers: outsider.headers() });
+  assert.equal(put.status, 403);
+  assert.equal(del.status, 403);
+  assert.equal(storageCalls(outsider.calls).length, 0);
+  assert.equal(rpcCalls(outsider.calls, "matchlight_set_card_image").length, 0);
+
+  const previousPath = `cards/${MBAPPE_2025}/55555555-5555-4555-8555-555555555555.webp`;
+  const admin = await start({
+    handle: (url, options) => {
+      if (url.startsWith(OBJECT_PREFIX) && options.method === "DELETE") return json({ message: "Successfully deleted" });
+      if (url.endsWith("/rest/v1/rpc/matchlight_set_card_image")) return json(previousPath);
+    }
+  });
+  const invalid = await fetch(`${admin.baseUrl}/api/cards/bad%20id!/image`, {
+    method: "PUT", headers: admin.headers({ "Content-Type": "image/png" }), body: PNG
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal(storageCalls(admin.calls).length, 0);
+
+  const removed = await fetch(`${admin.baseUrl}/api/cards/${MBAPPE_2025}/image`, { method: "DELETE", headers: admin.headers() });
+  assert.equal(removed.status, 200);
+  assert.deepEqual(await removed.json(), { cardId: MBAPPE_2025, imageUrl: null });
+  assert.deepEqual(JSON.parse(rpcCalls(admin.calls, "matchlight_set_card_image")[0].body), {
+    p_card_id: MBAPPE_2025, p_image_path: null
+  });
+  assert.equal(storageCalls(admin.calls)[0].url, `${OBJECT_PREFIX}${previousPath}`);
+});
+
+test("a season photo wins over the player's shared photo, which stays the default for other seasons", async () => {
+  const shared = "pl-mbappe/66666666-6666-4666-8666-666666666666.png";
+  const season = `cards/${MBAPPE_2017}/77777777-7777-4777-8777-777777777777.jpg`;
+  const soloSeason = "cards/solo-card/88888888-8888-4888-8888-888888888888.webp";
+  const rows = [
+    cardRow("pl-mbappe", MBAPPE_2017),
+    cardRow("pl-mbappe", MBAPPE_2025),
+    cardRow("pl-solo", "solo-card"),
+    cardRow("pl-none", "plain-card")
+  ];
+  const { baseUrl, headers } = await start({
+    handle: (url) => {
+      if (url.endsWith("/rest/v1/rpc/matchlight_player_images")) return json([{ player_id: "pl-mbappe", image_path: shared }]);
+      if (url.endsWith("/rest/v1/rpc/matchlight_card_images")) {
+        return json([
+          { card_id: MBAPPE_2017, image_path: season },
+          { card_id: "solo-card", image_path: soloSeason }
+        ]);
+      }
+      if (url.endsWith("/rest/v1/rpc/matchlight_catalog") || url.endsWith("/rest/v1/rpc/matchlight_collection")) return json(rows);
+      if (url.endsWith("/rest/v1/rpc/matchlight_open_pack")) {
+        return json({
+          packId: "pack-1", credits: 850, source: "paid", cost: 350, dailyPacksRemaining: 5, dailyPacksLimit: 5,
+          cards: rows.map((row) => ({ id: row.id, playerId: row.playerId, name: row.name, rarity: "COMMON" }))
+        });
+      }
+    }
+  });
+
+  const assertPhotos = (cards) => {
+    const byId = Object.fromEntries(cards.map((card) => [card.id, card]));
+    // The 2017/18 card has its own photo; the shared one is still reported next to it.
+    assert.equal(byId[MBAPPE_2017].imageUrl, `${PUBLIC_PREFIX}${season}`);
+    assert.equal(byId[MBAPPE_2017].cardImageUrl, `${PUBLIC_PREFIX}${season}`);
+    assert.equal(byId[MBAPPE_2017].playerImageUrl, `${PUBLIC_PREFIX}${shared}`);
+    // The 2025/26 card has none of its own, so it shows the player's shared photo.
+    assert.equal(byId[MBAPPE_2025].imageUrl, `${PUBLIC_PREFIX}${shared}`);
+    assert.equal("cardImageUrl" in byId[MBAPPE_2025], false);
+    assert.equal(byId[MBAPPE_2025].playerImageUrl, `${PUBLIC_PREFIX}${shared}`);
+    assert.notEqual(byId[MBAPPE_2017].imageUrl, byId[MBAPPE_2025].imageUrl);
+    // A season photo alone, and a card without any photo.
+    assert.equal(byId["solo-card"].imageUrl, `${PUBLIC_PREFIX}${soloSeason}`);
+    assert.equal("playerImageUrl" in byId["solo-card"], false);
+    assert.equal("imageUrl" in byId["plain-card"], false);
+  };
+
+  assertPhotos((await (await fetch(`${baseUrl}/api/catalog`, { headers: headers() })).json()).cards);
+  assertPhotos((await (await fetch(`${baseUrl}/api/collection`, { headers: headers() })).json()).cards);
+  assertPhotos((await (await fetch(`${baseUrl}/api/packs/open`, {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }), body: "{}"
+  })).json()).cards);
+});
+
+test("photos still show when only one of the two photo lookups fails", async () => {
+  const shared = "pl-1/99999999-9999-4999-8999-999999999999.png";
+  const season = `cards/card-1/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png`;
+  const lookup = (failing) => async () => {
+    const { baseUrl, headers } = await start({
+      handle: (url) => {
+        const failed = url.endsWith(`/rest/v1/rpc/${failing}`);
+        if (url.endsWith("/rest/v1/rpc/matchlight_player_images")) {
+          return failed ? json({ code: "PGRST202" }, 404) : json([{ player_id: "pl-1", image_path: shared }]);
+        }
+        if (url.endsWith("/rest/v1/rpc/matchlight_card_images")) {
+          return failed ? json({ code: "PGRST202" }, 404) : json([{ card_id: "card-1", image_path: season }]);
+        }
+        if (url.endsWith("/rest/v1/rpc/matchlight_catalog")) return json([cardRow("pl-1", "card-1"), cardRow("pl-1", "card-2")]);
+      }
+    });
+    const response = await fetch(`${baseUrl}/api/catalog`, { headers: headers() });
+    assert.equal(response.status, 200);
+    return Object.fromEntries((await response.json()).cards.map((card) => [card.id, card]));
+  };
+
+  const withoutSeasonPhotos = await lookup("matchlight_card_images")();
+  assert.equal(withoutSeasonPhotos["card-1"].imageUrl, `${PUBLIC_PREFIX}${shared}`);
+  const withoutPlayerPhotos = await lookup("matchlight_player_images")();
+  assert.equal(withoutPlayerPhotos["card-1"].imageUrl, `${PUBLIC_PREFIX}${season}`);
+  assert.equal("imageUrl" in withoutPlayerPhotos["card-2"], false);
 });
 
 test("only the admin with a server key is told it can manage photos", async () => {

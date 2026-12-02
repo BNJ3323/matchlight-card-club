@@ -715,3 +715,79 @@ REVOKE ALL ON FUNCTION public.matchlight_set_player_image(text, text) FROM PUBLI
 
 GRANT EXECUTE ON FUNCTION public.matchlight_player_images() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_set_player_image(text, text) TO service_role;
+
+-- Season photos -------------------------------------------------------------
+-- A card is one player in one season, so this lets the same player have a
+-- different photo each season. A card photo wins over the player photo above,
+-- which stays the default for every season without its own photo.
+CREATE TABLE IF NOT EXISTS card_images (
+  card_id text PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+  image_path text NOT NULL CHECK (
+    image_path ~ '^cards/[A-Za-z0-9][A-Za-z0-9-]{0,63}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$'
+  ),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE card_images ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE card_images FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_card_images()
+RETURNS TABLE (card_id text, image_path text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+  SELECT ci.card_id, ci.image_path
+  FROM public.card_images AS ci
+  WHERE auth.uid() IS NOT NULL;
+$function$;
+
+-- Links (or, with a NULL path, unlinks) one card's photo and returns the
+-- previously linked path so the server can delete the old Storage object.
+CREATE OR REPLACE FUNCTION public.matchlight_set_card_image(
+  p_card_id text,
+  p_image_path text
+)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_previous text;
+BEGIN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
+    RAISE EXCEPTION 'Card images require the server-side service role.' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.cards AS c WHERE c.id = p_card_id) THEN
+    RAISE EXCEPTION 'Unknown card.' USING ERRCODE = '22023';
+  END IF;
+  IF p_image_path IS NOT NULL
+     AND left(p_image_path, length(p_card_id) + 7) IS DISTINCT FROM 'cards/' || p_card_id || '/' THEN
+    RAISE EXCEPTION 'The image path must belong to the card.' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT ci.image_path INTO v_previous
+  FROM public.card_images AS ci
+  WHERE ci.card_id = p_card_id
+  FOR UPDATE;
+
+  IF p_image_path IS NULL THEN
+    DELETE FROM public.card_images AS ci WHERE ci.card_id = p_card_id;
+  ELSE
+    INSERT INTO public.card_images (card_id, image_path)
+    VALUES (p_card_id, p_image_path)
+    ON CONFLICT (card_id) DO UPDATE
+      SET image_path = EXCLUDED.image_path, updated_at = now();
+  END IF;
+
+  RETURN v_previous;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_card_images() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_set_card_image(text, text) FROM PUBLIC, anon, authenticated, service_role;
+
+GRANT EXECUTE ON FUNCTION public.matchlight_card_images() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_set_card_image(text, text) TO service_role;
