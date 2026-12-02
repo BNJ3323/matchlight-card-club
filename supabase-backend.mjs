@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
 import { normalizeCard, presentCard, POSITIONS, RARITIES } from "./card-domain.mjs";
 
 const MAX_BODY_BYTES = 16_000_000;
@@ -301,6 +302,21 @@ export function createSupabaseApiHandler({
           ownedCount: Number(row.ownedCount)
         })), images)
       });
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/lineup") {
+      const lineup = await rpc("matchlight_lineup", {}, { accessToken });
+      return sendJson(response, 200, lineup?.formation ? lineup : emptyLineup());
+    }
+
+    if (request.method === "PUT" && url.pathname === "/api/lineup") {
+      const lineup = normalizeLineup(await readJson(request));
+      const saved = await rpc("matchlight_save_lineup", {
+        p_formation: lineup.formation,
+        p_starters: lineup.starters,
+        p_bench: lineup.bench
+      }, { accessToken });
+      return sendJson(response, 200, saved);
     }
 
     if (request.method === "POST" && url.pathname === "/api/catalog/import") {

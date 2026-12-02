@@ -1,0 +1,214 @@
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createAppServer } from "../server.mjs";
+import { FORMATIONS, emptyLineup, normalizeLineup } from "../lineup-domain.mjs";
+import { formationSlots, placeCard, regroupLineup, removeCard, findCard } from "../public/team.js";
+
+const running = [];
+afterEach(async () => {
+  for (const app of running.splice(0)) {
+    await new Promise((resolve) => app.server.close(resolve));
+    app.db?.close();
+    if (app.directory) rmSync(app.directory, { recursive: true, force: true });
+  }
+});
+
+async function startLocal() {
+  const directory = mkdtempSync(join(tmpdir(), "matchlight-lineup-"));
+  const app = createAppServer({ dbPath: join(directory, "test.sqlite") });
+  await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
+  running.push({ ...app, directory });
+  return { ...app, baseUrl: `http://127.0.0.1:${app.server.address().port}` };
+}
+
+const put = (baseUrl, body) => fetch(`${baseUrl}/api/lineup`, {
+  method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+});
+
+function own(db, cardIds) {
+  const insert = db.prepare("INSERT INTO collection_cards (account_id, card_id) VALUES ('demo-club', ?)");
+  for (const id of cardIds) insert.run(id);
+}
+
+function sampleCards(db, count) {
+  return db.prepare("SELECT id, player_id AS playerId FROM cards GROUP BY player_id ORDER BY id LIMIT ?").all(count);
+}
+
+test("every formation has 11 slots and the server knows the same formations as the page", () => {
+  const page = readFileSync(new URL("../public/team.js", import.meta.url), "utf8");
+  for (const name of FORMATIONS) {
+    assert.equal(formationSlots(name).length, 11, name);
+    assert.ok(page.includes(`"${name}"`), `${name} missing from team.js`);
+    assert.equal(formationSlots(name).filter((slot) => slot.group === "GK").length, 1, name);
+  }
+});
+
+test("lineup payloads are validated for shape", () => {
+  const ok = { ...emptyLineup() };
+  assert.deepEqual(normalizeLineup(ok), ok);
+  assert.throws(() => normalizeLineup({ ...ok, formation: "9-9-9" }), /Formation/);
+  assert.throws(() => normalizeLineup({ ...ok, starters: ok.starters.slice(1) }), /11/);
+  assert.throws(() => normalizeLineup({ ...ok, bench: [...ok.bench, null] }), /7/);
+  assert.throws(() => normalizeLineup({ ...ok, starters: ["bad id!", ...ok.starters.slice(1)] }), /invalide/);
+  const twice = [...ok.starters];
+  twice[0] = "a-card"; twice[1] = "a-card";
+  assert.throws(() => normalizeLineup({ ...ok, starters: twice }), /un seul emplacement/);
+  assert.throws(() => normalizeLineup(null), /objet/);
+});
+
+test("the local team starts empty and keeps what was saved", async () => {
+  const { baseUrl, db } = await startLocal();
+  assert.deepEqual(await (await fetch(`${baseUrl}/api/lineup`)).json(), emptyLineup());
+  const cards = sampleCards(db, 12);
+  own(db, cards.map((card) => card.id));
+  const lineup = emptyLineup();
+  lineup.formation = "4-4-2";
+  lineup.starters = cards.slice(0, 11).map((card) => card.id);
+  lineup.bench[2] = cards[11].id;
+  const saved = await put(baseUrl, lineup);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await saved.json(), lineup);
+  assert.deepEqual(await (await fetch(`${baseUrl}/api/lineup`)).json(), lineup);
+  // Saving again replaces the previous team.
+  const second = { ...emptyLineup(), formation: "3-5-2" };
+  assert.equal((await put(baseUrl, second)).status, 200);
+  assert.deepEqual(await (await fetch(`${baseUrl}/api/lineup`)).json(), second);
+});
+
+test("the local team only accepts owned cards, once each, one card per player", async () => {
+  const { baseUrl, db } = await startLocal();
+  const [owned, stranger] = sampleCards(db, 2);
+  own(db, [owned.id]);
+  const unowned = emptyLineup();
+  unowned.starters[0] = stranger.id;
+  const refusedUnowned = await put(baseUrl, unowned);
+  assert.equal(refusedUnowned.status, 409);
+  assert.match((await refusedUnowned.json()).error, /possèdes/);
+
+  const twoSeasons = db.prepare(`
+    SELECT player_id AS playerId FROM cards GROUP BY player_id HAVING COUNT(*) > 1 LIMIT 1
+  `).get();
+  const [first, second] = db.prepare("SELECT id FROM cards WHERE player_id = ? LIMIT 2").all(twoSeasons.playerId);
+  own(db, [first.id, second.id]);
+  const sameLineup = emptyLineup();
+  sameLineup.starters[0] = first.id;
+  sameLineup.bench[0] = second.id;
+  const refusedPlayer = await put(baseUrl, sameLineup);
+  assert.equal(refusedPlayer.status, 409);
+  assert.match((await refusedPlayer.json()).error, /une fois/);
+
+  const sameCard = emptyLineup();
+  sameCard.starters[0] = owned.id;
+  sameCard.starters[1] = owned.id;
+  assert.equal((await put(baseUrl, sameCard)).status, 400);
+  assert.equal((await put(baseUrl, { ...emptyLineup(), formation: "1-1-1" })).status, 400);
+  // Nothing invalid was stored.
+  assert.deepEqual(await (await fetch(`${baseUrl}/api/lineup`)).json(), emptyLineup());
+});
+
+test("placing a card swaps it with the slot's occupant", () => {
+  let lineup = emptyLineup();
+  lineup = placeCard(lineup, "starters", 0, "a");
+  lineup = placeCard(lineup, "bench", 0, "b");
+  const swapped = placeCard(lineup, "starters", 0, "b");
+  assert.equal(swapped.starters[0], "b");
+  assert.equal(swapped.bench[0], "a");
+  assert.deepEqual(findCard(swapped, "a"), { zone: "bench", index: 0 });
+  assert.equal(lineup.starters[0], "a", "the original lineup is not mutated");
+  const replaced = placeCard(lineup, "starters", 0, "c");
+  assert.equal(findCard(replaced, "a"), null);
+  assert.equal(removeCard(replaced, "starters", 0).starters[0], null);
+});
+
+test("changing formation keeps each card in its line and never drops a card", () => {
+  const start = emptyLineup();
+  const slots = formationSlots(start.formation);
+  start.starters = slots.map((slot, index) => `${slot.group}-${index}`);
+  const next = regroupLineup(start, "5-3-2");
+  const after = formationSlots("5-3-2");
+  next.starters.forEach((id, index) => {
+    if (id) assert.equal(id.split("-")[0], after[index].group);
+  });
+  const all = [...next.starters, ...next.bench].filter(Boolean);
+  assert.equal(new Set(all).size, all.length);
+  // 4-3-3 has 3 forwards and 5-3-2 only 2: the third one goes to the bench.
+  assert.equal(all.length, 11);
+  assert.equal(next.bench.filter(Boolean).length, 1);
+  assert.equal(next.starters.filter(Boolean).length, 10);
+  assert.equal(next.starters.filter((id, index) => id === null && after[index].group === "DF").length, 1);
+});
+
+// --- Supabase mode (mocked Data API) ---------------------------------------------------
+const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
+
+async function startSupabase(handle) {
+  const user = { id: "3e51e08a-518e-4d27-9482-ff95db7e2bb4", email: "someone@example.test" };
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url, body: options.body });
+    if (url.endsWith("/auth/v1/token?grant_type=password")) {
+      return json({ access_token: "access-test-token", refresh_token: "refresh-test-token", expires_in: 3600, user });
+    }
+    if (url.endsWith("/auth/v1/user")) return json(user);
+    const answer = handle(url, options);
+    if (answer) return answer;
+    throw new Error(`Unexpected Supabase request: ${url}`);
+  };
+  const app = createAppServer({
+    env: { STORAGE_MODE: "supabase", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "public-test-key" },
+    fetchImpl
+  });
+  await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
+  running.push(app);
+  const baseUrl = `http://127.0.0.1:${app.server.address().port}`;
+  const login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: user.email, password: "example-password" })
+  });
+  const access = login.headers.get("set-cookie").match(/matchlight_access=([^;,]+)/)[1];
+  const headers = { Cookie: `matchlight_access=${access}`, "Content-Type": "application/json" };
+  return { baseUrl, calls, headers };
+}
+
+const rpcCalls = (calls, name) => calls.filter((call) => call.url.endsWith(`/rest/v1/rpc/${name}`));
+
+test("Supabase mode returns an empty team before one is saved, then the saved team", async () => {
+  let stored = null;
+  const { baseUrl, headers } = await startSupabase((url) => {
+    if (url.endsWith("/rest/v1/rpc/matchlight_lineup")) return json(stored);
+  });
+  assert.deepEqual(await (await fetch(`${baseUrl}/api/lineup`, { headers })).json(), emptyLineup());
+  stored = { ...emptyLineup(), formation: "3-4-3" };
+  assert.deepEqual(await (await fetch(`${baseUrl}/api/lineup`, { headers })).json(), stored);
+});
+
+test("Supabase mode checks the shape, then lets the database enforce ownership", async () => {
+  const lineup = emptyLineup();
+  lineup.starters[0] = "some-card";
+  const { baseUrl, calls, headers } = await startSupabase((url, options) => {
+    if (url.endsWith("/rest/v1/rpc/matchlight_save_lineup")) {
+      const body = JSON.parse(options.body);
+      if (body.p_starters[0] === "foreign-card") {
+        return json({ code: "P0001", message: "Tu ne possèdes pas toutes ces cartes." }, 400);
+      }
+      return json({ formation: body.p_formation, starters: body.p_starters, bench: body.p_bench });
+    }
+  });
+  const bad = await fetch(`${baseUrl}/api/lineup`, { method: "PUT", headers, body: JSON.stringify({ ...lineup, formation: "0-0-0" }) });
+  assert.equal(bad.status, 400);
+  assert.equal(rpcCalls(calls, "matchlight_save_lineup").length, 0);
+
+  const ok = await fetch(`${baseUrl}/api/lineup`, { method: "PUT", headers, body: JSON.stringify(lineup) });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(JSON.parse(rpcCalls(calls, "matchlight_save_lineup")[0].body), {
+    p_formation: "4-3-3", p_starters: lineup.starters, p_bench: lineup.bench
+  });
+
+  const foreign = { ...lineup, starters: ["foreign-card", ...lineup.starters.slice(1)] };
+  const refused = await fetch(`${baseUrl}/api/lineup`, { method: "PUT", headers, body: JSON.stringify(foreign) });
+  assert.equal(refused.status, 409);
+  assert.match((await refused.json()).error, /possèdes/);
+});

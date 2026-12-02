@@ -1,0 +1,42 @@
+// Shared rules for a club's team sheet: a formation, 11 starters and 7 substitutes.
+export const FORMATIONS = ["4-3-3", "4-4-2", "4-2-3-1", "3-5-2", "3-4-3", "5-3-2"];
+export const DEFAULT_FORMATION = FORMATIONS[0];
+export const STARTER_COUNT = 11;
+export const BENCH_COUNT = 7;
+const CARD_ID = /^[a-z0-9][a-z0-9-]{0,63}$/i;
+
+export function emptyLineup() {
+  return {
+    formation: DEFAULT_FORMATION,
+    starters: Array(STARTER_COUNT).fill(null),
+    bench: Array(BENCH_COUNT).fill(null)
+  };
+}
+
+function badRequest(message) {
+  return Object.assign(new Error(message), { status: 400 });
+}
+
+function normalizeSlots(value, count, label) {
+  if (!Array.isArray(value) || value.length !== count) {
+    throw badRequest(`${label} doit contenir exactement ${count} emplacements.`);
+  }
+  return value.map((entry) => {
+    if (entry === null || entry === "") return null;
+    if (typeof entry !== "string" || !CARD_ID.test(entry)) throw badRequest("Identifiant de carte invalide.");
+    return entry;
+  });
+}
+
+// Shape check only: ownership and one-card/one-player rules need the database.
+export function normalizeLineup(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw badRequest("L’équipe doit être un objet JSON.");
+  }
+  if (!FORMATIONS.includes(payload.formation)) throw badRequest("Formation inconnue.");
+  const starters = normalizeSlots(payload.starters, STARTER_COUNT, "Les titulaires");
+  const bench = normalizeSlots(payload.bench, BENCH_COUNT, "Les remplaçants");
+  const placed = [...starters, ...bench].filter(Boolean);
+  if (new Set(placed).size !== placed.length) throw badRequest("Une carte ne peut occuper qu’un seul emplacement.");
+  return { formation: payload.formation, starters, bench };
+}

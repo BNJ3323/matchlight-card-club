@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { POSITIONS, RARITIES, STAT_KEYS, normalizeCard, presentCard } from "./card-domain.mjs";
+import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
 import { createSupabaseApiHandler } from "./supabase-backend.mjs";
 import { createSupabaseAuthHandler } from "./supabase-auth.mjs";
 
@@ -155,6 +156,13 @@ function createDatabase(dbPath) {
       card_id TEXT NOT NULL REFERENCES cards(id),
       pack_id TEXT REFERENCES packs(id),
       acquired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS lineups (
+      account_id TEXT PRIMARY KEY REFERENCES accounts(id),
+      formation TEXT NOT NULL,
+      starters TEXT NOT NULL,
+      bench TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     CREATE INDEX IF NOT EXISTS idx_collection_account ON collection_cards(account_id);
     CREATE INDEX IF NOT EXISTS idx_cards_position ON cards(position);
@@ -323,6 +331,40 @@ function getCollection(db) {
   return rows.map((row) => ({ ...presentCard(row), ownedCount: countById.get(row.id) || 0 }));
 }
 
+function getLineup(db) {
+  const row = db.prepare("SELECT formation, starters, bench FROM lineups WHERE account_id = ?").get(ACCOUNT_ID);
+  if (!row) return emptyLineup();
+  return { formation: row.formation, starters: JSON.parse(row.starters), bench: JSON.parse(row.bench) };
+}
+
+function saveLineup(db, payload) {
+  const lineup = normalizeLineup(payload);
+  const ids = [...lineup.starters, ...lineup.bench].filter(Boolean);
+  if (ids.length > 0) {
+    const marks = ids.map(() => "?").join(",");
+    const owned = db.prepare(`
+      SELECT c.id, c.player_id AS playerId FROM cards c
+      WHERE c.id IN (${marks}) AND EXISTS (
+        SELECT 1 FROM collection_cards cc WHERE cc.card_id = c.id AND cc.account_id = ?
+      )
+    `).all(...ids, ACCOUNT_ID);
+    if (owned.length !== ids.length) {
+      throw Object.assign(new Error("Tu ne possèdes pas toutes ces cartes."), { status: 409 });
+    }
+    if (new Set(owned.map((row) => row.playerId)).size !== owned.length) {
+      throw Object.assign(new Error("Un joueur ne peut apparaître qu’une fois dans l’équipe."), { status: 409 });
+    }
+  }
+  db.prepare(`
+    INSERT INTO lineups (account_id, formation, starters, bench, updated_at)
+    VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(account_id) DO UPDATE SET
+      formation = excluded.formation, starters = excluded.starters,
+      bench = excluded.bench, updated_at = excluded.updated_at
+  `).run(ACCOUNT_ID, lineup.formation, JSON.stringify(lineup.starters), JSON.stringify(lineup.bench));
+  return lineup;
+}
+
 function createApiHandler(db) {
   return async (request, response, url) => {
     if (request.method === "GET" && url.pathname === "/api/state") {
@@ -345,6 +387,12 @@ function createApiHandler(db) {
     }
     if (request.method === "GET" && url.pathname === "/api/collection") {
       return sendJson(response, 200, { cards: getCollection(db) });
+    }
+    if (request.method === "GET" && url.pathname === "/api/lineup") {
+      return sendJson(response, 200, getLineup(db));
+    }
+    if (request.method === "PUT" && url.pathname === "/api/lineup") {
+      return sendJson(response, 200, saveLineup(db, await readJson(request)));
     }
     if (request.method === "POST" && url.pathname === "/api/catalog/import") {
       const payload = await readJson(request);

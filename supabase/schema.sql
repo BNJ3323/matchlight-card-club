@@ -791,3 +791,99 @@ REVOKE ALL ON FUNCTION public.matchlight_set_card_image(text, text) FROM PUBLIC,
 
 GRANT EXECUTE ON FUNCTION public.matchlight_card_images() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_set_card_image(text, text) TO service_role;
+
+-- Team sheet ------------------------------------------------------------------
+-- One lineup per club: a formation, 11 starters and 7 substitutes (card ids,
+-- NULL for an empty slot). The function checks ownership and uniqueness.
+CREATE TABLE IF NOT EXISTS lineups (
+  account_id uuid PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  formation text NOT NULL CHECK (formation IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2')),
+  starters text[] NOT NULL CHECK (cardinality(starters) = 11),
+  bench text[] NOT NULL CHECK (cardinality(bench) = 7),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE lineups ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE lineups FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_lineup()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+  SELECT jsonb_build_object(
+    'formation', l.formation,
+    'starters', to_jsonb(l.starters),
+    'bench', to_jsonb(l.bench)
+  )
+  FROM public.lineups AS l
+  WHERE l.account_id = auth.uid();
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_save_lineup(
+  p_formation text,
+  p_starters text[],
+  p_bench text[]
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_ids text[];
+  v_distinct integer;
+  v_owned integer;
+  v_players integer;
+BEGIN
+  IF p_formation IS NULL OR p_formation NOT IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2') THEN
+    RAISE EXCEPTION 'Formation inconnue.' USING ERRCODE = '22023';
+  END IF;
+  IF cardinality(p_starters) IS DISTINCT FROM 11 OR cardinality(p_bench) IS DISTINCT FROM 7 THEN
+    RAISE EXCEPTION 'Il faut 11 titulaires et 7 remplaçants.' USING ERRCODE = '22023';
+  END IF;
+
+  v_user_id := public.matchlight_ensure_account();
+  v_ids := ARRAY(SELECT x FROM unnest(p_starters || p_bench) AS x WHERE x IS NOT NULL);
+  SELECT count(DISTINCT x) INTO v_distinct FROM unnest(v_ids) AS x;
+  IF v_distinct <> cardinality(v_ids) THEN
+    RAISE EXCEPTION 'Une carte ne peut occuper qu''un seul emplacement.' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT count(*), count(DISTINCT c.player_id) INTO v_owned, v_players
+  FROM public.cards AS c
+  WHERE c.id = ANY (v_ids)
+    AND EXISTS (
+      SELECT 1 FROM public.collection_cards AS cc
+      WHERE cc.card_id = c.id AND cc.account_id = v_user_id
+    );
+  IF v_owned <> cardinality(v_ids) THEN
+    RAISE EXCEPTION 'Tu ne possèdes pas toutes ces cartes.' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_players <> v_owned THEN
+    RAISE EXCEPTION 'Un joueur ne peut apparaître qu''une fois dans l''équipe.' USING ERRCODE = 'P0001';
+  END IF;
+
+  INSERT INTO public.lineups (account_id, formation, starters, bench, updated_at)
+  VALUES (v_user_id, p_formation, p_starters, p_bench, now())
+  ON CONFLICT (account_id) DO UPDATE SET
+    formation = EXCLUDED.formation,
+    starters = EXCLUDED.starters,
+    bench = EXCLUDED.bench,
+    updated_at = EXCLUDED.updated_at;
+
+  RETURN jsonb_build_object(
+    'formation', p_formation,
+    'starters', to_jsonb(p_starters),
+    'bench', to_jsonb(p_bench)
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_lineup() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_save_lineup(text, text[], text[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_lineup() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_save_lineup(text, text[], text[]) TO authenticated;
