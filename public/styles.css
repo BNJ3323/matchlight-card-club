@@ -507,6 +507,10 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .photo-admin h3 { margin: 0 0 6px; color: var(--dawn); font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .photo-admin p { margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .photo-admin .import-feedback { margin: 10px 0 0; }
+.photo-scope { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; }
+.photo-scope label { display: flex; align-items: baseline; gap: 8px; color: var(--white); font-size: 12px; cursor: pointer; }
+.photo-scope input { accent-color: var(--rose); }
+.photo-scope em { color: var(--muted); font-size: 11px; font-style: normal; }
 .photo-admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .photo-upload { display: inline-flex; align-items: center; }
 .photo-upload span { padding-left: 0; color: inherit; }

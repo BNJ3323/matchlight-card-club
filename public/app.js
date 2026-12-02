@@ -70,6 +70,8 @@ const elements = {
   detailPhotoLabel: document.querySelector("#detailPhotoLabel"),
   detailPhotoRemove: document.querySelector("#detailPhotoRemove"),
   detailPhotoFeedback: document.querySelector("#detailPhotoFeedback"),
+  detailPhotoState: document.querySelector("#detailPhotoState"),
+  detailPhotoEdition: document.querySelector("#detailPhotoEdition"),
   collectionTotal: document.querySelector("#collectionTotal"),
   collectionSearch: document.querySelector("#collectionSearch"),
   positionFilter: document.querySelector("#positionFilter"),
@@ -255,16 +257,36 @@ function renderDetailPhoto() {
     image.hidden = true;
   }
   elements.detailPhotoAdmin.hidden = clubState.canManageImages !== true;
-  elements.detailPhotoLabel.textContent = photo ? "Remplacer la photo" : "Ajouter une photo";
-  elements.detailPhotoRemove.hidden = !photo;
+  const card = openedDetail;
+  const own = Boolean(card?.cardImageUrl);
+  const shared = Boolean(card?.playerImageUrl);
+  const atScope = selectedPhotoScope() === "cards" ? own : shared;
+  elements.detailPhotoEdition.textContent = card ? `(${card.edition})` : "";
+  elements.detailPhotoState.textContent = own
+    ? `Cette saison a sa propre photo.${shared ? " La photo commune aux autres saisons est conservée." : ""}`
+    : shared
+      ? "Cette saison utilise la photo commune à toutes les saisons."
+      : "Ce joueur n’a pas encore de photo.";
+  elements.detailPhotoLabel.textContent = atScope ? "Remplacer la photo" : "Ajouter une photo";
+  elements.detailPhotoRemove.hidden = !atScope;
 }
 
-function applyPlayerImage(playerId, imageUrl) {
+// "cards" is one season (one card); "players" is the default for every season.
+function selectedPhotoScope() {
+  return document.querySelector('input[name="photoScope"]:checked')?.value === "players" ? "players" : "cards";
+}
+
+// A card's own photo wins over the player's shared one.
+function applyImage(scope, id, imageUrl) {
+  const key = scope === "cards" ? "cardImageUrl" : "playerImageUrl";
   const cards = [...collectionCards, ...catalogCards];
   if (openedDetail) cards.push(openedDetail);
   for (const card of cards) {
-    if (card.playerId !== playerId) continue;
-    if (imageUrl) card.imageUrl = imageUrl;
+    if ((scope === "cards" ? card.id : card.playerId) !== id) continue;
+    if (imageUrl) card[key] = imageUrl;
+    else delete card[key];
+    const shown = card.cardImageUrl ?? card.playerImageUrl;
+    if (shown) card.imageUrl = shown;
     else delete card.imageUrl;
   }
   renderDetailPhoto();
@@ -272,10 +294,12 @@ function applyPlayerImage(playerId, imageUrl) {
   renderCatalogue();
 }
 
-async function changePlayerPhoto(file, { remove = false } = {}) {
+async function changePhoto(file, { remove = false } = {}) {
   const card = openedDetail;
   setPhotoFeedback("");
   if (!card) return;
+  const scope = selectedPhotoScope();
+  const id = scope === "cards" ? card.id : card.playerId;
   if (!remove) {
     if (!file) return;
     if (!PHOTO_TYPES.includes(file.type)) {
@@ -293,13 +317,13 @@ async function changePlayerPhoto(file, { remove = false } = {}) {
   elements.detailPhotoFile.disabled = true;
   elements.detailPhotoRemove.disabled = true;
   try {
-    const response = await fetch(`/api/players/${encodeURIComponent(card.playerId)}/image`, remove
+    const response = await fetch(`/api/${scope}/${encodeURIComponent(id)}/image`, remove
       ? { method: "DELETE", credentials: "same-origin" }
       : { method: "PUT", headers: { "Content-Type": file.type }, credentials: "same-origin", body: file });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || `Erreur ${response.status}`);
-    applyPlayerImage(card.playerId, payload.imageUrl);
-    setPhotoFeedback(remove ? "Photo retirée." : "Photo enregistrée.");
+    applyImage(scope, id, payload.imageUrl);
+    setPhotoFeedback(`${remove ? "Photo retirée" : "Photo enregistrée"} ${scope === "cards" ? "pour cette saison" : "pour toutes les saisons"}.`);
   } catch (error) {
     setPhotoFeedback(error.message, true);
   } finally {
@@ -368,6 +392,7 @@ function showPlayerDetail(card) {
   elements.detailPortrait.querySelector("span").textContent = initials;
   openedDetail = card;
   setPhotoFeedback("");
+  document.querySelector('input[name="photoScope"][value="cards"]').checked = true;
   renderDetailPhoto();
   elements.detailCardName.textContent = card.name;
   elements.detailRarity.textContent = RARITY_LABELS[card.rarity] || card.rarity;
@@ -649,8 +674,12 @@ document.body.addEventListener("click", (event) => {
   showPlayerDetail(card);
 });
 elements.catalogFile.addEventListener("change", (event) => importCatalog(event.target.files[0]));
-elements.detailPhotoFile.addEventListener("change", (event) => changePlayerPhoto(event.target.files[0]));
-elements.detailPhotoRemove.addEventListener("click", () => changePlayerPhoto(null, { remove: true }));
+elements.detailPhotoFile.addEventListener("change", (event) => changePhoto(event.target.files[0]));
+elements.detailPhotoRemove.addEventListener("click", () => changePhoto(null, { remove: true }));
+document.querySelectorAll('input[name="photoScope"]').forEach((radio) => radio.addEventListener("change", () => {
+  setPhotoFeedback("");
+  renderDetailPhoto();
+}));
 elements.exportCatalogButton.addEventListener("click", () => downloadJson("matchlight-catalogue.json", {
   sources: catalogSources,
   cards: catalogCards
