@@ -13,3 +13,8 @@ services:
         sync: false
       - key: SUPABASE_ANON_KEY
         sync: false
+      # Optional: needed only for the admin catalog import and player photo uploads.
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_CATALOG_ADMIN_EMAIL
+        sync: false

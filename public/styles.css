@@ -497,6 +497,21 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
   border-radius: 50%;
   background: #0b101d;
 }
+/* Card portraits are a wide, short band: crop toward the top of the photo, where faces are. */
+.portrait-photo { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: cover; object-position: center 10%; }
+.detail-portrait .portrait-photo { object-position: center 18%; }
+/* The portrait row is the card's flexible row, so a taller card means a taller photo. */
+.player-card.has-photo, .collection-grid .player-card.has-photo { min-height: 340px; }
+.portrait.has-photo::before, .portrait.has-photo::after, .detail-portrait.has-photo::before, .detail-portrait.has-photo::after, .detail-portrait.has-photo span { display: none; }
+.photo-admin { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.photo-admin h3 { margin: 0 0 6px; color: var(--dawn); font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.photo-admin p { margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.photo-admin .import-feedback { margin: 10px 0 0; }
+.photo-admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.photo-upload { display: inline-flex; align-items: center; }
+.photo-upload span { padding-left: 0; color: inherit; }
+.photo-upload:focus-within { outline: 2px solid var(--dawn); outline-offset: 2px; }
+.photo-admin[aria-busy="true"] .photo-upload { opacity: .55; cursor: progress; }
 .portrait span { position: relative; z-index: 2; margin-top: 50px; color: rgba(247, 245, 255, .76); font-family: Impact, "Arial Narrow", sans-serif; font-size: 27px; letter-spacing: .06em; }
 .player-card-main { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line-strong); }
 .card-identification { min-width: 0; }

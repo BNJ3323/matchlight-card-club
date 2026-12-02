@@ -37,6 +37,14 @@ Open `http://127.0.0.1:4173`. By default, the server creates `data/matchlight.sq
 
    The one-time migration copies the catalog, wallet, pack history, daily pack usage, and collection copies. It refuses to run again or merge into an account that already has pack/collection activity. The local SQLite file is left unchanged.
 
+### Player photos (Supabase Storage)
+
+Supabase mode can show a photo for each player instead of initials. Photos are stored in the public `player-images` Storage bucket (JPEG, PNG or WebP, 2 MB maximum) and linked to players through the `player_images` table. Both are created by `supabase/schema.sql`; if your project predates this feature, run the "Player photos" section at the end of that file once in the SQL Editor.
+
+Only the catalog admin account (`SUPABASE_CATALOG_ADMIN_EMAIL`) can change photos, and the server needs `SUPABASE_SECRET_KEY` to write to Storage; neither is exposed to the browser, and no Storage write policy exists for regular users. While signed in as the admin, open any player's sheet (**Fiche**) and use **Ajouter une photo**, **Remplacer la photo** or **Retirer la photo**. On Render, set `SUPABASE_SECRET_KEY` and `SUPABASE_CATALOG_ADMIN_EMAIL` in the service's environment.
+
+Only upload images you have the right to publish: the bucket is public, so anyone who knows an image URL can load it. Each upload gets a new file name, and the previous file is deleted. Photos are cropped to fit the cards, so a head-and-shoulders portrait with the face in the upper part works best. Local SQLite mode has no photo support.
+
 Email/password authentication is handled by Supabase Auth. Each account's wallet, daily quota, packs, and collection are kept separate. Normal game operations use authenticated, user-scoped Supabase RPCs; the server-only secret key is limited to catalog administration and one-time migration.
 
    ## Deploy for free on Render
@@ -96,3 +104,4 @@ Both database modes separate `players`, `clubs`, and `cards`. In local SQLite mo
 - `POST /api/catalog/import` — atomically upsert `{ "cards": [...] }`
 - `POST /api/packs/open` — open `{ "source": "daily" }` for a free daily pack or `{ "source": "paid" }` for a 350-credit pack; an omitted source defaults to `paid`
 - Supabase mode adds `/api/auth/signup`, `/api/auth/login`, `/api/auth/session`, and `/api/auth/logout`; session tokens are stored in HttpOnly cookies.
+- Supabase mode also adds `PUT /api/players/:playerId/image` (raw JPEG/PNG/WebP body, 2 MB maximum) and `DELETE /api/players/:playerId/image`, both restricted to the catalog admin account. Cards then carry an `imageUrl` when their player has a photo.
