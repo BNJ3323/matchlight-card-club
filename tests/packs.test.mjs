@@ -79,16 +79,16 @@ test("the Ultimate odds are 15 % for 85+, 25 % for 80-84 and 60 % for 76-79", ()
   assert.deepEqual([count.get(85), count.get(80), count.get(76)], [15, 25, 60]);
 });
 
-test("the Icône pack costs 10 000 credits and gives one Iconique legend, other packs never do", async () => {
+test("the Icône pack costs 50 000 credits and gives one Iconique legend, other packs never do", async () => {
   const { baseUrl, db } = await startTestServer();
-  db.prepare("UPDATE wallets SET credits = 100000").run();
-  assert.equal(findPackType("icon").cost, 10000);
+  db.prepare("UPDATE wallets SET credits = 500000").run();
+  assert.equal(findPackType("icon").cost, 50000);
   assert.equal(findPackType("icon").size, 1);
   for (let round = 0; round < 6; round += 1) {
     const response = await open(baseUrl, { source: "paid", pack: "icon" });
     assert.equal(response.status, 201);
     const pack = await response.json();
-    assert.equal(pack.cost, 10000);
+    assert.equal(pack.cost, 50000);
     assert.equal(pack.cards.length, 1);
     assert.equal(pack.cards[0].rarity, "ICONIC");
     assert.equal(pack.cards[0].club, "Icône");
@@ -141,7 +141,7 @@ test("the SQL function charges and sizes packs exactly like the shared catalogue
   assert.match(fn, /WHEN 'ultimate' THEN 1000/);
   assert.match(fn, /ELSE 450/);
   assert.match(fn, /WHEN 'ultimate' THEN 10 WHEN 'icon' THEN 1 ELSE 3/);
-  assert.match(fn, /WHEN 'icon' THEN 10000/);
+  assert.match(fn, /WHEN 'icon' THEN 50000/);
   assert.match(fn, /WHEN 'icon' THEN ARRAY\['ic-%'\]/);
   let threshold = 0;
   const lines = ULTIMATE_ODDS.slice(0, -1).map((bracket) => {
