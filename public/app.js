@@ -10,6 +10,8 @@ const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 const DAILY_PACK_LIMIT = 5;
 const CATALOGUE_PAGE_SIZE = 200;
+// A collection can hold thousands of cards: drawing them all at once froze the page, so it is shown by pages.
+const COLLECTION_PAGE_SIZE = 48;
 const OUTFIELD_STATS = [
   { key: "pace", compact: "PAC", label: "Vitesse" },
   { key: "shooting", compact: "TIR", label: "Tir" },
@@ -86,6 +88,7 @@ const elements = {
   catalogueSearch: document.querySelector("#catalogueSearch"),
   catalogueResultNote: document.querySelector("#catalogueResultNote"),
   catalogueMoreButton: document.querySelector("#catalogueMoreButton"),
+  collectionMoreButton: document.querySelector("#collectionMoreButton"),
   catalogFile: document.querySelector("#catalogFile"),
   importConsole: document.querySelector(".import-console"),
   importFeedback: document.querySelector("#importFeedback"),
@@ -106,6 +109,7 @@ let marketWatch = false;
 let catalogCards = [];
 let catalogSources = [];
 let catalogueVisibleCount = CATALOGUE_PAGE_SIZE;
+let collectionVisibleCount = COLLECTION_PAGE_SIZE;
 let toastTimer;
 let isOpeningPack = false;
 let activeView = "pack";
@@ -334,7 +338,7 @@ function applyImage(scope, id, imageUrl) {
     else delete card.imageUrl;
   }
   renderDetailPhoto();
-  applyCollectionFilters();
+  applyCollectionFilters({ keepPage: true });
   renderCatalogue();
 }
 
@@ -410,7 +414,8 @@ function renderCatalogue() {
   `).join("");
 }
 
-function applyCollectionFilters() {
+function applyCollectionFilters({ keepPage = false } = {}) {
+  if (!keepPage) collectionVisibleCount = COLLECTION_PAGE_SIZE;
   const query = elements.collectionSearch.value.trim().toLocaleLowerCase("fr");
   const position = elements.positionFilter.value;
   const rarity = elements.rarityFilter.value;
@@ -423,7 +428,11 @@ function applyCollectionFilters() {
     const direction = order === "rating-asc" ? 1 : -1;
     filtered.sort((left, right) => direction * (left.rating - right.rating));
   }
-  elements.collectionGrid.innerHTML = filtered.map((card, index) => cardMarkup(card, index)).join("");
+  const visible = filtered.slice(0, collectionVisibleCount);
+  elements.collectionGrid.innerHTML = visible.map((card, index) => cardMarkup(card, index)).join("");
+  const remaining = filtered.length - visible.length;
+  elements.collectionMoreButton.hidden = remaining <= 0;
+  elements.collectionMoreButton.textContent = `Afficher ${Math.min(COLLECTION_PAGE_SIZE, remaining)} cartes de plus (${remaining.toLocaleString("fr-FR")} restantes)`;
   elements.collectionEmpty.hidden = filtered.length !== 0;
   if (collectionCards.length === 0) {
     elements.collectionEmpty.textContent = "Aucune carte ici pour l’instant. Ouvre un pack pour éclairer la collection.";
@@ -472,7 +481,7 @@ async function refreshClub({ includeCatalog = true } = {}) {
   clubState = state;
   collectionCards = collection.cards;
   renderState();
-  applyCollectionFilters();
+  applyCollectionFilters({ keepPage: true });
   if (catalogue) {
     const ownedCounts = new Map(collectionCards.map((card) => [card.id, card.ownedCount]));
     catalogCards = catalogue.cards.map((card) => ({
@@ -733,6 +742,14 @@ elements.catalogueSearch.addEventListener("input", () => {
   catalogueVisibleCount = CATALOGUE_PAGE_SIZE;
   renderCatalogue();
 });
+elements.collectionMoreButton.addEventListener("click", () => {
+  collectionVisibleCount += COLLECTION_PAGE_SIZE;
+  applyCollectionFilters({ keepPage: true });
+});
+// The next page loads by itself when the button comes into view.
+new IntersectionObserver((entries) => {
+  if (entries.some((entry) => entry.isIntersecting) && !elements.collectionMoreButton.hidden) elements.collectionMoreButton.click();
+}, { rootMargin: "600px 0px" }).observe(elements.collectionMoreButton);
 elements.catalogueMoreButton.addEventListener("click", () => {
   catalogueVisibleCount += CATALOGUE_PAGE_SIZE;
   renderCatalogue();
