@@ -102,6 +102,7 @@ let clubState = {
   dailyPacksLimit: DAILY_PACK_LIMIT
 };
 let collectionCards = [];
+let marketWatch = false;
 let catalogCards = [];
 let catalogSources = [];
 let catalogueVisibleCount = CATALOGUE_PAGE_SIZE;
@@ -155,6 +156,7 @@ async function showGame() {
     setToast(`Impossible de charger le club : ${error.message}`, true);
   }
   if (authEnabled) profileDialog.promptIfNeeded();
+  if (marketWatch && authEnabled) marketView.watchSales();
 }
 
 async function startApp() {
@@ -167,6 +169,7 @@ async function startApp() {
     }
     if (config.market) {
       document.querySelector("#marketNav").hidden = false;
+      marketWatch = true;
       document.querySelector(".main-nav").classList.add("has-market");
     }
     if (!authEnabled) {
@@ -599,6 +602,7 @@ function showView(name) {
   if (name === "league") leagueView.show();
   else leagueView.hide();
   if (name === "market") marketView.show();
+  else marketView.hide();
   if (name === "pack") setCue(0);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }

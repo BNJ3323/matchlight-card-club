@@ -285,6 +285,17 @@ export function createSupabaseApiHandler({
   }
 
   // Marketplace: every rule (escrow, 2 -> 1 copies, credits) lives in the database functions.
+  // The live market polls every few seconds: photos change rarely, so they are cached for 30 s per session.
+  const marketImageCache = new Map();
+  async function marketImages(accessToken) {
+    const hit = marketImageCache.get(accessToken);
+    if (hit && Date.now() - hit.at < 30_000) return hit.images;
+    const images = await loadImageUrls(accessToken);
+    if (marketImageCache.size > 200) marketImageCache.clear();
+    marketImageCache.set(accessToken, { at: Date.now(), images });
+    return images;
+  }
+
   async function handleMarket(request, response, url, accessToken) {
     const params = url.searchParams;
     if (request.method === "GET" && url.pathname === "/api/market") {
@@ -301,7 +312,7 @@ export function createSupabaseApiHandler({
           p_limit: limit,
           p_offset: offset
         }, { accessToken }),
-        loadImageUrls(accessToken)
+        marketImages(accessToken)
       ]);
       result.items = (result.items ?? []).map((item) => ({ ...item, card: attachImages([item.card], images)[0] }));
       return sendJson(response, 200, result);

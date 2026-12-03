@@ -1156,3 +1156,7 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 @media (max-width: 860px) {
   .market-tabs, #marketBuyPanel, #marketMine { padding-inline: 20px; }
 }
+
+.market-row.is-new { animation: market-new 1800ms ease-out; }
+@keyframes market-new { from { background: rgba(159, 239, 255, .28); } to { background: rgba(255,255,255,.03); } }
+@media (prefers-reduced-motion: reduce) { .market-row.is-new { animation: none; } }
