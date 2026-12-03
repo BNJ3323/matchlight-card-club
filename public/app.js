@@ -1,5 +1,6 @@
 import { createTeamView } from "/team.js";
 import { createLeagueView } from "/league.js";
+import { createPackRitual } from "/ritual.js";
 
 const PACK_COST = 350;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -476,27 +477,28 @@ async function openPack(source) {
   if (isOpeningPack) return;
   isOpeningPack = true;
   renderState();
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  elements.packScene.dataset.packRarity = "COMMON";
-  elements.packObject.setAttribute("aria-label", "Pack de cartes encore fermé");
   elements.packScene.classList.remove("has-reveal", "is-opening");
   elements.revealedCards.innerHTML = "";
   elements.revealSection.hidden = true;
   setCue(0);
-  elements.packScene.classList.add("is-opening");
   try {
-    const result = await requestJson("/api/packs/open", {
-      method: "POST",
-      body: JSON.stringify({ source })
+    // The pack is opened (and paid for) when the player tears it, not when the button is pressed.
+    const result = await packRitual.play({
+      open: async () => {
+        const opened = await requestJson("/api/packs/open", {
+          method: "POST",
+          body: JSON.stringify({ source })
+        });
+        // The rarest card comes last, so the best one is revealed at the end.
+        opened.cards.sort((left, right) => (RARITY_ORDER[left.rarity] ?? -1) - (RARITY_ORDER[right.rarity] ?? -1));
+        return opened;
+      }
     });
-    const revealedCards = [...result.cards].sort((left, right) =>
-      (RARITY_ORDER[left.rarity] ?? -1) - (RARITY_ORDER[right.rarity] ?? -1));
+    if (!result) return;
+    const revealedCards = result.cards;
     const bestRarity = revealedCards[revealedCards.length - 1]?.rarity || "COMMON";
     elements.packScene.dataset.packRarity = bestRarity;
     elements.packObject.setAttribute("aria-label", `Pack ouvert, meilleure rareté : ${RARITY_LABELS[bestRarity] || bestRarity}`);
-    elements.packScene.classList.remove("is-opening");
-    void elements.packObject.offsetWidth;
-    elements.packScene.classList.add("is-opening");
     elements.packIdLabel.textContent = result.packId.slice(0, 8).toUpperCase();
     elements.revealedCards.innerHTML = revealedCards.map((card, index) => cardMarkup(card, index, true)).join("");
     let refreshError;
@@ -505,27 +507,13 @@ async function openPack(source) {
     } catch (error) {
       refreshError = error;
     }
-
-    if (reducedMotion) {
-      elements.packScene.classList.remove("is-opening");
-      elements.packScene.classList.add("has-reveal");
-      elements.revealSection.hidden = false;
-      setCue(4);
-      elements.revealSection.scrollIntoView({ behavior: "auto", block: "start" });
-    } else {
-      setCue(1);
-      await delay(240);
-      setCue(2);
-      await delay(260);
-      setCue(3);
-      await delay(260);
-      elements.packScene.classList.remove("is-opening");
-      elements.packScene.classList.add("has-reveal");
-      elements.revealSection.hidden = false;
-      elements.revealSection.scrollIntoView({ behavior: "smooth", block: "start" });
-      setCue(4);
-      await delay(1500);
-    }
+    elements.packScene.classList.add("has-reveal");
+    elements.revealSection.hidden = false;
+    setCue(4);
+    elements.revealSection.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start"
+    });
     if (refreshError) {
       setToast(`Pack ouvert, mais l’actualisation du club a échoué : ${refreshError.message}`, true);
     } else if (source === "daily") {
@@ -549,7 +537,6 @@ async function openPack(source) {
       setToast(`${error.message} L’état du club n’a pas pu être actualisé : ${refreshError.message}`, true);
     }
   } finally {
-    elements.packScene.classList.remove("is-opening");
     isOpeningPack = false;
     renderState();
   }
@@ -721,6 +708,12 @@ const teamView = createTeamView({
   getCards: () => collectionCards,
   escapeHtml,
   safeImageUrl
+});
+
+const packRitual = createPackRitual({
+  renderCard: (card) => cardMarkup(card, 0, false),
+  rarityLabel: (card) => RARITY_LABELS[card.rarity] || card.rarity,
+  appRoot: elements.gameApp
 });
 
 const leagueView = createLeagueView({
