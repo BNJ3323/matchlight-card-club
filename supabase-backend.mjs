@@ -284,6 +284,52 @@ export function createSupabaseApiHandler({
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   }
 
+  // Marketplace: every rule (escrow, 2 -> 1 copies, credits) lives in the database functions.
+  async function handleMarket(request, response, url, accessToken) {
+    const params = url.searchParams;
+    if (request.method === "GET" && url.pathname === "/api/market") {
+      const allowedSorts = ["recent", "price-asc", "price-desc", "rating-desc"];
+      const sort = allowedSorts.includes(params.get("sort")) ? params.get("sort") : "recent";
+      const limit = Math.min(Math.max(Number.parseInt(params.get("limit"), 10) || 20, 1), 50);
+      const offset = Math.max(Number.parseInt(params.get("offset"), 10) || 0, 0);
+      const [result, images] = await Promise.all([
+        rpc("matchlight_market_browse", {
+          p_search: String(params.get("q") ?? "").slice(0, 80),
+          p_position: ["GK", "DF", "MF", "FW"].includes(params.get("position")) ? params.get("position") : "",
+          p_rarity: ["COMMON", "RARE", "ELITE", "ICONIC"].includes(params.get("rarity")) ? params.get("rarity") : "",
+          p_sort: sort,
+          p_limit: limit,
+          p_offset: offset
+        }, { accessToken }),
+        loadImageUrls(accessToken)
+      ]);
+      result.items = (result.items ?? []).map((item) => ({ ...item, card: attachImages([item.card], images)[0] }));
+      return sendJson(response, 200, result);
+    }
+    if (request.method === "GET" && url.pathname === "/api/market/mine") {
+      return sendJson(response, 200, await rpc("matchlight_market_mine", {}, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/market/list") {
+      const payload = await readJson(request);
+      const price = Number(payload?.price);
+      if (typeof payload?.cardId !== "string" || !payload.cardId || payload.cardId.length > 200
+        || !Number.isInteger(price) || price < 1 || price > 10_000_000) {
+        throw Object.assign(new Error("Choisis une carte et un prix entier de 1 à 10 000 000 crédits."), { status: 400 });
+      }
+      return sendJson(response, 201, await rpc("matchlight_market_list", { p_card_id: payload.cardId, p_price: price }, { accessToken }));
+    }
+    const action = url.pathname.match(/^\/api\/market\/(buy|cancel)$/);
+    if (request.method === "POST" && action) {
+      const payload = await readJson(request);
+      if (typeof payload?.listingId !== "string" || !/^[0-9a-f-]{36}$/i.test(payload.listingId)) {
+        throw Object.assign(new Error("Annonce invalide."), { status: 400 });
+      }
+      const name = action[1] === "buy" ? "matchlight_market_buy" : "matchlight_market_cancel";
+      return sendJson(response, 200, await rpc(name, { p_listing: payload.listingId }, { accessToken }));
+    }
+    return sendJson(response, 404, { error: "Route API introuvable." });
+  }
+
   async function rpcSend(name, payload, { accessToken, serviceRole = false, range = null } = {}) {
     const key = serviceRole ? serviceRoleKey : anonKey;
     const headers = {
@@ -506,6 +552,10 @@ export function createSupabaseApiHandler({
       }
       if (typeof previous === "string" && previous !== path) await deleteImage(previous);
       return sendJson(response, 200, { [scope.idKey]: id, imageUrl: publicImageUrl(path) });
+    }
+
+    if (url.pathname === "/api/market" || url.pathname.startsWith("/api/market/")) {
+      return handleMarket(request, response, url, accessToken);
     }
 
     if (request.method === "POST" && url.pathname === "/api/packs/open") {

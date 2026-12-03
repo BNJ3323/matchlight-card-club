@@ -1,5 +1,6 @@
 import { createTeamView } from "/team.js";
 import { createLeagueView } from "/league.js";
+import { createMarketView } from "/market.js";
 import { createPackRitual } from "/ritual.js";
 import { PACK_TYPES, findPackType } from "/pack-types.js";
 import { createProfileDialog } from "/profile.js";
@@ -163,6 +164,10 @@ async function startApp() {
     if (config.championship) {
       document.querySelector("#leagueNav").hidden = false;
       document.querySelector(".main-nav").classList.add("has-league");
+    }
+    if (config.market) {
+      document.querySelector("#marketNav").hidden = false;
+      document.querySelector(".main-nav").classList.add("has-market");
     }
     if (!authEnabled) {
       await showGame();
@@ -447,6 +452,7 @@ function showPlayerDetail(card) {
   elements.detailOwnership.textContent = ownedCount
     ? `${ownedCount} exemplaire${ownedCount > 1 ? "s" : ""} dans ta collection`
     : "Disponible au catalogue · pas encore dans ta collection";
+  renderSellForm(card, ownedCount);
   detailOriginView = activeView;
   const returnLabel = detailOriginView === "catalogue"
     ? "au catalogue"
@@ -592,6 +598,7 @@ function showView(name) {
   if (name === "team") teamView.show();
   if (name === "league") leagueView.show();
   else leagueView.hide();
+  if (name === "market") marketView.show();
   if (name === "pack") setCue(0);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -763,6 +770,48 @@ const leagueView = createLeagueView({
   escapeHtml,
   safeImageUrl,
   openTeam: () => showView("team")
+});
+
+const marketView = createMarketView({
+  requestJson,
+  setToast,
+  escapeHtml,
+  safeImageUrl,
+  getCredits: () => clubState.credits,
+  onTrade: () => refreshClub({ includeCatalog: false })
+});
+
+function renderSellForm(card, ownedCount) {
+  const form = document.querySelector("#detailSell");
+  const marketOn = !document.querySelector("#marketNav").hidden;
+  form.hidden = !(marketOn && ownedCount > 0);
+  if (form.hidden) return;
+  form.dataset.cardId = card.id;
+  document.querySelector("#detailSellPrice").value = "";
+  document.querySelector("#detailSellNote").textContent = ownedCount > 1
+    ? `Tu as ${ownedCount} exemplaires : il t’en restera ${ownedCount - 1} après la vente.`
+    : "C’est ton dernier exemplaire : il quittera ta collection jusqu’à la vente (ou jusqu’à ce que tu retires l’annonce).";
+}
+
+document.querySelector("#detailSell").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const price = Number(document.querySelector("#detailSellPrice").value);
+  if (!Number.isInteger(price) || price < 1) {
+    setToast("Entre un prix entier d’au moins 1 crédit.", true);
+    return;
+  }
+  const button = form.querySelector("button");
+  button.disabled = true;
+  try {
+    await marketView.list(form.dataset.cardId, price);
+    setToast(`Carte mise en vente pour ${price.toLocaleString("fr-FR")} crédits.`);
+    showView("market");
+  } catch (error) {
+    setToast(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 startApp();

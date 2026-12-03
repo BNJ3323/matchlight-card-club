@@ -94,6 +94,11 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               <span>Ligue</span>
               <span class="nav-code">CH</span>
             </button>
+            <button class="nav-button" data-view="market" id="marketNav" hidden>
+              <span class="nav-indicator" aria-hidden="true"></span>
+              <span>Marché</span>
+              <span class="nav-code">€</span>
+            </button>
             <button class="nav-button" data-view="catalogue">
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Catalogue</span>
@@ -231,6 +236,15 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
                   <dl class="detail-stats" id="detailStats"></dl>
                   <p class="game-data-note">Notes et attributs générés. La rareté est une estimation de jeu, pas une mesure officielle de popularité.</p>
                   <p class="detail-ownership" id="detailOwnership">—</p>
+                  <form class="market-sell" id="detailSell" hidden>
+                    <h3>Mettre en vente</h3>
+                    <p id="detailSellNote">—</p>
+                    <label for="detailSellPrice" class="sr-only">Prix en crédits</label>
+                    <div class="market-sell-row">
+                      <input id="detailSellPrice" type="number" inputmode="numeric" min="1" max="10000000" step="1" placeholder="Prix en crédits" required>
+                      <button class="secondary-button" type="submit">Mettre en vente</button>
+                    </div>
+                  </form>
                   <div class="photo-admin" id="detailPhotoAdmin" hidden>
                     <h3>Photo de la carte</h3>
                     <p id="detailPhotoState">—</p>
@@ -303,6 +317,41 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               <button type="button" class="team-picker-close" data-close aria-label="Fermer">✕</button>
               <div id="leagueMatchBody"></div>
             </dialog>
+          </section>
+
+          <section class="view" id="marketView" data-view-panel="market" aria-labelledby="marketHeading" hidden>
+            <div class="subpage-header">
+              <div class="subpage-title">
+                <p class="phase-label"><span class="live-dot"></span> MARCHÉ</p>
+                <h1 id="marketHeading">Le marché des joueurs.</h1>
+                <p class="subpage-copy">Achète des cartes à d’autres joueurs avec tes crédits, ou mets tes doublons en vente. Le prix est libre.</p>
+              </div>
+            </div>
+            <div class="market-tabs" role="tablist">
+              <button type="button" role="tab" class="is-active" aria-selected="true" data-market-tab="buy">Acheter</button>
+              <button type="button" role="tab" aria-selected="false" data-market-tab="mine">Mes annonces</button>
+            </div>
+            <div id="marketBuyPanel">
+              <form class="market-filters" id="marketFilters" role="search">
+                <input name="q" type="search" placeholder="Joueur, club ou saison" autocomplete="off" aria-label="Rechercher une annonce">
+                <select name="position" aria-label="Poste">
+                  <option value="">Tous les postes</option><option value="GK">Gardiens</option><option value="DF">Défenseurs</option>
+                  <option value="MF">Milieux</option><option value="FW">Attaquants</option>
+                </select>
+                <select name="rarity" aria-label="Rareté">
+                  <option value="">Toutes les raretés</option><option value="ICONIC">Iconique</option><option value="ELITE">Élite</option>
+                  <option value="RARE">Rare</option><option value="COMMON">Commune</option>
+                </select>
+                <select name="sort" aria-label="Tri">
+                  <option value="recent">Plus récentes</option><option value="price-asc">Prix croissant</option>
+                  <option value="price-desc">Prix décroissant</option><option value="rating-desc">Meilleure note</option>
+                </select>
+              </form>
+              <p class="market-count" id="marketCount" role="status"></p>
+              <ul class="market-list" id="marketList"></ul>
+              <button type="button" class="secondary-button" id="marketMore" hidden>Voir plus d’annonces</button>
+            </div>
+            <div id="marketMine" hidden></div>
           </section>
 
           <section class="view" id="catalogueView" data-view-panel="catalogue" aria-labelledby="catalogueHeading" hidden>
