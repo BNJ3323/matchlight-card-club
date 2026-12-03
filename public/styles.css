@@ -1019,6 +1019,14 @@ button, select, label { touch-action: manipulation; }
 /* Championship ("Ligue") ---------------------------------------------------------- */
 .league-body { display: grid; gap: 16px; max-width: 760px; }
 .league-card { padding: 20px; border: 1px solid var(--line-strong); background: rgba(255, 255, 255, .02); display: grid; gap: 12px; }
+.league-queue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.league-queue-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 12px; background: #090c15; font-size: 13px; }
+.league-queue-rank { color: var(--dawn); font-weight: 700; font-variant-numeric: tabular-nums; }
+.league-queue-name { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.league-queue-name small { color: #8f96ad; font-size: 11px; }
+.league-queue-status { color: #f0b36b; font-size: 12px; text-align: right; }
+.league-queue-status.is-ok { color: #6fe39a; }
+@media (max-width: 560px) { .league-queue-row { grid-template-columns: 28px minmax(0, 1fr); } .league-queue-status, .league-queue-row .text-button { grid-column: 2; text-align: left; justify-self: start; } }
 .league-kicker { margin: 0; color: var(--dawn); font-size: 10px; font-weight: 700; letter-spacing: .14em; }
 .league-copy { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .league-copy.is-ok { color: #7be3a6; }

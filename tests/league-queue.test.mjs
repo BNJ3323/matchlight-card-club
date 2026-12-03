@@ -1,0 +1,65 @@
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { createAppServer } from "../server.mjs";
+
+const running = [];
+afterEach(async () => {
+  for (const app of running.splice(0)) await new Promise((resolve) => app.server.close(resolve));
+});
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const ACCOUNT = "11111111-2222-4333-8444-555555555555";
+const MEMBERS = [{ position: 1, accountId: ACCOUNT, name: "Club Test", joinedAt: "2026-12-01T10:00:00Z", hasLineup: true, startersCount: 11, benchCount: 7, strength: 71.2, complete: true }];
+const TEAM = { name: "Club Test", formation: "4-3-3", starters: [{ id: "pl-a", name: "A", playerId: "p-a", rating: 70, rarity: "COMMON" }], bench: [null], strength: 71.2, complete: true };
+
+async function start({ email }) {
+  const user = { id: "3e51e08a-518e-4d27-9482-ff95db7e2bb4", email };
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url, body: options.body });
+    if (url.endsWith("/auth/v1/token?grant_type=password")) return json({ access_token: "access-test-token", refresh_token: "refresh-test-token", expires_in: 3600, user });
+    if (url.endsWith("/auth/v1/user")) return json(user);
+    if (url.endsWith("/rpc/matchlight_player_images") || url.endsWith("/rpc/matchlight_card_images")) return json([]);
+    if (url.endsWith("/rpc/matchlight_league_overview")) return json({ now: new Date().toISOString(), required: 20, league: null, queue: { joined: false, size: 1 }, canJoin: true });
+    if (url.endsWith("/rpc/matchlight_league_queue_admin")) return json(MEMBERS);
+    if (url.endsWith("/rpc/matchlight_league_queue_team")) {
+      return json(JSON.parse(options.body).p_account === ACCOUNT ? TEAM : null);
+    }
+    throw new Error(`Unexpected Supabase request: ${url}`);
+  };
+  const app = createAppServer({
+    env: {
+      STORAGE_MODE: "supabase", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "public-test-key",
+      SUPABASE_SECRET_KEY: "secret-test-key", SUPABASE_CATALOG_ADMIN_EMAIL: "admin@example.test"
+    },
+    fetchImpl
+  });
+  running.push(app);
+  await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
+  const baseUrl = `http://127.0.0.1:${app.server.address().port}`;
+  const login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "example-password" })
+  });
+  const access = login.headers.get("set-cookie").match(/matchlight_access=([^;,]+)/)[1];
+  return { baseUrl, headers: { Cookie: `matchlight_access=${access}` }, calls };
+}
+
+test("the admin sees the waiting list and any queued club's team", async () => {
+  const { baseUrl, headers } = await start({ email: "admin@example.test" });
+  assert.equal((await (await fetch(`${baseUrl}/api/league`, { headers })).json()).canViewQueue, true);
+  assert.deepEqual((await (await fetch(`${baseUrl}/api/league/queue`, { headers })).json()).members, MEMBERS);
+  const team = await (await fetch(`${baseUrl}/api/league/queue/${ACCOUNT}`, { headers })).json();
+  assert.equal(team.name, "Club Test");
+  assert.equal(team.starters[0].id, "pl-a");
+  assert.equal(team.bench[0], null);
+  const unknown = await fetch(`${baseUrl}/api/league/queue/99999999-2222-4333-8444-555555555555`, { headers });
+  assert.equal(unknown.status, 404);
+});
+
+test("other players cannot read the waiting list or the teams in it", async () => {
+  const { baseUrl, headers, calls } = await start({ email: "joueur@example.test" });
+  assert.equal((await (await fetch(`${baseUrl}/api/league`, { headers })).json()).canViewQueue, false);
+  assert.equal((await fetch(`${baseUrl}/api/league/queue`, { headers })).status, 403);
+  assert.equal((await fetch(`${baseUrl}/api/league/queue/${ACCOUNT}`, { headers })).status, 403);
+  assert.equal(calls.some((call) => call.url.includes("matchlight_league_queue")), false, "no queue call reaches Supabase");
+});
