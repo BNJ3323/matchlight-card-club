@@ -133,7 +133,7 @@ test("Supabase state uses the authenticated Data API without a database URL", as
 });
 
 test("catalog import uses the server-only role key and remains email-gated", async () => {
-  const user = { id: "3e51e08a-518e-4d27-9482-ff95db7e2bb4", email: "admin@example.test" };
+  const user = { id: "3e51e08a-518e-4d27-9482-ff95db7e2bb4", email: "admin@example.test", email_confirmed_at: "2026-01-01T00:00:00Z" };
   let importCall;
   const fetchImpl = async (url, options = {}) => {
     if (url.endsWith("/auth/v1/token?grant_type=password")) {

@@ -30,7 +30,7 @@ function cardRow(playerId, id = `${playerId}-card`) {
 // `handle(url, options)` answers the Supabase calls a test cares about and
 // returns undefined for anything else, which then fails the test loudly.
 async function start({ email = "admin@example.test", env = {}, handle = () => undefined } = {}) {
-  const user = { id: "3e51e08a-518e-4d27-9482-ff95db7e2bb4", email };
+  const user = { id: "3e51e08a-518e-4d27-9482-ff95db7e2bb4", email, email_confirmed_at: "2026-01-01T00:00:00Z" };
   const calls = [];
   const fetchImpl = async (url, options = {}) => {
     calls.push({ url, method: options.method || "GET", headers: options.headers || {}, body: options.body });

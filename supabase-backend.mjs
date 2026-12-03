@@ -4,6 +4,7 @@ import { findPackType } from "./public/pack-types.js";
 import { normalizeCard, presentCard, POSITIONS, RARITIES } from "./card-domain.mjs";
 
 const MAX_BODY_BYTES = 16_000_000;
+const MAX_JSON_BYTES = 1_000_000;
 const MAX_CARDS = 20_000;
 const IMPORT_BATCH_SIZE = 200;
 const IMAGE_BUCKET = "player-images";
@@ -32,12 +33,12 @@ function sendJson(response, status, value) {
   response.end(JSON.stringify(value));
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = MAX_JSON_BYTES) {
   let size = 0;
   const chunks = [];
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) {
+    if (size > maxBytes) {
       throw Object.assign(new Error("Request body exceeds 16 MB."), { status: 413 });
     }
     chunks.push(chunk);
@@ -128,6 +129,10 @@ export function createSupabaseApiHandler({
 }) {
   const baseUrl = supabaseUrl.replace(/\/+$/, "");
   const adminEmail = catalogAdminEmail.trim().toLowerCase();
+  // The admin is recognised by e-mail, and only once that address is confirmed with Supabase Auth.
+  const isAdmin = (user) => Boolean(
+    adminEmail && user?.email?.toLowerCase() === adminEmail && (user.email_confirmed_at || user.confirmed_at)
+  );
 
   function storagePath(path) {
     return path.split("/").map(encodeURIComponent).join("/");
@@ -179,7 +184,7 @@ export function createSupabaseApiHandler({
   }
 
   function canManageImages(user) {
-    return Boolean(serviceRoleKey && adminEmail && user.email?.toLowerCase() === adminEmail);
+    return Boolean(serviceRoleKey && isAdmin(user));
   }
 
   // Photos are decoration: if they cannot be read (for instance the schema upgrade
@@ -347,9 +352,7 @@ export function createSupabaseApiHandler({
       const state = await rpc("matchlight_state", { p_day_key: dayKey() }, { accessToken });
       return sendJson(response, 200, {
         ...state,
-        canImportCatalog: Boolean(
-          serviceRoleKey && adminEmail && user.email?.toLowerCase() === adminEmail
-        ),
+        canImportCatalog: Boolean(serviceRoleKey && isAdmin(user)),
         canManageImages: canManageImages(user)
       });
     }
@@ -425,13 +428,13 @@ export function createSupabaseApiHandler({
     }
 
     if (request.method === "POST" && url.pathname === "/api/catalog/import") {
-      if (!adminEmail || user.email?.toLowerCase() !== adminEmail) {
+      if (!isAdmin(user)) {
         throw Object.assign(new Error("Seul le compte administrateur peut modifier le catalogue partagé."), { status: 403 });
       }
       if (!serviceRoleKey) {
         throw Object.assign(new Error("L’import du catalogue nécessite la clé secrète Supabase côté serveur."), { status: 503 });
       }
-      const payload = await readJson(request);
+      const payload = await readJson(request, MAX_BODY_BYTES);
       if (!payload || !Array.isArray(payload.cards) || payload.cards.length === 0 || payload.cards.length > MAX_CARDS) {
         throw Object.assign(new Error(`Provide between 1 and ${MAX_CARDS} cards.`), { status: 400 });
       }
@@ -455,7 +458,7 @@ export function createSupabaseApiHandler({
     const imageRoute = IMAGE_ROUTE.exec(url.pathname);
     if (imageRoute && (request.method === "PUT" || request.method === "DELETE")) {
       const scope = IMAGE_SCOPES[imageRoute[1]];
-      if (!adminEmail || user.email?.toLowerCase() !== adminEmail) {
+      if (!isAdmin(user)) {
         throw Object.assign(new Error("Seul le compte administrateur peut modifier les photos des joueurs."), { status: 403 });
       }
       if (!serviceRoleKey) {
