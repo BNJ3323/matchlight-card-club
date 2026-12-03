@@ -254,3 +254,18 @@ test("Google sign-in reports a disabled provider and bad callbacks without creat
   const denied = await fetch(`${baseUrl}/api/auth/callback?error=access_denied`, { redirect: "manual" });
   assert.match(denied.headers.get("location"), /^\/\?auth_error=/);
 });
+
+test("Supabase signup refuses throwaway and alias addresses before calling Supabase", async () => {
+  let calls = 0;
+  const { baseUrl } = await startCloudServer(async () => { calls += 1; return new Response("{}", { status: 200 }); });
+  for (const email of ["tricheur@mailinator.com", "moi+2@gmail.com"]) {
+    const response = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: "example-password" })
+    });
+    assert.equal(response.status, 400, email);
+    assert.match((await response.json()).error, /pas acceptée/);
+  }
+  assert.equal(calls, 0);
+});

@@ -1799,3 +1799,35 @@ GRANT EXECUTE ON FUNCTION public.matchlight_market_cancel(uuid) TO authenticated
 GRANT EXECUTE ON FUNCTION public.matchlight_market_buy(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_market_browse(text, text, text, text, integer, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_market_mine() TO authenticated;
+
+-- Suspicious sign-ups (throwaway domains, "+" aliases) are refused at the source, even when the
+-- request goes straight to Supabase Auth. Mirrors email-policy.mjs (a test keeps both in sync).
+CREATE OR REPLACE FUNCTION public.matchlight_block_suspicious_signup()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_email text := lower(btrim(coalesce(NEW.email, '')));
+  v_domain text := split_part(v_email, '@', 2);
+  v_local text := split_part(v_email, '@', 1);
+  v_blocked text[] := ARRAY['mailinator.com', 'guerrillamail.com', 'guerrillamail.net', 'guerrillamail.org', 'guerrillamail.biz', 'guerrillamail.de', 'sharklasers.com', 'grr.la', 'guerrillamailblock.com', 'pokemail.net', 'spam4.me', '10minutemail.com', '10minutemail.net', '10minutemail.co.uk', '20minutemail.com', 'tempmail.com', 'temp-mail.org', 'temp-mail.io', 'tempmail.net', 'tempmailo.com', 'tempmail.dev', 'tempmailaddress.com', 'throwawaymail.com', 'trashmail.com', 'trashmail.net', 'trashmail.de', 'trash-mail.com', 'yopmail.com', 'yopmail.fr', 'yopmail.net', 'cool.fr.nf', 'jetable.fr.nf', 'nospam.ze.tc', 'nomail.xl.cx', 'mega.zik.dj', 'speed.1s.fr', 'courriel.fr.nf', 'moncourrier.fr.nf', 'monemail.fr.nf', 'monmail.fr.nf', 'jetable.org', 'getnada.com', 'nada.email', 'dispostable.com', 'maildrop.cc', 'mailnesia.com', 'mailcatch.com', 'mintemail.com', 'mohmal.com', 'fakeinbox.com', 'fakemail.net', 'fakemailgenerator.com', 'emailondeck.com', 'burnermail.io', 'mailsac.com', 'inboxbear.com', 'getairmail.com', 'discard.email', 'discardmail.com', 'discardmail.de', 'spamgourmet.com', 'spambox.us', 'spamex.com', 'mytemp.email', 'mytrashmail.com', 'tmpmail.org', 'tmpmail.net', 'tmail.ws', 'tempinbox.com', 'tempr.email', 'tempail.com', 'emailfake.com', 'email-fake.com', 'crazymailing.com', 'dropmail.me', 'harakirimail.com', 'incognitomail.com', 'instantemailaddress.com', 'mailforspam.com', 'mailnull.com', 'meltmail.com', 'mt2015.com', 'mvrht.net', 'owlymail.com', 'rcpt.at', 'relay.firefox.com', '33mail.com', 'anonaddy.com', 'simplelogin.com', 'duck.com', 'privaterelay.appleid.com', 'linshiyouxiang.net', 'bccto.me', 'mailpoof.com', 'moakt.com', 'tempmailer.com', 'tempmailin.com', 'fexpost.com', 'emlhub.com', 'inboxkitten.com', 'luxusmail.org', 'cuvox.de', 'armyspy.com', 'dayrep.com', 'einrot.com', 'fleckens.hu', 'gustr.com', 'jourrapide.com', 'rhyta.com', 'superrito.com', 'teleworm.us', 'yomail.info', 'zippymail.info', 'binkmail.com', 'bobmail.info', 'chammy.info', 'devnullmail.com', 'letthemeatspam.com', 'mailtothis.com', 'safetymail.info', 'sogetthis.com', 'spamhereplease.com', 'thisisnotmyrealemail.com', 'tradermail.info'];
+BEGIN
+  IF v_email <> '' AND NEW.is_anonymous IS NOT TRUE AND (
+    v_domain = ''
+    OR v_domain = ANY (v_blocked)
+    OR EXISTS (SELECT 1 FROM unnest(v_blocked) AS b WHERE v_domain LIKE '%.' || b)
+    OR position('+' IN v_local) > 0
+    OR length(v_local) > 40
+  ) THEN
+    RAISE EXCEPTION 'Adresse courriel non acceptée.' USING ERRCODE = '22023';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_block_suspicious_signup() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS matchlight_block_suspicious_signup ON auth.users;
+CREATE TRIGGER matchlight_block_suspicious_signup
+  BEFORE INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.matchlight_block_suspicious_signup();

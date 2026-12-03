@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createRateLimiter } from "./security.mjs";
 import { describeRequest } from "./alerts.mjs";
+import { suspiciousEmail, SUSPICIOUS_MESSAGE } from "./email-policy.mjs";
 
 const ACCESS_COOKIE = "matchlight_access";
 const REFRESH_COOKIE = "matchlight_refresh";
@@ -209,6 +210,11 @@ export function createSupabaseAuthHandler({ supabaseUrl, anonKey, publicUrl = ""
         const password = typeof payload.password === "string" ? payload.password : "";
         if (!email || email.length > 254 || !password || password.length < 6 || password.length > 128) {
           throw Object.assign(new Error("Entre une adresse courriel valide et un mot de passe d’au moins six caractères."), { status: 400 });
+        }
+        const reason = suspiciousEmail(email);
+        if (reason) {
+          onAlert("signup-suspicious-email", email.toLowerCase(), { ...describeRequest(request), raison: reason });
+          return sendJson(response, 400, { error: SUSPICIOUS_MESSAGE });
         }
         const signupLimit = signupAttempts.hit(email.toLowerCase());
         if (signupLimit.limited) {
