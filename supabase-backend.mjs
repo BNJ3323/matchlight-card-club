@@ -263,12 +263,17 @@ export function createSupabaseApiHandler({
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   }
 
-  async function rpc(name, payload, { accessToken, serviceRole = false } = {}) {
+  async function rpcSend(name, payload, { accessToken, serviceRole = false, range = null } = {}) {
     const key = serviceRole ? serviceRoleKey : anonKey;
     const headers = {
       apikey: key,
       "Content-Type": "application/json"
     };
+    if (range) {
+      headers["Range-Unit"] = "items";
+      headers.Range = `${range.from}-${range.to}`;
+      headers.Prefer = "count=exact";
+    }
     if (!serviceRole || serviceRoleKey.startsWith("eyJ")) {
       headers.Authorization = `Bearer ${serviceRole ? serviceRoleKey : accessToken}`;
     }
@@ -292,7 +297,33 @@ export function createSupabaseApiHandler({
       }
     }
     if (!response.ok) throw normalizeError(result, response);
-    return result;
+    return { result, response };
+  }
+
+  async function rpc(name, payload, options) {
+    return (await rpcSend(name, payload, options)).result;
+  }
+
+  // The Data API silently cuts a response at its "max rows" setting (1000 by default), so a
+  // collection with more than 1000 distinct cards lost its oldest ones. Read big lists page by
+  // page: the first page says how many rows exist, the rest are fetched in parallel batches.
+  const PAGE_SIZE = 1000;
+  async function rpcAll(name, payload, options) {
+    const first = await rpcSend(name, payload, { ...options, range: { from: 0, to: PAGE_SIZE - 1 } });
+    const rows = Array.isArray(first.result) ? first.result : [];
+    const total = Number((first.response.headers?.get?.("content-range") || "").split("/")[1]);
+    if (!Number.isFinite(total) || rows.length === 0 || rows.length >= total) return rows;
+    const step = rows.length;
+    const offsets = [];
+    for (let offset = step; offset < total; offset += step) offsets.push(offset);
+    const pages = [rows];
+    for (let i = 0; i < offsets.length; i += 4) {
+      pages.push(...await Promise.all(offsets.slice(i, i + 4).map(async (offset) => {
+        const page = await rpcSend(name, payload, { ...options, range: { from: offset, to: offset + step - 1 } });
+        return Array.isArray(page.result) ? page.result : [];
+      })));
+    }
+    return pages.flat();
   }
 
   return async (request, response, url, user, accessToken) => {
@@ -335,7 +366,7 @@ export function createSupabaseApiHandler({
 
     if (request.method === "GET" && url.pathname === "/api/collection") {
       const [rows, images] = await Promise.all([
-        rpc("matchlight_collection", {}, { accessToken }),
+        rpcAll("matchlight_collection", {}, { accessToken }),
         loadImageUrls(accessToken)
       ]);
       return sendJson(response, 200, {
