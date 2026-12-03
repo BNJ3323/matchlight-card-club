@@ -2,6 +2,7 @@
   "name": "matchlight-card-club",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Original football card collecting game with local SQLite and optional Supabase accounts.",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",

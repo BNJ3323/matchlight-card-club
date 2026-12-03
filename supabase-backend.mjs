@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
+import { findPackType } from "./public/pack-types.js";
 import { normalizeCard, presentCard, POSITIONS, RARITIES } from "./card-domain.mjs";
 
 const MAX_BODY_BYTES = 16_000_000;
@@ -452,9 +453,15 @@ export function createSupabaseApiHandler({
       if (source !== "daily" && source !== "paid") {
         throw Object.assign(new Error("Pack source must be 'daily' or 'paid'."), { status: 400 });
       }
+      const pack = findPackType(payload.pack ?? "standard");
+      if (!pack) throw Object.assign(new Error("Ce type de pack n'existe pas."), { status: 400 });
+      if (source === "daily" && pack.id !== "standard") {
+        throw Object.assign(new Error("Seul le pack Jour de match peut être ouvert gratuitement."), { status: 400 });
+      }
       const result = await rpc("matchlight_open_pack", {
         p_source: source,
-        p_day_key: dayKey()
+        p_day_key: dayKey(),
+        p_pack: pack.id
       }, { accessToken });
       if (Array.isArray(result.cards)) {
         result.cards = attachImages(result.cards, await loadImageUrls(accessToken));

@@ -53,6 +53,14 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
     hint.textContent = "Fais glisser le haut du pack vers la droite pour le déchirer.";
   }
 
+  const packName = find(".rt-pack-name");
+  const packFoot = find(".rt-pack-foot span");
+  function label(pack) {
+    root.dataset.pack = pack.id;
+    packName.textContent = pack.name;
+    packFoot.textContent = `${pack.size} joueurs`;
+  }
+
   function show() {
     root.hidden = false;
     appRoot.inert = true;
@@ -143,7 +151,7 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
   function layout() {
     deck.querySelectorAll(".rt-card").forEach((el, index) => {
       const offset = index - state.index;
-      el.style.setProperty("--k", String(Math.max(0, offset)));
+      el.style.setProperty("--k", String(Math.min(2, Math.max(0, offset))));
       el.classList.toggle("is-gone", offset < 0);
       el.classList.toggle("is-top", offset === 0);
       const back = el.querySelector(".rt-back");
@@ -239,11 +247,12 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
   return {
     // Resolves with what `open()` returned once the player has seen the cards (or skipped),
     // with null if they cancelled before tearing, and rejects if opening the pack failed.
-    play({ open }) {
+    play({ open, pack = { id: "standard", name: "Jour de match", size: 3 } }) {
       if (state) return Promise.resolve(null);
       return new Promise((resolve, reject) => {
         state = { phase: "tear", tear: 0, open, resolve, reject, opener: document.activeElement, cards: [], index: 0, flipped: false, result: null };
         resetScene();
+        label(pack);
         show();
       });
     }
