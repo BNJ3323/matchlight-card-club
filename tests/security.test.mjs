@@ -285,3 +285,22 @@ test("a burst of malformed addresses raises one alert", async () => {
   assert.equal(mails.length, 1);
   assert.match(mails[0].body.subject, /mal formées/);
 });
+
+test("suspicious sign-up addresses are detected, normal ones are not", async () => {
+  const { suspiciousEmail } = await import("../email-policy.mjs");
+  assert.equal(suspiciousEmail("x@mailinator.com"), "jetable");
+  assert.equal(suspiciousEmail("x@sub.yopmail.fr"), "jetable");
+  assert.equal(suspiciousEmail("Jean.Dupont+foot@gmail.com"), "alias");
+  assert.equal(suspiciousEmail("pas-un-mail"), "format");
+  assert.equal(suspiciousEmail(`${"a".repeat(41)}@gmail.com`), "trop-long");
+  for (const ok of ["jean.dupont@gmail.com", "bengy@outlook.fr", "joueur@example.test", "a@mon-club.fr"]) assert.equal(suspiciousEmail(ok), null, ok);
+});
+
+test("the SQL trigger lists exactly the same blocked domains as the code", async () => {
+  const { DISPOSABLE_DOMAINS } = await import("../email-policy.mjs");
+  const { readFileSync } = await import("node:fs");
+  const sql = readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8");
+  const block = sql.slice(sql.indexOf("matchlight_block_suspicious_signup()"));
+  const listed = [...block.match(/ARRAY\[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(listed, DISPOSABLE_DOMAINS);
+});
