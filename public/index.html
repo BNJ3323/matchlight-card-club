@@ -89,6 +89,11 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               <span>Équipe</span>
               <span class="nav-code">XI</span>
             </button>
+            <button class="nav-button" data-view="league" id="leagueNav" hidden>
+              <span class="nav-indicator" aria-hidden="true"></span>
+              <span>Ligue</span>
+              <span class="nav-code">CH</span>
+            </button>
             <button class="nav-button" data-view="catalogue">
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Catalogue</span>
@@ -281,6 +286,21 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               </div>
               <ul class="team-picker-list" id="teamPickerList"></ul>
               <button type="button" class="team-picker-remove" id="teamPickerRemove" hidden>Retirer ce joueur de l’équipe</button>
+            </dialog>
+          </section>
+
+          <section class="view" id="leagueView" data-view-panel="league" aria-labelledby="leagueHeading" hidden>
+            <div class="subpage-header">
+              <div class="subpage-title">
+                <p class="phase-label"><span class="live-dot"></span> CHAMPIONNAT</p>
+                <h1 id="leagueHeading">Ton championnat.</h1>
+                <p class="subpage-copy">20 clubs, 19 journées, un match par semaine le samedi ou le dimanche. Ton équipe est figée le vendredi à 20 h.</p>
+              </div>
+            </div>
+            <div class="league-body" id="leagueBody"></div>
+            <dialog class="league-dialog" id="leagueMatchDialog" aria-label="Détail du match">
+              <button type="button" class="team-picker-close" data-close aria-label="Fermer">✕</button>
+              <div id="leagueMatchBody"></div>
             </dialog>
           </section>
 

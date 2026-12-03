@@ -180,8 +180,26 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, sa
       } catch (error) {
         setStatus(error.message, true);
         setToast(`Équipe non enregistrée : ${error.message}`, true);
+        // The server refused (e.g. the team is frozen for a match): show what it really has.
+        await loadSaved();
       }
     });
+  }
+
+  async function loadSaved() {
+    try {
+      const saved = await requestJson("/api/lineup");
+      const known = new Set(getCards().map((card) => card.id));
+      const clean = (ids) => ids.map((id) => (known.has(id) ? id : null));
+      lineup = { formation: saved.formation, starters: clean(saved.starters), bench: clean(saved.bench) };
+      loaded = true;
+      render();
+      return true;
+    } catch (error) {
+      setStatus(error.message, true);
+      setToast(`Impossible de charger l’équipe : ${error.message}`, true);
+      return false;
+    }
   }
 
   function update(next) {
@@ -283,17 +301,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, sa
     async show() {
       render();
       if (loaded) return;
-      try {
-        const saved = await requestJson("/api/lineup");
-        const known = new Set(getCards().map((card) => card.id));
-        const clean = (ids) => ids.map((id) => (known.has(id) ? id : null));
-        lineup = { formation: saved.formation, starters: clean(saved.starters), bench: clean(saved.bench) };
-        loaded = true;
-        render();
-      } catch (error) {
-        setStatus(error.message, true);
-        setToast(`Impossible de charger l’équipe : ${error.message}`, true);
-      }
+      await loadSaved();
     },
     reset() {
       loaded = false;

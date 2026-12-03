@@ -531,7 +531,8 @@ export function createAppServer({
       try {
         if (request.method === "GET" && url.pathname === "/api/auth/config") {
           return sendJson(response, 200, {
-            enabled: Boolean(supabaseConfig)
+            enabled: Boolean(supabaseConfig),
+            championship: Boolean(supabaseConfig)
           });
         }
         if (auth) {

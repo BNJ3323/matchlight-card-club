@@ -1,4 +1,5 @@
 import { createTeamView } from "/team.js";
+import { createLeagueView } from "/league.js";
 
 const PACK_COST = 350;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -158,6 +159,10 @@ async function startApp() {
   try {
     const config = await requestJson("/api/auth/config");
     authEnabled = Boolean(config.enabled);
+    if (config.championship) {
+      document.querySelector("#leagueNav").hidden = false;
+      document.querySelector(".main-nav").classList.add("has-league");
+    }
     if (!authEnabled) {
       await showGame();
       return;
@@ -567,6 +572,8 @@ function showView(name) {
   if (name === "collection") applyCollectionFilters();
   if (name === "catalogue") renderCatalogue();
   if (name === "team") teamView.show();
+  if (name === "league") leagueView.show();
+  else leagueView.hide();
   if (name === "pack") setCue(0);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -647,6 +654,7 @@ elements.authForm.addEventListener("submit", async (event) => {
 elements.logoutButton.addEventListener("click", async () => {
   try {
     await requestJson("/api/auth/logout", { method: "POST", body: "{}" });
+    teamView.reset();
     authMode = "login";
     showAuth("Tu es déconnecté.");
   } catch (error) {
@@ -713,6 +721,14 @@ const teamView = createTeamView({
   getCards: () => collectionCards,
   escapeHtml,
   safeImageUrl
+});
+
+const leagueView = createLeagueView({
+  requestJson,
+  setToast,
+  escapeHtml,
+  safeImageUrl,
+  openTeam: () => showView("team")
 });
 
 startApp();
