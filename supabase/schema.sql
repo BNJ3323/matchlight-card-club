@@ -1405,3 +1405,52 @@ REVOKE ALL ON FUNCTION public.matchlight_league_match(bigint) FROM PUBLIC, anon,
 GRANT EXECUTE ON FUNCTION public.matchlight_league_join() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_league_overview() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_league_match(bigint) TO authenticated;
+
+-- Waiting list for the site admin: who is queued, and each club's frozen-on-demand lineup.
+-- Only the server (service role) can call these; it checks the admin e-mail first.
+CREATE OR REPLACE FUNCTION public.matchlight_league_queue_admin()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'position', q.pos,
+    'accountId', q.account_id,
+    'name', q.name,
+    'joinedAt', q.joined_at,
+    'hasLineup', q.has_lineup,
+    'startersCount', (q.snap->>'startersCount')::integer,
+    'benchCount', (q.snap->>'benchCount')::integer,
+    'strength', (q.snap->>'strength')::numeric,
+    'complete', (q.snap->>'complete')::boolean
+  ) ORDER BY q.pos), '[]'::jsonb)
+  FROM (
+    SELECT
+      row_number() OVER (ORDER BY lq.joined_at, lq.account_id)::integer AS pos,
+      lq.account_id, a.name, lq.joined_at,
+      EXISTS (SELECT 1 FROM public.lineups AS l WHERE l.account_id = lq.account_id) AS has_lineup,
+      public.matchlight_league_snapshot(lq.account_id) AS snap
+    FROM public.league_queue AS lq
+    JOIN public.accounts AS a ON a.id = lq.account_id
+  ) AS q;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_league_queue_team(p_account uuid)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT jsonb_build_object('name', a.name) || public.matchlight_league_snapshot(p_account)
+  FROM public.league_queue AS lq
+  JOIN public.accounts AS a ON a.id = lq.account_id
+  WHERE lq.account_id = p_account;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_league_queue_admin() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_league_queue_team(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_league_queue_admin() TO service_role;
+GRANT EXECUTE ON FUNCTION public.matchlight_league_queue_team(uuid) TO service_role;

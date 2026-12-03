@@ -230,7 +230,7 @@ export function createSupabaseApiHandler({
     };
   }
 
-  async function handleLeague(request, response, url, accessToken) {
+  async function handleLeague(request, response, url, accessToken, user) {
     if (request.method === "GET" && url.pathname === "/api/league") {
       const [overview, images] = await Promise.all([
         rpc("matchlight_league_overview", {}, { accessToken }),
@@ -240,7 +240,24 @@ export function createSupabaseApiHandler({
         overview.nextMatch.myLineup = withLineupImages(overview.nextMatch.myLineup, images);
         overview.nextMatch.opponentLineup = withLineupImages(overview.nextMatch.opponentLineup, images);
       }
-      return sendJson(response, 200, overview);
+      return sendJson(response, 200, { ...overview, canViewQueue: canManageImages(user) });
+    }
+    // The waiting list and the teams in it are for the site admin only.
+    const queueRoute = url.pathname.match(/^\/api\/league\/queue(?:\/([0-9a-f-]{36}))?$/);
+    if (request.method === "GET" && queueRoute) {
+      if (!canManageImages(user)) {
+        throw Object.assign(new Error("Réservé à l'administrateur."), { status: 403 });
+      }
+      if (!queueRoute[1]) {
+        const members = await rpc("matchlight_league_queue_admin", {}, { serviceRole: true });
+        return sendJson(response, 200, { members });
+      }
+      const [team, images] = await Promise.all([
+        rpc("matchlight_league_queue_team", { p_account: queueRoute[1] }, { serviceRole: true }),
+        loadImageUrls(accessToken)
+      ]);
+      if (!team) throw Object.assign(new Error("Ce club n'est pas dans la file d'attente."), { status: 404 });
+      return sendJson(response, 200, withLineupImages(team, images));
     }
     if (request.method === "POST" && url.pathname === "/api/league/join") {
       await rpc("matchlight_league_join", {}, { accessToken });
@@ -393,7 +410,7 @@ export function createSupabaseApiHandler({
     }
 
     if (url.pathname === "/api/league" || url.pathname.startsWith("/api/league/")) {
-      return handleLeague(request, response, url, accessToken);
+      return handleLeague(request, response, url, accessToken, user);
     }
 
     if (request.method === "POST" && url.pathname === "/api/catalog/import") {
