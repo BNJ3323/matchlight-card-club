@@ -1175,12 +1175,12 @@ button.league-fixture:hover { border-color: var(--line-strong); }
    Tout est très lent et ne bouge que par transform/opacity. */
 .ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: radial-gradient(ellipse at 50% 120%, rgba(49, 86, 255, .09), transparent 60%), var(--black); }
 .ambient-glow { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: .5; will-change: transform; }
-.ambient-glow-cobalt { left: -22vmax; top: -30vmax; background: radial-gradient(circle, rgba(49, 86, 255, .26), transparent 62%); animation: ambient-drift-a 78s ease-in-out infinite alternate; }
-.ambient-glow-rose { right: -26vmax; bottom: -34vmax; background: radial-gradient(circle, rgba(255, 106, 174, .17), transparent 62%); animation: ambient-drift-b 94s ease-in-out infinite alternate; }
+.ambient-glow-cobalt { left: -22vmax; top: -30vmax; background: radial-gradient(circle, rgba(49, 86, 255, .26), transparent 62%); animation: ambient-drift-a 40s ease-in-out infinite alternate; }
+.ambient-glow-rose { right: -26vmax; bottom: -34vmax; background: radial-gradient(circle, rgba(255, 106, 174, .17), transparent 62%); animation: ambient-drift-b 48s ease-in-out infinite alternate; }
 .ambient-beam { position: absolute; top: -8vh; width: 46vw; height: 120vh; opacity: .55; transform-origin: 50% 0; will-change: transform; -webkit-mask-image: linear-gradient(180deg, #000, transparent 86%); mask-image: linear-gradient(180deg, #000, transparent 86%); }
-.ambient-beam-left { left: 2vw; background: conic-gradient(from 166deg at 50% 0, transparent 0, rgba(110, 140, 255, .24) 14deg, transparent 28deg); animation: ambient-sway-a 46s ease-in-out infinite alternate; }
-.ambient-beam-right { right: 2vw; background: conic-gradient(from 166deg at 50% 0, transparent 0, rgba(255, 150, 200, .2) 14deg, transparent 28deg); animation: ambient-sway-b 58s ease-in-out infinite alternate; }
-.ambient-motes i { position: absolute; left: var(--x); bottom: -10px; width: var(--s); height: var(--s); border-radius: 50%; background: #e8ecff; opacity: 0; animation: ambient-rise var(--d) linear var(--t) infinite; }
+.ambient-beam-left { left: 2vw; background: conic-gradient(from 166deg at 50% 0, transparent 0, rgba(110, 140, 255, .24) 14deg, transparent 28deg); animation: ambient-sway-a 24s ease-in-out infinite alternate; }
+.ambient-beam-right { right: 2vw; background: conic-gradient(from 166deg at 50% 0, transparent 0, rgba(255, 150, 200, .2) 14deg, transparent 28deg); animation: ambient-sway-b 30s ease-in-out infinite alternate; }
+.ambient-motes i { position: absolute; left: var(--x); bottom: -10px; width: var(--s); height: var(--s); border-radius: 50%; background: #e8ecff; opacity: 0; animation: ambient-rise calc(var(--d) * .55) linear var(--t) infinite; }
 @keyframes ambient-drift-a { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(14vmax, 10vmax, 0) scale(1.12); } }
 @keyframes ambient-drift-b { from { transform: translate3d(0, 0, 0) scale(1.08); } to { transform: translate3d(-12vmax, -9vmax, 0) scale(.96); } }
 @keyframes ambient-sway-a { from { transform: rotate(-9deg); opacity: .38; } to { transform: rotate(7deg); opacity: .62; } }
