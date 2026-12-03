@@ -30,7 +30,7 @@ body.rt-lock { overflow: hidden; }
 .rt-tunnel > * { position: absolute; inset: 0; }
 .rt-flash { background: var(--glow); opacity: 0; }
 .rt[data-burst] .rt-flash { animation: rt-flash .9s ease-out; }
-.rt[data-burst="ELITE"] .rt-stage { animation: rt-shake .5s ease-in-out; }
+.rt[data-burst="ELITE"] .rt-stage, .rt[data-burst="ICONIC"] .rt-stage { animation: rt-shake .5s ease-in-out; }
 
 .rt-top { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; }
 .rt-ghost { min-height: 44px; padding: 0 16px; border: 1px solid rgba(238, 243, 232, .35); background: rgba(7, 9, 11, .55); color: var(--chalk); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
@@ -48,6 +48,7 @@ body.rt-lock { overflow: hidden; }
 .rt[data-pack="premier-league"] { --accent: #b995ff; }
 .rt[data-pack="ligue-1"] { --accent: #62c9ff; }
 .rt[data-pack="ultimate"] { --accent: #ffc94d; }
+.rt[data-pack="icon"] { --accent: #9fefff; }
 .rt-pack-name { position: relative; margin: 0; font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif; font-weight: 900; font-size: clamp(22px, 7vmin, 34px); line-height: .95; letter-spacing: -.01em; text-transform: uppercase; color: var(--accent, var(--chalk)); overflow-wrap: anywhere; }
 .rt-pack-foot { position: relative; display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: var(--steel); text-transform: uppercase; }
 .rt-pack-leak { position: absolute; left: 4%; right: 4%; top: 14.2%; height: 5px; background: var(--glow); box-shadow: 0 0 28px 12px color-mix(in srgb, var(--glow) 70%, transparent); opacity: calc(var(--tear) * 1.4); z-index: 0; }
@@ -77,6 +78,7 @@ body.rt-lock { overflow: hidden; }
 .rt-card[data-rarity="COMMON"] { --edge: rgba(238, 243, 232, .5); }
 .rt-card[data-rarity="RARE"] { --edge: rgba(111, 227, 154, .75); }
 .rt-card[data-rarity="ELITE"] { --edge: rgba(255, 201, 77, .95); }
+.rt-card[data-rarity="ICONIC"] { --edge: rgba(159, 239, 255, 1); }
 .rt-card.is-top:not(.is-flipped) .rt-back { animation: rt-breathe 1.6s ease-in-out infinite; }
 .rt-face { transform: rotateY(180deg); }
 .rt-face .player-card { width: 100%; height: 100%; margin: 0; animation: none; transform: none; border-radius: 0; }

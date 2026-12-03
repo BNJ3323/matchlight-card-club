@@ -277,6 +277,9 @@ AS $function$
 $function$;
 
 -- Targeted packs: the price is no longer fixed at 350 and each pack records its type.
+-- The Icônes extension adds the ICONIC rarity.
+ALTER TABLE public.cards DROP CONSTRAINT IF EXISTS cards_rarity_check;
+ALTER TABLE public.cards ADD CONSTRAINT cards_rarity_check CHECK (rarity IN ('COMMON', 'RARE', 'ELITE', 'ICONIC'));
 ALTER TABLE public.packs DROP CONSTRAINT IF EXISTS packs_cost_check;
 ALTER TABLE public.packs ADD CONSTRAINT packs_cost_check CHECK (cost >= 0);
 ALTER TABLE public.packs ADD COLUMN IF NOT EXISTS pack_type text NOT NULL DEFAULT 'standard';
@@ -313,18 +316,19 @@ BEGIN
   END IF;
 
   -- Prices and sizes mirror public/pack-types.js (tests/packs.test.mjs checks they agree).
-  IF p_pack IS NULL OR p_pack NOT IN ('standard', 'laliga', 'premier-league', 'ligue-1', 'ultimate') THEN
+  IF p_pack IS NULL OR p_pack NOT IN ('standard', 'laliga', 'premier-league', 'ligue-1', 'ultimate', 'icon') THEN
     RAISE EXCEPTION 'Ce type de pack n''existe pas.' USING ERRCODE = '22023';
   END IF;
   IF p_source = 'daily' AND p_pack <> 'standard' THEN
     RAISE EXCEPTION 'Seul le pack Jour de match peut être ouvert gratuitement.' USING ERRCODE = '22023';
   END IF;
 
-  v_size := CASE p_pack WHEN 'ultimate' THEN 10 ELSE 3 END;
+  v_size := CASE p_pack WHEN 'ultimate' THEN 10 WHEN 'icon' THEN 1 ELSE 3 END;
   v_patterns := CASE p_pack
     WHEN 'laliga' THEN ARRAY['es-%']
     WHEN 'premier-league' THEN ARRAY['pl-%']
     WHEN 'ligue-1' THEN ARRAY['l1-%']
+    WHEN 'icon' THEN ARRAY['ic-%']
     ELSE ARRAY['pl-%', 'l1-%', 'es-%']
   END;
   -- Best-card odds mirror ULTIMATE_ODDS in public/pack-types.js: 15 % 85+, 25 % 80-84, 60 % 76-79.
@@ -342,6 +346,7 @@ BEGIN
     ELSE CASE p_pack
       WHEN 'standard' THEN 350
       WHEN 'ultimate' THEN 1000
+      WHEN 'icon' THEN 10000
       ELSE 450
     END
   END;

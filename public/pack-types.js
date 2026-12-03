@@ -64,6 +64,15 @@ export const PACK_TYPES = [
     odds: ULTIMATE_ODDS,
     blurb: "10 joueurs, tous championnats. Meilleure carte : 15 % à 85+, 25 % à 80-84, 60 % à 76-79.",
     shop: true
+  },
+  {
+    id: "icon",
+    name: "Icône",
+    size: 1,
+    cost: 10000,
+    prefixes: ["ic-"],
+    blurb: "1 Icône garantie : une légende du football, rareté Iconique.",
+    shop: true
   }
 ];
 

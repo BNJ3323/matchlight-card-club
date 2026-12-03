@@ -16,6 +16,7 @@ const DEMO_CARDS = join(ROOT, "data", "demo-cards.json");
 const PREMIER_LEAGUE_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "premier-league-rosters-2016-2027.json"), "utf8"));
 const LIGUE_1_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "ligue-1-rosters-2016-2027.json"), "utf8"));
 const LA_LIGA_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "la-liga-rosters-2016-2027.json"), "utf8"));
+const ICONS_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "icons-catalog.json"), "utf8"));
 const LEGACY_DEMO_PLAYER_IDS = [
   "lina-sol", "mateo-rin", "ines-caro", "elio-marin", "noa-kessler", "amara-diallo",
   "theo-vale", "sana-kiro", "lucas-fenn", "mira-voss", "ravi-sen", "yara-bell"
@@ -23,7 +24,8 @@ const LEGACY_DEMO_PLAYER_IDS = [
 const ROSTER_CATALOGS = [
   { prefix: "pl", catalog: PREMIER_LEAGUE_CATALOG },
   { prefix: "l1", catalog: LIGUE_1_CATALOG },
-  { prefix: "es", catalog: LA_LIGA_CATALOG }
+  { prefix: "es", catalog: LA_LIGA_CATALOG },
+  { prefix: "ic", catalog: ICONS_CATALOG }
 ];
 const ACCOUNT_ID = "demo-club";
 const DAILY_PACK_LIMIT = 5;
@@ -82,6 +84,20 @@ function removeLegacyDemoCards(db) {
   }
 }
 
+// Databases created before the Icônes extension only accept three rarities. SQLite cannot alter a
+// CHECK constraint, so the schema text is patched in place (the documented writable_schema recipe).
+function allowIconicRarity(db) {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'cards'").get();
+  if (!row || row.sql.includes("'ICONIC'")) return;
+  const patched = row.sql.replace("'COMMON', 'RARE', 'ELITE')", "'COMMON', 'RARE', 'ELITE', 'ICONIC')");
+  if (patched === row.sql) return;
+  const version = db.prepare("PRAGMA schema_version").get().schema_version;
+  db.exec("PRAGMA writable_schema = ON");
+  db.prepare("UPDATE sqlite_master SET sql = ? WHERE type = 'table' AND name = 'cards'").run(patched);
+  db.exec(`PRAGMA schema_version = ${version + 1}`);
+  db.exec("PRAGMA writable_schema = OFF");
+}
+
 function createDatabase(dbPath) {
   mkdirSync(dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
@@ -105,7 +121,7 @@ function createDatabase(dbPath) {
       edition TEXT NOT NULL,
       position TEXT NOT NULL,
       rating INTEGER NOT NULL CHECK (rating BETWEEN 40 AND 99),
-      rarity TEXT NOT NULL CHECK (rarity IN ('COMMON', 'RARE', 'ELITE')),
+      rarity TEXT NOT NULL CHECK (rarity IN ('COMMON', 'RARE', 'ELITE', 'ICONIC')),
       pace INTEGER NOT NULL CHECK (pace BETWEEN 0 AND 99),
       shooting INTEGER NOT NULL CHECK (shooting BETWEEN 0 AND 99),
       passing INTEGER NOT NULL CHECK (passing BETWEEN 0 AND 99),
@@ -169,6 +185,7 @@ function createDatabase(dbPath) {
     CREATE INDEX IF NOT EXISTS idx_cards_rarity ON cards(rarity);
   `);
 
+  allowIconicRarity(db);
   const packColumns = new Set(db.prepare("PRAGMA table_info(packs)").all().map((column) => column.name));
   if (!packColumns.has("pack_type")) db.exec("ALTER TABLE packs ADD COLUMN pack_type TEXT NOT NULL DEFAULT 'standard'");
   const cardColumns = new Set(db.prepare("PRAGMA table_info(cards)").all().map((column) => column.name));
@@ -423,7 +440,7 @@ function createApiHandler(db) {
     if (request.method === "GET" && url.pathname === "/api/catalog") {
       return sendJson(response, 200, {
         cards: getCatalog(db, url),
-        sources: ROSTER_CATALOGS.map(({ catalog }) => catalog.source)
+        sources: ROSTER_CATALOGS.filter(({ prefix }) => prefix !== "ic").map(({ catalog }) => catalog.source)
       });
     }
     if (request.method === "GET" && url.pathname === "/api/collection") {
@@ -566,7 +583,7 @@ export function createAppServer({
   const api = supabaseConfig
     ? createSupabaseApiHandler({
         ...supabaseConfig,
-        rosterSources: ROSTER_CATALOGS.map(({ catalog }) => catalog.source),
+        rosterSources: ROSTER_CATALOGS.filter(({ prefix }) => prefix !== "ic").map(({ catalog }) => catalog.source),
         catalogAdminEmail: env.SUPABASE_CATALOG_ADMIN_EMAIL,
         fetchImpl
       })

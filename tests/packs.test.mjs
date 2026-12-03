@@ -79,6 +79,38 @@ test("the Ultimate odds are 15 % for 85+, 25 % for 80-84 and 60 % for 76-79", ()
   assert.deepEqual([count.get(85), count.get(80), count.get(76)], [15, 25, 60]);
 });
 
+test("the Icône pack costs 10 000 credits and gives one Iconique legend, other packs never do", async () => {
+  const { baseUrl, db } = await startTestServer();
+  db.prepare("UPDATE wallets SET credits = 100000").run();
+  assert.equal(findPackType("icon").cost, 10000);
+  assert.equal(findPackType("icon").size, 1);
+  for (let round = 0; round < 6; round += 1) {
+    const response = await open(baseUrl, { source: "paid", pack: "icon" });
+    assert.equal(response.status, 201);
+    const pack = await response.json();
+    assert.equal(pack.cost, 10000);
+    assert.equal(pack.cards.length, 1);
+    assert.equal(pack.cards[0].rarity, "ICONIC");
+    assert.equal(pack.cards[0].club, "Icône");
+    assert.ok(pack.cards[0].id.startsWith("ic-"));
+  }
+  for (const id of ["standard", "laliga", "premier-league", "ligue-1", "ultimate"]) {
+    for (let round = 0; round < 6; round += 1) {
+      const pack = await (await open(baseUrl, { source: "paid", pack: id })).json();
+      assert.ok(pack.cards.every((card) => card.rarity !== "ICONIC"), `${id} never holds an Icône`);
+    }
+  }
+  assert.equal((await open(baseUrl, { source: "daily", pack: "icon" })).status, 400);
+});
+
+test("the Icônes extension holds every legend once, as Iconique cards of the club Icône", () => {
+  const { cards } = JSON.parse(readFileSync(new URL("../data/icons-catalog.json", import.meta.url), "utf8"));
+  assert.ok(cards.length >= 120);
+  assert.equal(new Set(cards.map((card) => card.playerId)).size, cards.length);
+  assert.ok(cards.every((card) => card.rarity === "ICONIC" && card.club === "Icône" && card.id.startsWith("ic-")));
+  for (const name of ["Pelé", "Diego Maradona", "Zinedine Zidane", "Lev Yashin"]) assert.ok(cards.some((card) => card.name === name), name);
+});
+
 test("a pack is debited at its own price, recorded, and refused when credits fall short", async () => {
   const { baseUrl, db } = await startTestServer();
   const first = await (await open(baseUrl, { source: "paid", pack: "ultimate" })).json();
@@ -108,7 +140,9 @@ test("the SQL function charges and sizes packs exactly like the shared catalogue
   assert.match(fn, /WHEN 'standard' THEN 350/);
   assert.match(fn, /WHEN 'ultimate' THEN 1000/);
   assert.match(fn, /ELSE 450/);
-  assert.match(fn, /WHEN 'ultimate' THEN 10 ELSE 3/);
+  assert.match(fn, /WHEN 'ultimate' THEN 10 WHEN 'icon' THEN 1 ELSE 3/);
+  assert.match(fn, /WHEN 'icon' THEN 10000/);
+  assert.match(fn, /WHEN 'icon' THEN ARRAY\['ic-%'\]/);
   let threshold = 0;
   const lines = ULTIMATE_ODDS.slice(0, -1).map((bracket) => {
     threshold += bracket.chance;
