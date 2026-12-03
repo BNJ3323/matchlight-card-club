@@ -8,7 +8,7 @@ import { POSITIONS, RARITIES, STAT_KEYS, normalizeCard, presentCard } from "./ca
 import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
 import { createSupabaseApiHandler } from "./supabase-backend.mjs";
 import { createSupabaseAuthHandler } from "./supabase-auth.mjs";
-import { findPackType } from "./public/pack-types.js";
+import { findPackType, pickUltimateBracket } from "./public/pack-types.js";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(ROOT, "public");
@@ -284,11 +284,14 @@ function pullPackCards(db, pack) {
   }
   const picked = [];
   const pickedPlayers = [];
-  if (pack.minRating) {
+  let ceiling = 100;
+  if (pack.odds) {
+    const bracket = pickUltimateBracket();
+    ceiling = bracket.max;
     const star = db.prepare(`
       SELECT c.id, c.player_id AS playerId FROM cards c
-      WHERE (${pool}) AND c.rating >= ? ORDER BY RANDOM() LIMIT 1
-    `).get(...likes, pack.minRating);
+      WHERE (${pool}) AND c.rating BETWEEN ? AND ? ORDER BY RANDOM() LIMIT 1
+    `).get(...likes, bracket.min, bracket.max);
     if (!star) return null;
     picked.push(star.id);
     pickedPlayers.push(star.playerId);
@@ -297,9 +300,9 @@ function pullPackCards(db, pack) {
   const rest = db.prepare(`
     SELECT id FROM (
       SELECT c.id, ROW_NUMBER() OVER (PARTITION BY c.player_id ORDER BY RANDOM()) AS rn
-      FROM cards c WHERE (${pool}) ${excluded}
+      FROM cards c WHERE (${pool}) AND c.rating <= ? ${excluded}
     ) WHERE rn = 1 ORDER BY RANDOM() LIMIT ?
-  `).all(...likes, ...pickedPlayers, pack.size - picked.length);
+  `).all(...likes, ceiling, ...pickedPlayers, pack.size - picked.length);
   picked.push(...rest.map((row) => row.id));
   return picked.length === pack.size ? fetchOrdered(picked) : null;
 }
