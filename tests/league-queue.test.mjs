@@ -44,22 +44,20 @@ async function start({ email }) {
   return { baseUrl, headers: { Cookie: `matchlight_access=${access}` }, calls };
 }
 
-test("the admin sees the waiting list and any queued club's team", async () => {
-  const { baseUrl, headers } = await start({ email: "admin@example.test" });
-  assert.equal((await (await fetch(`${baseUrl}/api/league`, { headers })).json()).canViewQueue, true);
+test("any signed-in player sees the waiting list and a queued club's team", async () => {
+  const { baseUrl, headers, calls } = await start({ email: "joueur@example.test" });
   assert.deepEqual((await (await fetch(`${baseUrl}/api/league/queue`, { headers })).json()).members, MEMBERS);
   const team = await (await fetch(`${baseUrl}/api/league/queue/${ACCOUNT}`, { headers })).json();
   assert.equal(team.name, "Club Test");
   assert.equal(team.starters[0].id, "pl-a");
   assert.equal(team.bench[0], null);
-  const unknown = await fetch(`${baseUrl}/api/league/queue/99999999-2222-4333-8444-555555555555`, { headers });
-  assert.equal(unknown.status, 404);
+  assert.equal((await fetch(`${baseUrl}/api/league/queue/99999999-2222-4333-8444-555555555555`, { headers })).status, 404);
+  const queueCalls = calls.filter((call) => call.url.includes("matchlight_league_queue"));
+  assert.ok(queueCalls.length >= 3);
 });
 
-test("other players cannot read the waiting list or the teams in it", async () => {
-  const { baseUrl, headers, calls } = await start({ email: "joueur@example.test" });
-  assert.equal((await (await fetch(`${baseUrl}/api/league`, { headers })).json()).canViewQueue, false);
-  assert.equal((await fetch(`${baseUrl}/api/league/queue`, { headers })).status, 403);
-  assert.equal((await fetch(`${baseUrl}/api/league/queue/${ACCOUNT}`, { headers })).status, 403);
-  assert.equal(calls.some((call) => call.url.includes("matchlight_league_queue")), false, "no queue call reaches Supabase");
+test("the waiting list needs a session", async () => {
+  const { baseUrl } = await start({ email: "joueur@example.test" });
+  assert.equal((await fetch(`${baseUrl}/api/league/queue`)).status, 401);
+  assert.equal((await fetch(`${baseUrl}/api/league/queue/${ACCOUNT}`)).status, 401);
 });

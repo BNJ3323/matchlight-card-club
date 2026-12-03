@@ -230,7 +230,7 @@ export function createSupabaseApiHandler({
     };
   }
 
-  async function handleLeague(request, response, url, accessToken, user) {
+  async function handleLeague(request, response, url, accessToken) {
     if (request.method === "GET" && url.pathname === "/api/league") {
       const [overview, images] = await Promise.all([
         rpc("matchlight_league_overview", {}, { accessToken }),
@@ -240,20 +240,17 @@ export function createSupabaseApiHandler({
         overview.nextMatch.myLineup = withLineupImages(overview.nextMatch.myLineup, images);
         overview.nextMatch.opponentLineup = withLineupImages(overview.nextMatch.opponentLineup, images);
       }
-      return sendJson(response, 200, { ...overview, canViewQueue: canManageImages(user) });
+      return sendJson(response, 200, overview);
     }
-    // The waiting list and the teams in it are for the site admin only.
+    // Every signed-in player can see who is waiting and the lineups in the queue.
     const queueRoute = url.pathname.match(/^\/api\/league\/queue(?:\/([0-9a-f-]{36}))?$/);
     if (request.method === "GET" && queueRoute) {
-      if (!canManageImages(user)) {
-        throw Object.assign(new Error("Réservé à l'administrateur."), { status: 403 });
-      }
       if (!queueRoute[1]) {
-        const members = await rpc("matchlight_league_queue_admin", {}, { serviceRole: true });
+        const members = await rpc("matchlight_league_queue_admin", {}, { accessToken });
         return sendJson(response, 200, { members });
       }
       const [team, images] = await Promise.all([
-        rpc("matchlight_league_queue_team", { p_account: queueRoute[1] }, { serviceRole: true }),
+        rpc("matchlight_league_queue_team", { p_account: queueRoute[1] }, { accessToken }),
         loadImageUrls(accessToken)
       ]);
       if (!team) throw Object.assign(new Error("Ce club n'est pas dans la file d'attente."), { status: 404 });
@@ -394,6 +391,20 @@ export function createSupabaseApiHandler({
       });
     }
 
+    if (url.pathname === "/api/profile") {
+      if (request.method === "GET") {
+        return sendJson(response, 200, await rpc("matchlight_profile", {}, { accessToken }));
+      }
+      if (request.method === "POST") {
+        const payload = await readJson(request);
+        const profile = await rpc("matchlight_set_name", {
+          p_name: payload.keepEmail ? null : String(payload.name ?? ""),
+          p_keep_email: payload.keepEmail === true
+        }, { accessToken });
+        return sendJson(response, 200, profile);
+      }
+    }
+
     if (request.method === "GET" && url.pathname === "/api/lineup") {
       const lineup = await rpc("matchlight_lineup", {}, { accessToken });
       return sendJson(response, 200, lineup?.formation ? lineup : emptyLineup());
@@ -410,7 +421,7 @@ export function createSupabaseApiHandler({
     }
 
     if (url.pathname === "/api/league" || url.pathname.startsWith("/api/league/")) {
-      return handleLeague(request, response, url, accessToken, user);
+      return handleLeague(request, response, url, accessToken);
     }
 
     if (request.method === "POST" && url.pathname === "/api/catalog/import") {

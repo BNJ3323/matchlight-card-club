@@ -2,6 +2,7 @@ import { createTeamView } from "/team.js";
 import { createLeagueView } from "/league.js";
 import { createPackRitual } from "/ritual.js";
 import { PACK_TYPES, findPackType } from "/pack-types.js";
+import { createProfileDialog } from "/profile.js";
 
 const PACK_COST = findPackType("standard").cost;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -152,6 +153,7 @@ async function showGame() {
   } catch (error) {
     setToast(`Impossible de charger le club : ${error.message}`, true);
   }
+  if (authEnabled) profileDialog.promptIfNeeded();
 }
 
 async function startApp() {
@@ -745,7 +747,14 @@ const packRitual = createPackRitual({
   appRoot: elements.gameApp
 });
 
+const profileDialog = createProfileDialog({
+  requestJson,
+  setToast,
+  escapeHtml,
+  onChange: () => { if (!document.querySelector("#leagueView").hidden) leagueView.show(); }
+});
 const leagueView = createLeagueView({
+  profile: profileDialog,
   requestJson,
   setToast,
   escapeHtml,

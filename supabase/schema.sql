@@ -1406,19 +1406,19 @@ GRANT EXECUTE ON FUNCTION public.matchlight_league_join() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_league_overview() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_league_match(bigint) TO authenticated;
 
--- Waiting list for the site admin: who is queued, and each club's frozen-on-demand lineup.
--- Only the server (service role) can call these; it checks the admin e-mail first.
+-- Waiting list: every signed-in player can see who is queued and each club's lineup.
 CREATE OR REPLACE FUNCTION public.matchlight_league_queue_admin()
 RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog, public, auth
 AS $function$
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'position', q.pos,
     'accountId', q.account_id,
     'name', q.name,
+    'isMe', q.account_id = auth.uid(),
     'joinedAt', q.joined_at,
     'hasLineup', q.has_lineup,
     'startersCount', (q.snap->>'startersCount')::integer,
@@ -1434,7 +1434,8 @@ AS $function$
       public.matchlight_league_snapshot(lq.account_id) AS snap
     FROM public.league_queue AS lq
     JOIN public.accounts AS a ON a.id = lq.account_id
-  ) AS q;
+  ) AS q
+  WHERE auth.uid() IS NOT NULL;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.matchlight_league_queue_team(p_account uuid)
@@ -1442,15 +1443,77 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog, public, auth
 AS $function$
   SELECT jsonb_build_object('name', a.name) || public.matchlight_league_snapshot(p_account)
   FROM public.league_queue AS lq
   JOIN public.accounts AS a ON a.id = lq.account_id
-  WHERE lq.account_id = p_account;
+  WHERE lq.account_id = p_account AND auth.uid() IS NOT NULL;
 $function$;
 
 REVOKE ALL ON FUNCTION public.matchlight_league_queue_admin() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_league_queue_team(uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.matchlight_league_queue_admin() TO service_role;
-GRANT EXECUTE ON FUNCTION public.matchlight_league_queue_team(uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.matchlight_league_queue_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_league_queue_team(uuid) TO authenticated;
+
+-- Pseudo ------------------------------------------------------------------------
+-- A club starts with "Club de <start of the e-mail>". At the next sign-in the player is
+-- asked to pick a pseudo or keep the start of the e-mail address; until then
+-- name_confirmed is false. Confirmed pseudos are unique, ignoring case.
+ALTER TABLE public.accounts ADD COLUMN IF NOT EXISTS name_confirmed boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_confirmed_name_key ON public.accounts (lower(name)) WHERE name_confirmed;
+
+CREATE OR REPLACE FUNCTION public.matchlight_profile()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  RETURN (
+    SELECT jsonb_build_object(
+      'name', a.name,
+      'confirmed', a.name_confirmed,
+      'emailName', left(coalesce(nullif(split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1), ''), 'Joueur'), 20)
+    )
+    FROM public.accounts AS a
+    WHERE a.id = v_user_id
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_set_name(p_name text DEFAULT NULL, p_keep_email boolean DEFAULT false)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_name text;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  IF p_keep_email THEN
+    v_name := left(coalesce(nullif(split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1), ''), 'Joueur'), 20);
+  ELSE
+    v_name := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+    IF v_name !~ '^[[:alnum:]][[:alnum:] _.-]{1,18}[[:alnum:]]$' THEN
+      RAISE EXCEPTION 'Le pseudo doit faire de 3 à 20 caractères : lettres, chiffres, espaces, point, tiret ou tiret bas.' USING ERRCODE = '22023';
+    END IF;
+  END IF;
+  BEGIN
+    UPDATE public.accounts SET name = v_name, name_confirmed = true WHERE id = v_user_id;
+  EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'Ce pseudo est déjà pris.' USING ERRCODE = 'P0001';
+  END;
+  RETURN public.matchlight_profile();
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_profile() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_set_name(text, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_profile() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_set_name(text, boolean) TO authenticated;
