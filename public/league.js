@@ -14,7 +14,7 @@ const shortFormat = new Intl.DateTimeFormat("fr-FR", {
 const dayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: TIME_ZONE });
 const clockFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
 
-export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageUrl, openTeam }) {
+export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageUrl, openTeam, profile }) {
   const root = document.querySelector("#leagueView");
   const body = root.querySelector("#leagueBody");
   const heading = root.querySelector("#leagueHeading");
@@ -88,8 +88,14 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
       </article>`;
   }
 
+  function pseudoMarkup() {
+    const name = profile?.name;
+    if (!name) return "";
+    return `<p class="league-pseudo">Ton pseudo : <strong>${esc(name)}</strong> <button type="button" class="text-button" data-action="pseudo">Changer</button></p>`;
+  }
+
   function queueAdminMarkup() {
-    if (!data.canViewQueue || !queueMembers) return "";
+    if (!queueMembers) return "";
     const rows = queueMembers.length === 0
       ? `<li class="league-note">Personne n’attend pour l’instant.</li>`
       : queueMembers.map((member) => {
@@ -99,13 +105,13 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
             : `Incomplète · ${member.startersCount}/11 titulaires`;
         return `<li class="league-queue-row">
           <span class="league-queue-rank">${member.position}</span>
-          <span class="league-queue-name">${esc(member.name)}<small>inscrit ${esc(shortFormat.format(Date.parse(member.joinedAt)))}</small></span>
+          <span class="league-queue-name">${esc(member.name)}${member.isMe ? ` <em class="league-queue-me">toi</em>` : ""}<small>inscrit ${esc(shortFormat.format(Date.parse(member.joinedAt)))}</small></span>
           <span class="league-queue-status ${member.complete ? "is-ok" : ""}">${esc(status)}</span>
           ${member.hasLineup ? `<button type="button" class="text-button" data-queue-team="${esc(member.accountId)}" aria-label="Voir l’équipe de ${esc(member.name)}">Voir l’équipe</button>` : "<span></span>"}
         </li>`;
       }).join("");
     return `<article class="league-card league-queue-admin">
-      <p class="league-kicker">LA FILE EN DÉTAIL · ADMIN</p>
+      <p class="league-kicker">LA FILE EN DÉTAIL</p>
       <p class="league-copy">${queueMembers.length} club${queueMembers.length > 1 ? "s" : ""} en attente, du plus ancien au plus récent.</p>
       <ol class="league-queue-list">${rows}</ol>
     </article>`;
@@ -213,6 +219,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
     if (!data.league) {
       heading.textContent = "En attente de joueurs.";
       renderQueue();
+      body.insertAdjacentHTML("afterbegin", pseudoMarkup());
       body.insertAdjacentHTML("beforeend", queueAdminMarkup());
       return;
     }
@@ -221,20 +228,17 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
     const banner = data.league.status === "active" && starts > now()
       ? `<p class="league-banner">Le championnat commence le ${esc(dayFormat.format(starts))}. La première journée se joue le week-end suivant ce lundi.</p>`
       : "";
-    body.innerHTML = banner + nextMatchMarkup() + standingsMarkup() + fixturesMarkup() + queueAdminMarkup();
+    body.innerHTML = pseudoMarkup() + banner + nextMatchMarkup() + standingsMarkup() + fixturesMarkup() + queueAdminMarkup();
   }
 
   async function load() {
     try {
       data = await requestJson("/api/league");
       clockOffset = Date.parse(data.now) - Date.now();
-      queueMembers = null;
-      if (data.canViewQueue) {
-        try {
-          queueMembers = (await requestJson("/api/league/queue")).members;
-        } catch {
-          queueMembers = null;
-        }
+      try {
+        queueMembers = (await requestJson("/api/league/queue")).members;
+      } catch {
+        queueMembers = null;
       }
       failure = "";
     } catch (error) {
@@ -273,6 +277,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
     if (queueTeam) return openQueueTeam(queueTeam.dataset.queueTeam);
     const action = event.target.closest("[data-action]")?.dataset.action;
     if (action === "team") return openTeam();
+    if (action === "pseudo") return profile.open();
     if (action === "join") {
       try {
         await requestJson("/api/league/join", { method: "POST", body: "{}" });

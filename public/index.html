@@ -387,5 +387,22 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
         <p class="sr-only" id="rtLive" role="status" aria-live="polite"></p>
       </footer>
     </div>
+
+    <dialog class="league-dialog profile-dialog" id="profileDialog" aria-labelledby="profileTitle">
+      <button type="button" class="team-picker-close" data-close aria-label="Fermer">✕</button>
+      <form id="profileForm" novalidate>
+        <p class="league-kicker">TON PSEUDO</p>
+        <h2 id="profileTitle">Comment t’appelles-tu ?</h2>
+        <p class="league-copy" id="profileIntro"></p>
+        <label for="profileName">Pseudo</label>
+        <input id="profileName" name="name" type="text" autocomplete="nickname" maxlength="20" minlength="3" spellcheck="false" aria-describedby="profileHint profileFeedback">
+        <p class="profile-hint" id="profileHint">3 à 20 caractères : lettres, chiffres, espaces, point, tiret.</p>
+        <p class="profile-feedback" id="profileFeedback" role="alert" hidden></p>
+        <div class="profile-actions">
+          <button type="submit" class="primary-button">Valider mon pseudo</button>
+          <button type="button" class="text-button" id="profileKeep" hidden></button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>
