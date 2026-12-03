@@ -272,7 +272,8 @@ AS $function$
   JOIN public.clubs AS cl ON cl.id = c.club_id
   WHERE cc.account_id = auth.uid()
   GROUP BY c.id, p.id, cl.id
-  ORDER BY max(cc.acquired_at) DESC, c.rating DESC;
+  -- c.id breaks ties so that reading the list page by page never skips or repeats a card.
+  ORDER BY max(cc.acquired_at) DESC, c.rating DESC, c.id;
 $function$;
 
 -- Targeted packs: the price is no longer fixed at 350 and each pack records its type.
