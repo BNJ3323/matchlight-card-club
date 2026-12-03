@@ -269,17 +269,15 @@ export function createSupabaseApiHandler({
       apikey: key,
       "Content-Type": "application/json"
     };
-    if (range) {
-      headers["Range-Unit"] = "items";
-      headers.Range = `${range.from}-${range.to}`;
-      headers.Prefer = "count=exact";
-    }
+    // Pages use limit/offset in the query string, as supabase-js does for rpc().range(): a Range
+    // header is ignored on POST calls, which made every page repeat the first one.
+    if (range) headers.Prefer = "count=exact";
     if (!serviceRole || serviceRoleKey.startsWith("eyJ")) {
       headers.Authorization = `Bearer ${serviceRole ? serviceRoleKey : accessToken}`;
     }
     let response;
     try {
-      response = await fetchImpl(`${baseUrl}/rest/v1/rpc/${name}`, {
+      response = await fetchImpl(`${baseUrl}/rest/v1/rpc/${name}${range ? `?limit=${range.to - range.from + 1}&offset=${range.from}` : ""}`, {
         method: "POST",
         headers,
         body: JSON.stringify(payload)
@@ -369,8 +367,10 @@ export function createSupabaseApiHandler({
         rpcAll("matchlight_collection", {}, { accessToken }),
         loadImageUrls(accessToken)
       ]);
+      // A card is listed once; this also guards against any page being served twice.
+      const uniqueRows = [...new Map(rows.map((row) => [row.id, row])).values()];
       return sendJson(response, 200, {
-        cards: attachImages(rows.map((row) => ({
+        cards: attachImages(uniqueRows.map((row) => ({
           ...presentCard(row),
           ownedCount: Number(row.ownedCount)
         })), images)
