@@ -9,6 +9,7 @@ import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
 import { createSupabaseApiHandler } from "./supabase-backend.mjs";
 import { createSupabaseAuthHandler } from "./supabase-auth.mjs";
 import { findPackType, pickUltimateBracket } from "./public/pack-types.js";
+import { securityHeaders, isSecureRequest, isSameOrigin, createRateLimiter } from "./security.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(ROOT, "public");
@@ -31,6 +32,8 @@ const ACCOUNT_ID = "demo-club";
 const DAILY_PACK_LIMIT = 5;
 const ROSTER_CATALOG_VERSION = 3;
 const MAX_BODY_BYTES = 16_000_000;
+const MAX_JSON_BYTES = 1_000_000;
+const API_REQUESTS_PER_MINUTE = 240;
 const MAX_CARDS = 20_000;
 const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
@@ -333,13 +336,13 @@ function sendJson(response, status, value) {
   response.end(JSON.stringify(value));
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = MAX_JSON_BYTES) {
   let size = 0;
   const chunks = [];
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) {
-      throw Object.assign(new Error("Request body exceeds 16 MB."), { status: 413 });
+    if (size > maxBytes) {
+      throw Object.assign(new Error("Request body is too large."), { status: 413 });
     }
     chunks.push(chunk);
   }
@@ -453,7 +456,7 @@ function createApiHandler(db) {
       return sendJson(response, 200, saveLineup(db, await readJson(request)));
     }
     if (request.method === "POST" && url.pathname === "/api/catalog/import") {
-      const payload = await readJson(request);
+      const payload = await readJson(request, MAX_BODY_BYTES);
       const count = importCards(db, payload.cards);
       return sendJson(response, 201, { imported: count, catalogCount: db.prepare("SELECT COUNT(*) AS count FROM cards").get().count });
     }
@@ -530,7 +533,17 @@ function createApiHandler(db) {
 }
 
 function serveStatic(response, pathname) {
-  const requestedPath = pathname === "/" ? "/index.html" : decodeURIComponent(pathname);
+  let requestedPath;
+  try {
+    requestedPath = pathname === "/" ? "/index.html" : decodeURIComponent(pathname);
+  } catch {
+    response.writeHead(400);
+    return response.end("Bad request");
+  }
+  if (requestedPath.includes("\0")) {
+    response.writeHead(400);
+    return response.end("Bad request");
+  }
   const filePath = requestedPath === "/demo-cards.json"
     ? DEMO_CARDS
     : resolve(PUBLIC_DIR, `.${requestedPath}`);
@@ -564,8 +577,18 @@ function getSupabaseConfig(env) {
   } catch {
     throw new Error("SUPABASE_URL must be a valid absolute URL.");
   }
+  let publicUrl = "";
+  const configuredPublicUrl = env.PUBLIC_URL || env.RENDER_EXTERNAL_URL;
+  if (configuredPublicUrl) {
+    try {
+      publicUrl = new URL(configuredPublicUrl).origin;
+    } catch {
+      throw new Error("PUBLIC_URL must be a valid absolute URL.");
+    }
+  }
   return {
     supabaseUrl: url,
+    publicUrl,
     anonKey: env.SUPABASE_ANON_KEY,
     serviceRoleKey: env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || ""
   };
@@ -588,10 +611,25 @@ export function createAppServer({
         fetchImpl
       })
     : createApiHandler(db);
-  const server = createHttpServer(async (request, response) => {
-    const url = new URL(request.url || "/", "http://localhost");
+  const headersFor = (request) => securityHeaders({
+    supabaseUrl: supabaseConfig?.supabaseUrl,
+    secure: isSecureRequest(request)
+  });
+  const apiLimiter = createRateLimiter({ windowMs: 60_000, max: API_REQUESTS_PER_MINUTE });
+  const handleRequest = async (request, response) => {
+    for (const [name, value] of Object.entries(headersFor(request))) response.setHeader(name, value);
+    let url;
+    try {
+      url = new URL(request.url || "/", "http://localhost");
+    } catch {
+      response.writeHead(400);
+      return response.end("Bad request");
+    }
     if (url.pathname.startsWith("/api/")) {
       try {
+        if (request.method !== "GET" && request.method !== "HEAD" && !isSameOrigin(request)) {
+          return sendJson(response, 403, { error: "Requête refusée : origine inconnue." });
+        }
         if (request.method === "GET" && url.pathname === "/api/auth/config") {
           return sendJson(response, 200, {
             enabled: Boolean(supabaseConfig),
@@ -603,11 +641,18 @@ export function createAppServer({
           if (handled !== false) return;
           const user = await auth.user(request, response);
           if (!user) return sendJson(response, 401, { error: "Connecte-toi pour accéder à ton club." });
+          const budget = apiLimiter.hit(user.user?.id || "anonymous");
+          if (budget.limited) {
+            response.setHeader("Retry-After", String(budget.retryAfter));
+            return sendJson(response, 429, { error: "Trop de requêtes. Réessaie dans quelques secondes." });
+          }
           await api(request, response, url, user.user, user.accessToken);
         } else {
           await api(request, response, url);
         }
       } catch (error) {
+        // An oversized body is left unread, so the connection must not be reused.
+        if (error.status === 413) response.setHeader("Connection", "close");
         sendJson(response, error.status || 500, {
           error: error.status ? error.message : "The request could not be completed."
         });
@@ -619,6 +664,13 @@ export function createAppServer({
       return response.end("Method not allowed");
     }
     serveStatic(response, url.pathname);
+  };
+  const server = createHttpServer((request, response) => {
+    // Any failure answers with an error instead of taking the whole process down.
+    Promise.resolve(handleRequest(request, response)).catch(() => {
+      if (!response.headersSent) response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      response.end("Internal error");
+    });
   });
   return { server, db, pool };
 }

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { createRateLimiter } from "./security.mjs";
 
 const ACCESS_COOKIE = "matchlight_access";
 const REFRESH_COOKIE = "matchlight_refresh";
@@ -49,7 +50,9 @@ function clearSessionCookies(request, response) {
   ]);
 }
 
-function requestOrigin(request) {
+function requestOrigin(request, publicUrl = "") {
+  // A configured public address wins over headers, which a client can forge.
+  if (publicUrl) return publicUrl;
   const forwardedProtocol = request.headers["x-forwarded-proto"]?.split(",")[0]?.trim();
   const protocol = request.socket.encrypted || forwardedProtocol === "https" ? "https" : "http";
   const host = request.headers["x-forwarded-host"]?.split(",")[0]?.trim() || request.headers.host || "localhost";
@@ -90,8 +93,14 @@ function getErrorMessage(payload, fallback) {
   return payload.msg || payload.message || payload.error_description || payload.error || fallback;
 }
 
-export function createSupabaseAuthHandler({ supabaseUrl, anonKey, fetchImpl = fetch }) {
+export function createSupabaseAuthHandler({ supabaseUrl, anonKey, publicUrl = "", fetchImpl = fetch }) {
   const baseUrl = supabaseUrl.replace(/\/+$/, "");
+  const loginAttempts = createRateLimiter({ windowMs: 5 * 60_000, max: 10 });
+  const signupAttempts = createRateLimiter({ windowMs: 60 * 60_000, max: 5 });
+  const tooMany = (response, limit) => {
+    response.setHeader("Retry-After", String(limit.retryAfter));
+    return sendJson(response, 429, { error: "Trop de tentatives. Réessaie dans quelques minutes." });
+  };
 
   async function authRequest(path, { method = "POST", body, accessToken } = {}) {
     let response;
@@ -169,7 +178,7 @@ export function createSupabaseAuthHandler({ supabaseUrl, anonKey, fetchImpl = fe
         const challenge = createHash("sha256").update(verifier).digest("base64url");
         const authorize = new URL(`${baseUrl}/auth/v1/authorize`);
         authorize.searchParams.set("provider", "google");
-        authorize.searchParams.set("redirect_to", `${requestOrigin(request)}/api/auth/callback`);
+        authorize.searchParams.set("redirect_to", `${requestOrigin(request, publicUrl)}/api/auth/callback`);
         authorize.searchParams.set("code_challenge", challenge);
         authorize.searchParams.set("code_challenge_method", "s256");
         return redirect(response, authorize.toString(), [
@@ -200,6 +209,8 @@ export function createSupabaseAuthHandler({ supabaseUrl, anonKey, fetchImpl = fe
         if (!email || email.length > 254 || !password || password.length < 6 || password.length > 128) {
           throw Object.assign(new Error("Entre une adresse courriel valide et un mot de passe d’au moins six caractères."), { status: 400 });
         }
+        const signupLimit = signupAttempts.hit(email.toLowerCase());
+        if (signupLimit.limited) return tooMany(response, signupLimit);
         const result = await authRequest("signup", { body: { email, password } });
         if (!result.response.ok) {
           return sendJson(response, Math.min(result.response.status, 500), {
@@ -221,7 +232,11 @@ export function createSupabaseAuthHandler({ supabaseUrl, anonKey, fetchImpl = fe
         if (!email || email.length > 254 || !password || password.length > 128) {
           throw Object.assign(new Error("Adresse courriel ou mot de passe invalide."), { status: 400 });
         }
+        const loginKey = email.toLowerCase();
+        const loginLimit = loginAttempts.hit(loginKey);
+        if (loginLimit.limited) return tooMany(response, loginLimit);
         const result = await authRequest("token?grant_type=password", { body: { email, password } });
+        if (result.response.ok) loginAttempts.reset(loginKey);
         if (!result.response.ok) {
           return sendJson(response, result.response.status === 400 ? 401 : Math.min(result.response.status, 500), {
             error: getErrorMessage(result.payload, "Connexion impossible.")
