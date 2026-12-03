@@ -38,7 +38,7 @@ async function start({ email = "admin@example.test", env = {}, handle = () => un
       return json({ access_token: "access-test-token", refresh_token: "refresh-test-token", expires_in: 3600, user });
     }
     if (url.endsWith("/auth/v1/user")) return json(user);
-    const answer = handle(url, options);
+    const answer = handle(url.split("?")[0], options);
     if (answer) return answer;
     throw new Error(`Unexpected Supabase request: ${options.method || "GET"} ${url}`);
   };
