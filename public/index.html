@@ -15,6 +15,7 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
     <meta name="description" content="Matchlight, un jeu de collection avec les effectifs historiques de Ligue 1, de Premier League et de La Liga, sans images ni logos officiels.">
     <title>Matchlight — Club de cartes</title>
     <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/ritual.css">
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -358,6 +359,35 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
           <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
         </main>
       </div>
+    </div>
+    <div class="rt" id="packRitual" role="dialog" aria-modal="true" aria-label="Ouverture du pack" data-phase="tear" hidden>
+      <div class="rt-tunnel" aria-hidden="true">
+        <div class="rt-ceiling"></div><div class="rt-floor"></div>
+        <div class="rt-wall-left"></div><div class="rt-wall-right"></div>
+        <div class="rt-ribs"></div><div class="rt-mouth"></div>
+        <div class="rt-vignette"></div><div class="rt-flash"></div>
+      </div>
+      <header class="rt-top">
+        <button type="button" class="rt-ghost" data-rt="cancel">Annuler</button>
+        <button type="button" class="rt-ghost" data-rt="skip" hidden>Passer l’animation</button>
+      </header>
+      <div class="rt-stage">
+        <div class="rt-pack">
+          <div class="rt-pack-leak"></div>
+          <div class="rt-pack-body">
+            <p class="rt-pack-name">Jour<br>de match</p>
+            <p class="rt-pack-foot"><span>3 joueurs</span></p>
+          </div>
+          <div class="rt-strip"><span class="rt-grip">Tire</span></div>
+        </div>
+        <div class="rt-deck" hidden></div>
+      </div>
+      <footer class="rt-foot">
+        <div class="rt-pips" hidden aria-hidden="true"></div>
+        <p class="rt-hint" id="rtHint"></p>
+        <button type="button" class="rt-main" data-rt="main">Déchirer le pack</button>
+        <p class="sr-only" id="rtLive" role="status" aria-live="polite"></p>
+      </footer>
     </div>
   </body>
 </html>

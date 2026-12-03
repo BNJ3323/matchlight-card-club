@@ -1,0 +1,123 @@
+/* Pack ritual: a full-screen tunnel walk, a pack to tear, three cards to turn ---------- */
+@property --depth { syntax: "<number>"; inherits: true; initial-value: 0.04; }
+@property --glow { syntax: "<color>"; inherits: true; initial-value: #eef3e8; }
+
+.rt {
+  --concrete: #101215;
+  --wet: #1d2227;
+  --chalk: #eef3e8;
+  --turf: #6fe39a;
+  --gold: #ffc94d;
+  --steel: #9aa4ae;
+  --vy: 27%;
+  --mw: calc(30vmin + var(--depth) * 150vmax);
+  --mh: calc(17vmin + var(--depth) * 120vmax);
+  --ring: 0px;
+  --tear: 0;
+  position: fixed; inset: 0; z-index: 300;
+  display: grid; grid-template-rows: auto 1fr auto; overflow: hidden;
+  background: #07090b; color: var(--chalk);
+  font-family: Bahnschrift, "DIN Alternate", sans-serif;
+  opacity: 0; transition: opacity .4s ease, --depth .9s cubic-bezier(.2,.7,.2,1), --glow .5s ease;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.rt.is-open { opacity: 1; }
+body.rt-lock { overflow: hidden; }
+
+/* The tunnel is one-point perspective: four surfaces run from the screen edges to a lit opening
+   that grows as the player walks toward it. */
+.rt-tunnel { position: absolute; inset: 0; pointer-events: none; }
+.rt-tunnel > * { position: absolute; inset: 0; }
+.rt-wall-left { clip-path: polygon(0 0, calc(50% - var(--mw) / 2) calc(var(--vy) - var(--mh) / 2), calc(50% - var(--mw) / 2) calc(var(--vy) + var(--mh) / 2), 0 100%); background: linear-gradient(90deg, #07090a, #3b444c 98%); }
+.rt-wall-right { clip-path: polygon(100% 0, calc(50% + var(--mw) / 2) calc(var(--vy) - var(--mh) / 2), calc(50% + var(--mw) / 2) calc(var(--vy) + var(--mh) / 2), 100% 100%); background: linear-gradient(270deg, #07090a, #3b444c 98%); }
+.rt-ceiling { clip-path: polygon(0 0, 100% 0, calc(50% + var(--mw) / 2) calc(var(--vy) - var(--mh) / 2), calc(50% - var(--mw) / 2) calc(var(--vy) - var(--mh) / 2)); background: linear-gradient(180deg, #040506, #2d343b 98%); }
+.rt-floor { clip-path: polygon(0 100%, 100% 100%, calc(50% + var(--mw) / 2) calc(var(--vy) + var(--mh) / 2), calc(50% - var(--mw) / 2) calc(var(--vy) + var(--mh) / 2)); background: linear-gradient(0deg, #08090b, #343c44 98%); }
+.rt-ribs {
+  background:
+    repeating-radial-gradient(ellipse at 50% var(--vy), transparent 0, transparent var(--ring), rgba(238, 243, 232, .08) var(--ring), rgba(238, 243, 232, .08) calc(var(--ring) + 3px), transparent calc(var(--ring) + 3px), transparent 96px),
+    repeating-conic-gradient(from 0deg at 50% var(--vy), rgba(238, 243, 232, .07) 0 .5deg, transparent .5deg 11.25deg);
+}
+.rt-mouth {
+  inset: auto; left: 50%; top: var(--vy); width: var(--mw); height: var(--mh); transform: translate(-50%, -50%);
+  background: linear-gradient(180deg, var(--glow) 0 62%, color-mix(in srgb, var(--glow) 30%, #1f6b3a) 62% 100%);
+  box-shadow: 0 0 calc(var(--mw) * .3) calc(var(--mw) * .08) color-mix(in srgb, var(--glow) 55%, transparent);
+}
+.rt[data-phase="wait"] .rt-mouth { animation: rt-throb 1s ease-in-out infinite; }
+.rt-vignette { background: radial-gradient(ellipse at 50% var(--vy), transparent 30%, rgba(0, 0, 0, .7) 100%); }
+.rt-flash { background: var(--glow); opacity: 0; }
+.rt[data-burst] .rt-flash { animation: rt-flash .9s ease-out; }
+.rt[data-burst="ELITE"] .rt-stage { animation: rt-shake .5s ease-in-out; }
+
+.rt-top { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; }
+.rt-ghost { min-height: 44px; padding: 0 16px; border: 1px solid rgba(238, 243, 232, .35); background: rgba(7, 9, 11, .55); color: var(--chalk); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.rt-ghost:hover { border-color: var(--chalk); }
+.rt button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.rt-stage { position: relative; z-index: 1; display: grid; place-items: center; min-height: 0; padding: 12vh 16px 0; }
+
+/* The pack: matte foil, a zig-zag tear line near the top and a grip to pull. */
+.rt-pack { position: relative; width: min(56vw, 240px); aspect-ratio: 3 / 4.5; transition: opacity .5s ease, transform .6s cubic-bezier(.2,.7,.2,1); filter: drop-shadow(0 24px 40px rgba(0, 0, 0, .7)); }
+.rt-pack-body, .rt-strip { position: absolute; left: 0; width: 100%; background: linear-gradient(160deg, #3a424a 0%, #171b1f 48%, #262d33 100%); }
+.rt-pack-body { top: 14.0%; bottom: 0; clip-path: polygon(0% 0.00%, 5% 2.79%, 10% 0.00%, 15% 2.79%, 20% 0.00%, 25% 2.79%, 30% 0.00%, 35% 2.79%, 40% 0.00%, 45% 2.79%, 50% 0.00%, 55% 2.79%, 60% 0.00%, 65% 2.79%, 70% 0.00%, 75% 2.79%, 80% 0.00%, 85% 2.79%, 90% 0.00%, 95% 2.79%, 100% 0.00%, 100% 100%, 0 100%); display: grid; align-content: space-between; padding: 22% 14% 10%; overflow: hidden; }
+.rt-pack-body::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 56%, transparent 0 22%, rgba(238, 243, 232, .22) 22% 22.8%, transparent 22.8%), linear-gradient(rgba(238, 243, 232, .22) 0 0) 0 56% / 100% 1px no-repeat, repeating-linear-gradient(115deg, transparent 0 18px, rgba(255, 255, 255, .035) 18px 36px); }
+.rt-pack-name { position: relative; margin: 0; font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif; font-weight: 900; font-size: clamp(22px, 7vmin, 34px); line-height: .95; letter-spacing: -.01em; text-transform: uppercase; color: var(--chalk); }
+.rt-pack-foot { position: relative; display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: var(--steel); text-transform: uppercase; }
+.rt-pack-leak { position: absolute; left: 4%; right: 4%; top: 14.2%; height: 5px; background: var(--glow); box-shadow: 0 0 28px 12px color-mix(in srgb, var(--glow) 70%, transparent); opacity: calc(var(--tear) * 1.4); z-index: 0; }
+.rt-strip { top: 0; height: 16.4%; clip-path: polygon(0 0, 100% 0, 100% 85.37%, 95% 100.00%, 90% 85.37%, 85% 100.00%, 80% 85.37%, 75% 100.00%, 70% 85.37%, 65% 100.00%, 60% 85.37%, 55% 100.00%, 50% 85.37%, 45% 100.00%, 40% 85.37%, 35% 100.00%, 30% 85.37%, 25% 100.00%, 20% 85.37%, 15% 100.00%, 10% 85.37%, 5% 100.00%, 0% 85.37%); z-index: 2; cursor: grab; touch-action: none; display: flex; align-items: center; padding: 0 5%; transform-origin: 100% 100%; transform: translateY(calc(var(--tear) * -8px)) rotate(calc(var(--tear) * -14deg)); transition: transform .32s cubic-bezier(.3,1.4,.5,1); }
+.rt.is-dragging .rt-strip { cursor: grabbing; transition: none; }
+.rt-pack.is-torn .rt-strip { transition: transform .7s cubic-bezier(.5,0,.9,.4), opacity .7s ease; transform: translate(70%, -230%) rotate(-38deg); opacity: 0; pointer-events: none; }
+.rt-grip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px 7px 10px; border-radius: 99px; background: var(--chalk); color: #101215; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 2px 10px rgba(0, 0, 0, .5); pointer-events: none; }
+.rt-grip::after { content: "\203A\203A\203A"; letter-spacing: -2px; font-size: 15px; animation: rt-nudge 1.4s ease-in-out infinite; }
+.rt.is-dragging .rt-grip::after, .rt-pack.is-torn .rt-grip::after { animation: none; }
+.rt[data-phase="cards"] .rt-pack, .rt[data-phase="done"] .rt-pack { opacity: 0; transform: translateY(40px) scale(.92); pointer-events: none; }
+
+/* The cards: a stack of backs, only the top one answers. */
+.rt-deck { position: absolute; transform: translateY(5vh); width: min(70vw, 300px); aspect-ratio: 5 / 7.3; max-height: 100%; perspective: 1100px; }
+.rt-card { position: absolute; inset: 0; transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .5s ease; transform: translateY(calc(var(--k) * 14px)) scale(calc(1 - var(--k) * .05)); z-index: calc(10 - var(--k)); opacity: 0; --k: 0; }
+.rt-card.is-in { opacity: 1; }
+.rt-card.is-gone { opacity: 0; transform: translate(-60%, -20%) rotate(-12deg) scale(.7); pointer-events: none; }
+.rt-inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3,1.2,.4,1); }
+.rt-card.is-flipped .rt-inner { transform: rotateY(180deg); }
+.rt-back, .rt-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.rt-back { padding: 0; border: 2px solid rgba(238, 243, 232, .28); cursor: pointer; font: inherit; color: inherit;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 17%, rgba(238, 243, 232, .3) 17% 17.8%, transparent 17.8%),
+    linear-gradient(rgba(238, 243, 232, .3) 0 0) 0 50% / 100% 2px no-repeat,
+    linear-gradient(rgba(238, 243, 232, .3) 0 0) 8% 6% / 2px 88% no-repeat,
+    linear-gradient(160deg, #2c343b, #14181c 60%, #20272d);
+  box-shadow: 0 0 0 1px #000, 0 18px 40px rgba(0, 0, 0, .65), 0 0 34px -4px var(--edge, transparent); }
+.rt-card[data-rarity="COMMON"] { --edge: rgba(238, 243, 232, .5); }
+.rt-card[data-rarity="RARE"] { --edge: rgba(111, 227, 154, .75); }
+.rt-card[data-rarity="ELITE"] { --edge: rgba(255, 201, 77, .95); }
+.rt-card.is-top:not(.is-flipped) .rt-back { animation: rt-breathe 1.6s ease-in-out infinite; }
+.rt-face { transform: rotateY(180deg); }
+.rt-face .player-card { width: 100%; height: 100%; margin: 0; animation: none; transform: none; border-radius: 0; }
+.rt-face .player-card:hover { transform: none; }
+.rt-face .inspect-card { display: none; }
+
+.rt-foot { position: relative; z-index: 2; display: grid; justify-items: center; gap: 12px; padding: 12px 20px calc(22px + env(safe-area-inset-bottom)); text-align: center; }
+.rt-hint { margin: 0; min-height: 1.4em; font-size: 15px; font-weight: 600; line-height: 1.35; text-shadow: 0 1px 12px #000; max-width: 34ch; }
+.rt-pips { display: flex; gap: 8px; }
+.rt-pips span { width: 22px; height: 4px; background: rgba(238, 243, 232, .28); transition: background .3s ease; }
+.rt-pips span.is-done { background: var(--chalk); }
+.rt-pips span.is-current { background: var(--gold); }
+.rt-main { min-height: 52px; min-width: 200px; padding: 0 28px; border: 0; background: var(--chalk); color: #101215; font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif; font-weight: 900; font-size: 15px; letter-spacing: .01em; cursor: pointer; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
+.rt-main:hover { background: #fff; }
+
+@keyframes rt-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+@keyframes rt-throb { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.06); } }
+@keyframes rt-breathe { 0%, 100% { box-shadow: 0 0 0 1px #000, 0 18px 40px rgba(0, 0, 0, .65), 0 0 24px -4px var(--edge, transparent); } 50% { box-shadow: 0 0 0 1px #000, 0 18px 40px rgba(0, 0, 0, .65), 0 0 46px 2px var(--edge, transparent); } }
+@keyframes rt-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes rt-shake { 0%, 100% { transform: translate(0); } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, -2px); } 80% { transform: translate(3px, 3px); } }
+
+@media (max-width: 860px) {
+  .rt-deck { width: min(78vw, 290px); }
+}
+@media (max-height: 600px) {
+  .rt-pack { width: min(36vh, 200px); }
+  .rt-deck { width: min(46vh, 240px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rt, .rt-pack, .rt-card, .rt-inner, .rt-strip { transition-duration: .01s !important; }
+  .rt *, .rt *::before, .rt *::after { animation: none !important; }
+}
