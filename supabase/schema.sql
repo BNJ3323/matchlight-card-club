@@ -45,8 +45,9 @@ CREATE TABLE IF NOT EXISTS wallets (
 CREATE TABLE IF NOT EXISTS packs (
   id uuid PRIMARY KEY,
   account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-  cost integer NOT NULL CHECK (cost IN (0, 350)),
+  cost integer NOT NULL CHECK (cost >= 0),
   source text NOT NULL CHECK (source IN ('daily', 'paid')),
+  pack_type text NOT NULL DEFAULT 'standard',
   opened_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -60,7 +61,7 @@ CREATE TABLE IF NOT EXISTS daily_pack_usage (
 CREATE TABLE IF NOT EXISTS pack_cards (
   pack_id uuid NOT NULL REFERENCES packs(id) ON DELETE CASCADE,
   card_id text NOT NULL REFERENCES cards(id),
-  slot integer NOT NULL CHECK (slot BETWEEN 1 AND 3),
+  slot integer NOT NULL CHECK (slot BETWEEN 1 AND 10),
   PRIMARY KEY (pack_id, slot)
 );
 
@@ -274,7 +275,15 @@ AS $function$
   ORDER BY max(cc.acquired_at) DESC, c.rating DESC;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.matchlight_open_pack(p_source text, p_day_key date)
+-- Targeted packs: the price is no longer fixed at 350 and each pack records its type.
+ALTER TABLE public.packs DROP CONSTRAINT IF EXISTS packs_cost_check;
+ALTER TABLE public.packs ADD CONSTRAINT packs_cost_check CHECK (cost >= 0);
+ALTER TABLE public.packs ADD COLUMN IF NOT EXISTS pack_type text NOT NULL DEFAULT 'standard';
+ALTER TABLE public.pack_cards DROP CONSTRAINT IF EXISTS pack_cards_slot_check;
+ALTER TABLE public.pack_cards ADD CONSTRAINT pack_cards_slot_check CHECK (slot BETWEEN 1 AND 10);
+DROP FUNCTION IF EXISTS public.matchlight_open_pack(text, date);
+
+CREATE OR REPLACE FUNCTION public.matchlight_open_pack(p_source text, p_day_key date, p_pack text DEFAULT 'standard')
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -290,13 +299,42 @@ DECLARE
   v_card_id text;
   v_slot integer := 0;
   v_cards jsonb;
+  v_size integer;
+  v_patterns text[];
+  v_min_rating integer := 0;
+  v_star_id text;
+  v_star_player text;
 BEGIN
   IF p_source NOT IN ('daily', 'paid') OR p_source IS NULL THEN
     RAISE EXCEPTION 'Pack source must be daily or paid.' USING ERRCODE = '22023';
   END IF;
 
+  -- Prices and sizes mirror public/pack-types.js (tests/packs.test.mjs checks they agree).
+  IF p_pack IS NULL OR p_pack NOT IN ('standard', 'laliga', 'premier-league', 'ligue-1', 'ultimate') THEN
+    RAISE EXCEPTION 'Ce type de pack n''existe pas.' USING ERRCODE = '22023';
+  END IF;
+  IF p_source = 'daily' AND p_pack <> 'standard' THEN
+    RAISE EXCEPTION 'Seul le pack Jour de match peut être ouvert gratuitement.' USING ERRCODE = '22023';
+  END IF;
+
+  v_size := CASE p_pack WHEN 'ultimate' THEN 10 ELSE 3 END;
+  v_patterns := CASE p_pack
+    WHEN 'laliga' THEN ARRAY['es-%']
+    WHEN 'premier-league' THEN ARRAY['pl-%']
+    WHEN 'ligue-1' THEN ARRAY['l1-%']
+    ELSE ARRAY['pl-%', 'l1-%', 'es-%']
+  END;
+  IF p_pack = 'ultimate' THEN v_min_rating := 75; END IF;
+
   v_user_id := public.matchlight_ensure_account();
-  v_cost := CASE WHEN p_source = 'daily' THEN 0 ELSE 350 END;
+  v_cost := CASE
+    WHEN p_source = 'daily' THEN 0
+    ELSE CASE p_pack
+      WHEN 'standard' THEN 350
+      WHEN 'ultimate' THEN 1000
+      ELSE 450
+    END
+  END;
 
   SELECT w.credits INTO v_credits
   FROM public.wallets AS w
@@ -333,22 +371,52 @@ BEGIN
     RETURNING w.credits INTO v_credits;
   END IF;
 
-  SELECT array_agg(pulled.id)
-  INTO v_card_ids
-  FROM (
-    SELECT c.id
-    FROM public.cards AS c
-    WHERE c.id LIKE 'pl-%' OR c.id LIKE 'l1-%' OR c.id LIKE 'es-%'
-    ORDER BY random()
-    LIMIT 3
-  ) AS pulled;
+  IF p_pack = 'standard' THEN
+    SELECT array_agg(pulled.id)
+    INTO v_card_ids
+    FROM (
+      SELECT c.id
+      FROM public.cards AS c
+      WHERE c.id LIKE ANY (v_patterns)
+      ORDER BY random()
+      LIMIT v_size
+    ) AS pulled;
+  ELSE
+    -- One card per player, so a pack never shows the same player twice.
+    IF v_min_rating > 0 THEN
+      SELECT c.id, c.player_id INTO v_star_id, v_star_player
+      FROM public.cards AS c
+      WHERE c.id LIKE ANY (v_patterns) AND c.rating >= v_min_rating
+      ORDER BY random()
+      LIMIT 1;
+    END IF;
 
-  IF coalesce(array_length(v_card_ids, 1), 0) < 3 THEN
-    RAISE EXCEPTION 'Les catalogues Premier League, Ligue 1 et La Liga doivent contenir au moins trois cartes pour ouvrir un pack.' USING ERRCODE = 'P0001';
+    SELECT array_agg(pulled.id)
+    INTO v_card_ids
+    FROM (
+      SELECT one_per_player.id
+      FROM (
+        SELECT DISTINCT ON (c.player_id) c.id
+        FROM public.cards AS c
+        WHERE c.id LIKE ANY (v_patterns)
+          AND (v_star_player IS NULL OR c.player_id <> v_star_player)
+        ORDER BY c.player_id, random()
+      ) AS one_per_player
+      ORDER BY random()
+      LIMIT v_size - CASE WHEN v_star_id IS NULL THEN 0 ELSE 1 END
+    ) AS pulled;
+
+    IF v_star_id IS NOT NULL THEN
+      v_card_ids := array_prepend(v_star_id, v_card_ids);
+    END IF;
   END IF;
 
-  INSERT INTO public.packs (id, account_id, cost, source)
-  VALUES (v_pack_id, v_user_id, v_cost, p_source);
+  IF coalesce(array_length(v_card_ids, 1), 0) < v_size THEN
+    RAISE EXCEPTION 'Le catalogue ne contient pas assez de cartes pour ce pack.' USING ERRCODE = 'P0001';
+  END IF;
+
+  INSERT INTO public.packs (id, account_id, cost, source, pack_type)
+  VALUES (v_pack_id, v_user_id, v_cost, p_source, p_pack);
 
   FOREACH v_card_id IN ARRAY v_card_ids LOOP
     v_slot := v_slot + 1;
@@ -411,6 +479,7 @@ BEGIN
     'packId', v_pack_id,
     'credits', v_credits,
     'source', p_source,
+    'pack', p_pack,
     'cost', v_cost,
     'dailyPacksRemaining', greatest(0, 5 - v_packs_opened),
     'dailyPacksLimit', 5,
@@ -592,14 +661,14 @@ REVOKE ALL ON FUNCTION public.matchlight_ensure_account() FROM PUBLIC, anon, aut
 REVOKE ALL ON FUNCTION public.matchlight_state(date) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_catalog(text, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_collection() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.matchlight_open_pack(text, date) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_open_pack(text, date, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_import_catalog(jsonb) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.matchlight_migrate_local(uuid, text, text, integer, jsonb, jsonb, jsonb, jsonb) FROM PUBLIC, anon, authenticated, service_role;
 
 GRANT EXECUTE ON FUNCTION public.matchlight_state(date) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_catalog(text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_collection() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.matchlight_open_pack(text, date) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_open_pack(text, date, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_import_catalog(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.matchlight_migrate_local(uuid, text, text, integer, jsonb, jsonb, jsonb, jsonb) TO service_role;
 

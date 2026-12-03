@@ -1,0 +1,105 @@
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createAppServer } from "../server.mjs";
+import { PACK_TYPES, findPackType, MIN_RATING_ULTIMATE } from "../public/pack-types.js";
+
+const running = [];
+
+async function startTestServer() {
+  const directory = mkdtempSync(join(tmpdir(), "matchlight-packs-"));
+  const app = createAppServer({ dbPath: join(directory, "test.sqlite") });
+  await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
+  const baseUrl = `http://127.0.0.1:${app.server.address().port}`;
+  running.push({ ...app, directory });
+  return { ...app, baseUrl };
+}
+
+afterEach(async () => {
+  for (const app of running.splice(0)) {
+    await new Promise((resolve) => app.server.close(resolve));
+    app.db.close();
+    rmSync(app.directory, { recursive: true, force: true });
+  }
+});
+
+const open = (baseUrl, body) => fetch(`${baseUrl}/api/packs/open`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body)
+});
+
+const LEAGUE_BY_PACK = { laliga: "La Liga", "premier-league": "Premier League", "ligue-1": "Ligue 1" };
+
+test("each league pack holds three different players from that league only", async () => {
+  const { baseUrl, db } = await startTestServer();
+  db.prepare("UPDATE wallets SET credits = 100000").run();
+  for (const [packId, league] of Object.entries(LEAGUE_BY_PACK)) {
+    for (let round = 0; round < 8; round += 1) {
+      const response = await open(baseUrl, { source: "paid", pack: packId });
+      assert.equal(response.status, 201);
+      const pack = await response.json();
+      assert.equal(pack.pack, packId);
+      assert.equal(pack.cost, 450);
+      assert.equal(pack.cards.length, 3);
+      assert.ok(pack.cards.every((card) => card.league === league), `${packId} must only hold ${league}`);
+      assert.equal(new Set(pack.cards.map((card) => card.playerId)).size, 3);
+    }
+  }
+});
+
+test("the Ultimate pack holds ten different players and at least one rated 75 or more", async () => {
+  const { baseUrl, db } = await startTestServer();
+  db.prepare("UPDATE wallets SET credits = 100000").run();
+  const leagues = new Set();
+  for (let round = 0; round < 15; round += 1) {
+    const response = await open(baseUrl, { source: "paid", pack: "ultimate" });
+    assert.equal(response.status, 201);
+    const pack = await response.json();
+    assert.equal(pack.cost, 1000);
+    assert.equal(pack.cards.length, 10);
+    assert.equal(new Set(pack.cards.map((card) => card.playerId)).size, 10);
+    assert.ok(pack.cards.some((card) => card.rating >= MIN_RATING_ULTIMATE));
+    pack.cards.forEach((card) => leagues.add(card.league));
+  }
+  assert.equal(leagues.size, 3, "an Ultimate pack draws from every championship");
+});
+
+test("a pack is debited at its own price, recorded, and refused when credits fall short", async () => {
+  const { baseUrl, db } = await startTestServer();
+  const first = await (await open(baseUrl, { source: "paid", pack: "ultimate" })).json();
+  assert.equal(first.credits, 200);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM collection_cards").get().n, 10);
+  assert.equal(db.prepare("SELECT pack_type FROM packs WHERE id = ?").get(first.packId).pack_type, "ultimate");
+
+  const refused = await open(baseUrl, { source: "paid", pack: "laliga" });
+  assert.equal(refused.status, 409);
+  const state = await (await fetch(`${baseUrl}/api/state`)).json();
+  assert.equal(state.credits, 200);
+  assert.equal(state.collectionCount, 10);
+});
+
+test("only the standard pack is free, and unknown packs are rejected", async () => {
+  const { baseUrl } = await startTestServer();
+  assert.equal((await open(baseUrl, { source: "daily", pack: "ultimate" })).status, 400);
+  assert.equal((await open(baseUrl, { source: "paid", pack: "galactique" })).status, 400);
+  const daily = await open(baseUrl, { source: "daily", pack: "standard" });
+  assert.equal(daily.status, 201);
+  assert.equal((await daily.json()).cards.length, 3);
+});
+
+test("the SQL function charges and sizes packs exactly like the shared catalogue", () => {
+  const sql = readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8");
+  const fn = sql.slice(sql.indexOf("FUNCTION public.matchlight_open_pack("), sql.indexOf("FUNCTION public.matchlight_import_catalog("));
+  assert.match(fn, /WHEN 'standard' THEN 350/);
+  assert.match(fn, /WHEN 'ultimate' THEN 1000/);
+  assert.match(fn, /ELSE 450/);
+  assert.match(fn, /WHEN 'ultimate' THEN 10 ELSE 3/);
+  assert.match(fn, new RegExp(`v_min_rating := ${MIN_RATING_ULTIMATE};`));
+  for (const pack of PACK_TYPES) assert.ok(fn.includes(`'${pack.id}'`), `${pack.id} is known to the SQL function`);
+  assert.equal(findPackType("standard").cost, 350);
+  assert.equal(findPackType("laliga").cost, 450);
+  assert.equal(findPackType("ultimate").cost, 1000);
+});

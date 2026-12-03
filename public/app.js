@@ -1,8 +1,9 @@
 import { createTeamView } from "/team.js";
 import { createLeagueView } from "/league.js";
 import { createPackRitual } from "/ritual.js";
+import { PACK_TYPES, findPackType } from "/pack-types.js";
 
-const PACK_COST = 350;
+const PACK_COST = findPackType("standard").cost;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 const DAILY_PACK_LIMIT = 5;
@@ -46,6 +47,7 @@ const elements = {
   openDailyPackButton: document.querySelector("#openDailyPackButton"),
   dailyPacksCount: document.querySelector("#dailyPacksCount"),
   openPackButton: document.querySelector("#openPackButton"),
+  packShop: document.querySelector("#packShop"),
   packScene: document.querySelector(".stage-scene"),
   packObject: document.querySelector("#packObject"),
   currentCue: document.querySelector("#currentCue"),
@@ -211,11 +213,33 @@ function renderState() {
   }
   elements.openPackButton.disabled = isOpeningPack || clubState.credits < PACK_COST;
   elements.packActions.setAttribute("aria-busy", String(isOpeningPack));
+  elements.packShop.setAttribute("aria-busy", String(isOpeningPack));
+  elements.packShop.querySelectorAll("button[data-pack]").forEach((button) => {
+    const pack = findPackType(button.dataset.pack);
+    const missing = pack.cost - clubState.credits;
+    button.disabled = isOpeningPack || missing > 0;
+    if (missing > 0) button.title = `Il te manque ${missing.toLocaleString("fr-FR")} crédits.`;
+    else button.removeAttribute("title");
+  });
   if (clubState.credits < PACK_COST) {
     elements.openPackButton.title = "Crédits insuffisants pour un pack supplémentaire.";
   } else {
     elements.openPackButton.removeAttribute("title");
   }
+}
+
+function renderPackShop() {
+  elements.packShop.innerHTML = PACK_TYPES.filter((pack) => pack.shop).map((pack) => `
+    <article class="shop-pack" data-pack="${pack.id}">
+      <div>
+        <h3>${pack.name}</h3>
+        <p>${pack.blurb}</p>
+      </div>
+      <button class="secondary-button" type="button" data-pack="${pack.id}" aria-label="Acheter le pack ${pack.name} pour ${pack.cost} crédits">
+        <span>Acheter</span><span class="button-cost">${pack.cost.toLocaleString("fr-FR")} CR</span>
+      </button>
+    </article>
+  `).join("");
 }
 
 function cardMarkup(card, index = 0, isPackPull = false) {
@@ -473,7 +497,8 @@ function delay(milliseconds) {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
-async function openPack(source) {
+async function openPack(source, packId = "standard") {
+  const pack = findPackType(packId);
   if (isOpeningPack) return;
   isOpeningPack = true;
   renderState();
@@ -484,10 +509,11 @@ async function openPack(source) {
   try {
     // The pack is opened (and paid for) when the player tears it, not when the button is pressed.
     const result = await packRitual.play({
+      pack,
       open: async () => {
         const opened = await requestJson("/api/packs/open", {
           method: "POST",
-          body: JSON.stringify({ source })
+          body: JSON.stringify({ source, pack: pack.id })
         });
         // The rarest card comes last, so the best one is revealed at the end.
         opened.cards.sort((left, right) => (RARITY_ORDER[left.rarity] ?? -1) - (RARITY_ORDER[right.rarity] ?? -1));
@@ -519,9 +545,11 @@ async function openPack(source) {
     } else if (source === "daily") {
       const remaining = clubState.dailyPacksRemaining;
       const remainingLabel = remaining === 1 ? "1 pack gratuit reste" : `${remaining} packs gratuits restent`;
-      setToast(`Pack gratuit ouvert. ${remainingLabel} aujourd’hui ; les trois cartes sont dans ta collection.`);
+      setToast(`Pack gratuit ouvert. ${remainingLabel} aujourd’hui ; les ${pack.size} cartes sont dans ta collection.`);
     } else {
-      setToast("Pack supplémentaire ouvert. Les trois cartes sont ajoutées à ta collection.");
+      setToast(pack.id === "standard"
+        ? "Pack supplémentaire ouvert. Les trois cartes sont ajoutées à ta collection."
+        : `Pack ${pack.name} ouvert. Les ${pack.size} cartes sont ajoutées à ta collection.`);
     }
   } catch (error) {
     elements.packScene.classList.remove("has-reveal");
@@ -655,6 +683,11 @@ document.querySelector(".wordmark").addEventListener("click", (event) => {
 });
 elements.openDailyPackButton.addEventListener("click", () => openPack("daily"));
 elements.openPackButton.addEventListener("click", () => openPack("paid"));
+elements.packShop.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-pack]");
+  if (button && !button.disabled) openPack("paid", button.dataset.pack);
+});
+renderPackShop();
 document.querySelector("#revealCollectionButton").addEventListener("click", () => showView("collection"));
 elements.collectionSearch.addEventListener("input", applyCollectionFilters);
 elements.positionFilter.addEventListener("change", applyCollectionFilters);

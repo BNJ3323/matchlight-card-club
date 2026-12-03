@@ -406,6 +406,21 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .cue-stops li span { color: var(--dim); font-size: 8px; }
 .cue-stops li strong { font-size: 10px; letter-spacing: .15em; }
 
+.pack-shop { padding: 44px clamp(28px, 5vw, 78px) 52px; background: #070a13; border-top: 1px solid var(--line); }
+.shop-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.shop-pack { --accent: #cfd6e6; display: grid; align-content: space-between; gap: 18px; padding: 20px 18px 18px; border: 1px solid var(--line); border-top: 3px solid var(--accent); background: rgba(255,255,255,.025); }
+.shop-pack[data-pack="laliga"] { --accent: #ff7a59; }
+.shop-pack[data-pack="premier-league"] { --accent: #b995ff; }
+.shop-pack[data-pack="ligue-1"] { --accent: #62c9ff; }
+.shop-pack[data-pack="ultimate"] { --accent: #ffc94d; }
+.shop-pack h3 { margin: 0 0 8px; color: var(--accent); font-family: Impact, "Arial Narrow", sans-serif; font-size: 27px; font-weight: 400; line-height: 1; text-transform: uppercase; }
+.shop-pack p { margin: 0; color: #c7cbda; font-size: 13px; line-height: 1.5; }
+.shop-pack .secondary-button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; }
+.shop-pack .button-cost { font-variant-numeric: tabular-nums; }
+.shop-pack button:disabled { cursor: not-allowed; opacity: .55; }
+.shop-grid[aria-busy="true"] button:disabled { cursor: wait; }
+@media (max-width: 980px) { .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .pack-shop { padding: 32px 16px 40px; } .shop-grid { grid-template-columns: minmax(0, 1fr); } }
 .reveal-section { padding: 44px clamp(28px, 5vw, 78px) 58px; background: #090c15; border-top: 1px solid var(--line); }
 .section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 25px; }
 .section-overline { margin: 0 0 9px; }

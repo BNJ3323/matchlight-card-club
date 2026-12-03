@@ -8,6 +8,7 @@ import { POSITIONS, RARITIES, STAT_KEYS, normalizeCard, presentCard } from "./ca
 import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
 import { createSupabaseApiHandler } from "./supabase-backend.mjs";
 import { createSupabaseAuthHandler } from "./supabase-auth.mjs";
+import { findPackType } from "./public/pack-types.js";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(ROOT, "public");
@@ -25,8 +26,6 @@ const ROSTER_CATALOGS = [
   { prefix: "es", catalog: LA_LIGA_CATALOG }
 ];
 const ACCOUNT_ID = "demo-club";
-const PACK_COST = 350;
-const PACK_SIZE = 3;
 const DAILY_PACK_LIMIT = 5;
 const ROSTER_CATALOG_VERSION = 3;
 const MAX_BODY_BYTES = 16_000_000;
@@ -136,6 +135,7 @@ function createDatabase(dbPath) {
       id TEXT PRIMARY KEY,
       account_id TEXT NOT NULL REFERENCES accounts(id),
       cost INTEGER NOT NULL,
+      pack_type TEXT NOT NULL DEFAULT 'standard',
       opened_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     CREATE TABLE IF NOT EXISTS daily_pack_usage (
@@ -169,6 +169,8 @@ function createDatabase(dbPath) {
     CREATE INDEX IF NOT EXISTS idx_cards_rarity ON cards(rarity);
   `);
 
+  const packColumns = new Set(db.prepare("PRAGMA table_info(packs)").all().map((column) => column.name));
+  if (!packColumns.has("pack_type")) db.exec("ALTER TABLE packs ADD COLUMN pack_type TEXT NOT NULL DEFAULT 'standard'");
   const cardColumns = new Set(db.prepare("PRAGMA table_info(cards)").all().map((column) => column.name));
   for (const [name, type] of [
     ["source_title", "TEXT"],
@@ -265,6 +267,42 @@ const CARD_SELECT = `
   JOIN players p ON p.id = c.player_id
   JOIN clubs cl ON cl.id = c.club_id
 `;
+
+// One card per player for the targeted packs, so a pack never shows the same player twice
+// (a player has a card for each season). The standard pack keeps its plain random draw.
+function pullPackCards(db, pack) {
+  const pool = pack.prefixes.map(() => "c.id LIKE ?").join(" OR ");
+  const likes = pack.prefixes.map((prefix) => `${prefix}%`);
+  const fetchOrdered = (ids) => {
+    const rows = db.prepare(`${CARD_SELECT} WHERE c.id IN (${ids.map(() => "?").join(",")})`).all(...ids);
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return ids.map((id) => byId.get(id));
+  };
+  if (pack.id === "standard") {
+    const rows = db.prepare(`${CARD_SELECT} WHERE ${pool} ORDER BY RANDOM() LIMIT ?`).all(...likes, pack.size);
+    return rows.length === pack.size ? rows : null;
+  }
+  const picked = [];
+  const pickedPlayers = [];
+  if (pack.minRating) {
+    const star = db.prepare(`
+      SELECT c.id, c.player_id AS playerId FROM cards c
+      WHERE (${pool}) AND c.rating >= ? ORDER BY RANDOM() LIMIT 1
+    `).get(...likes, pack.minRating);
+    if (!star) return null;
+    picked.push(star.id);
+    pickedPlayers.push(star.playerId);
+  }
+  const excluded = pickedPlayers.length ? `AND c.player_id NOT IN (${pickedPlayers.map(() => "?").join(",")})` : "";
+  const rest = db.prepare(`
+    SELECT id FROM (
+      SELECT c.id, ROW_NUMBER() OVER (PARTITION BY c.player_id ORDER BY RANDOM()) AS rn
+      FROM cards c WHERE (${pool}) ${excluded}
+    ) WHERE rn = 1 ORDER BY RANDOM() LIMIT ?
+  `).all(...likes, ...pickedPlayers, pack.size - picked.length);
+  picked.push(...rest.map((row) => row.id));
+  return picked.length === pack.size ? fetchOrdered(picked) : null;
+}
 
 function sendJson(response, status, value) {
   response.writeHead(status, {
@@ -409,18 +447,22 @@ function createApiHandler(db) {
       if (source !== "daily" && source !== "paid") {
         throw Object.assign(new Error("Pack source must be 'daily' or 'paid'."), { status: 400 });
       }
+      const pack = findPackType(payload.pack ?? "standard");
+      if (!pack) throw Object.assign(new Error("Ce type de pack n'existe pas."), { status: 400 });
+      if (source === "daily" && pack.id !== "standard") {
+        throw Object.assign(new Error("Seul le pack Jour de match peut être ouvert gratuitement."), { status: 400 });
+      }
       const dayKey = getLocalDayKey();
-      const catalogCount = db.prepare("SELECT COUNT(*) AS count FROM cards WHERE id LIKE 'pl-%' OR id LIKE 'l1-%' OR id LIKE 'es-%'").get().count;
-      if (catalogCount < PACK_SIZE) return sendJson(response, 409, { error: "Les catalogues Premier League, Ligue 1 et La Liga doivent contenir au moins trois cartes pour ouvrir un pack." });
-      const pullRows = db.prepare(`${CARD_SELECT} WHERE c.id LIKE 'pl-%' OR c.id LIKE 'l1-%' OR c.id LIKE 'es-%' ORDER BY RANDOM() LIMIT ?`).all(PACK_SIZE);
+      const pullRows = pullPackCards(db, pack);
+      if (!pullRows) return sendJson(response, 409, { error: `Le catalogue ne contient pas assez de cartes pour le pack ${pack.name}.` });
       const packId = randomUUID();
-      const cost = source === "daily" ? 0 : PACK_COST;
+      const cost = source === "daily" ? 0 : pack.cost;
       db.exec("BEGIN IMMEDIATE");
       try {
         const wallet = db.prepare("SELECT credits FROM wallets WHERE account_id = ?").get(ACCOUNT_ID);
         if (source === "paid") {
-          if (wallet.credits < PACK_COST) throw Object.assign(new Error("Crédits insuffisants pour ouvrir ce pack."), { status: 409 });
-          db.prepare("UPDATE wallets SET credits = credits - ? WHERE account_id = ?").run(PACK_COST, ACCOUNT_ID);
+          if (wallet.credits < pack.cost) throw Object.assign(new Error("Crédits insuffisants pour ouvrir ce pack."), { status: 409 });
+          db.prepare("UPDATE wallets SET credits = credits - ? WHERE account_id = ?").run(pack.cost, ACCOUNT_ID);
         } else {
           const usage = db.prepare(`
             SELECT packs_opened FROM daily_pack_usage
@@ -439,7 +481,7 @@ function createApiHandler(db) {
             db.prepare("INSERT INTO daily_pack_usage (account_id, day_key, packs_opened) VALUES (?, ?, 1)").run(ACCOUNT_ID, dayKey);
           }
         }
-        db.prepare("INSERT INTO packs (id, account_id, cost) VALUES (?, ?, ?)").run(packId, ACCOUNT_ID, cost);
+        db.prepare("INSERT INTO packs (id, account_id, cost, pack_type) VALUES (?, ?, ?, ?)").run(packId, ACCOUNT_ID, cost, pack.id);
         const packCard = db.prepare("INSERT INTO pack_cards (pack_id, card_id, slot) VALUES (?, ?, ?)");
         const collectionCard = db.prepare("INSERT INTO collection_cards (account_id, card_id, pack_id) VALUES (?, ?, ?)");
         pullRows.forEach((card, index) => {
@@ -456,6 +498,7 @@ function createApiHandler(db) {
         packId,
         credits: wallet.credits,
         source,
+        pack: pack.id,
         cost,
         dailyPacksRemaining: getDailyPacksRemaining(db, dayKey),
         dailyPacksLimit: DAILY_PACK_LIMIT,
