@@ -644,7 +644,31 @@ async function importCatalog(file) {
 }
 
 document.querySelectorAll(".nav-button").forEach((button) => {
-  button.addEventListener("click", () => showView(button.dataset.view));
+  button.addEventListener("click", () => {
+    showView(button.dataset.view);
+    setMenuOpen(false);
+  });
+});
+
+// On phones the tabs live in a drop-down menu opened from the button next to the site name.
+const menuToggle = document.querySelector("#menuToggle");
+function setMenuOpen(open) {
+  document.body.classList.toggle("menu-open", open);
+  menuToggle.setAttribute("aria-expanded", String(open));
+  menuToggle.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
+}
+menuToggle.addEventListener("click", () => setMenuOpen(!document.body.classList.contains("menu-open")));
+document.addEventListener("click", (event) => {
+  if (document.body.classList.contains("menu-open") && !event.target.closest("#mainRail, #menuToggle")) setMenuOpen(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.body.classList.contains("menu-open")) {
+    setMenuOpen(false);
+    menuToggle.focus();
+  }
+});
+window.matchMedia("(min-width: 861px)").addEventListener("change", (event) => {
+  if (event.matches) setMenuOpen(false);
 });
 elements.authSwitch.addEventListener("click", () => {
   authMode = authMode === "login" ? "signup" : "login";
