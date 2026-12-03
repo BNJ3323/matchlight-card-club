@@ -121,16 +121,6 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
                 <p class="phase-label"><span class="live-dot"></span> CUE EN COURS <strong id="currentCue">LX 001 · NOIR</strong></p>
                 <h1 id="packHeading">Une nouvelle équipe sort de l’ombre.</h1>
                 <p class="stage-copy">Trois joueurs de Ligue 1, de Premier League ou de La Liga. Leur rareté donne le ton de l’ouverture.</p>
-                <div class="pack-actions" id="packActions" role="group" aria-label="Choisir le pack à ouvrir" aria-busy="false">
-                  <button class="primary-button daily-pack-button" id="openDailyPackButton" disabled aria-describedby="packEconomyNote">
-                    <span>Pack gratuit</span><span class="button-arrow" aria-hidden="true">↗</span>
-                    <span class="button-cost" id="dailyPacksCount" aria-live="polite" aria-atomic="true">5 RESTANTS</span>
-                  </button>
-                  <button class="secondary-button paid-pack-button" id="openPackButton" disabled aria-describedby="packEconomyNote">
-                    <span class="paid-pack-label">Pack supplémentaire</span><span class="button-cost">350 CR</span>
-                  </button>
-                </div>
-                <p class="pack-economy-note" id="packEconomyNote">5 packs gratuits par jour ; les packs supplémentaires coûtent 350 crédits.</p>
                 <p class="stage-note">Pack découverte · notes et attributs de jeu fictifs</p>
               </div>
 
@@ -173,9 +163,10 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
                 <div>
                   <p class="section-overline">BOUTIQUE DE PACKS</p>
                   <h2 id="packShopHeading">Choisis ton pack.</h2>
+                  <p class="shop-note" id="packEconomyNote">5 packs gratuits par jour ; les packs supplémentaires coûtent 350 crédits.</p>
                 </div>
               </div>
-              <div class="shop-grid" id="packShop" role="group" aria-label="Packs à acheter" aria-busy="false"></div>
+              <div class="shop-grid" id="packShop" role="group" aria-label="Packs à ouvrir" aria-describedby="packEconomyNote" aria-busy="false"></div>
             </section>
 
             <div class="reveal-section" id="revealSection" hidden>
