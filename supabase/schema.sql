@@ -346,7 +346,7 @@ BEGIN
     ELSE CASE p_pack
       WHEN 'standard' THEN 350
       WHEN 'ultimate' THEN 1000
-      WHEN 'icon' THEN 10000
+      WHEN 'icon' THEN 50000
       ELSE 450
     END
   END;

@@ -69,7 +69,7 @@ export const PACK_TYPES = [
     id: "icon",
     name: "Icône",
     size: 1,
-    cost: 10000,
+    cost: 50000,
     prefixes: ["ic-"],
     blurb: "1 Icône garantie : une légende du football, rareté Iconique.",
     shop: true
