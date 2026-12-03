@@ -303,6 +303,8 @@ DECLARE
   v_size integer;
   v_patterns text[];
   v_min_rating integer := 0;
+  v_max_rating integer := 100;
+  v_roll double precision;
   v_star_id text;
   v_star_player text;
 BEGIN
@@ -325,7 +327,14 @@ BEGIN
     WHEN 'ligue-1' THEN ARRAY['l1-%']
     ELSE ARRAY['pl-%', 'l1-%', 'es-%']
   END;
-  IF p_pack = 'ultimate' THEN v_min_rating := 75; END IF;
+  -- Best-card odds mirror ULTIMATE_ODDS in public/pack-types.js: 15 % 85+, 25 % 80-84, 60 % 76-79.
+  IF p_pack = 'ultimate' THEN
+    v_roll := random() * 100;
+    IF v_roll < 15 THEN v_min_rating := 85; v_max_rating := 99;
+    ELSIF v_roll < 40 THEN v_min_rating := 80; v_max_rating := 84;
+    ELSE v_min_rating := 76; v_max_rating := 79;
+    END IF;
+  END IF;
 
   v_user_id := public.matchlight_ensure_account();
   v_cost := CASE
@@ -387,7 +396,7 @@ BEGIN
     IF v_min_rating > 0 THEN
       SELECT c.id, c.player_id INTO v_star_id, v_star_player
       FROM public.cards AS c
-      WHERE c.id LIKE ANY (v_patterns) AND c.rating >= v_min_rating
+      WHERE c.id LIKE ANY (v_patterns) AND c.rating BETWEEN v_min_rating AND v_max_rating
       ORDER BY random()
       LIMIT 1;
     END IF;
@@ -400,6 +409,7 @@ BEGIN
         SELECT DISTINCT ON (c.player_id) c.id
         FROM public.cards AS c
         WHERE c.id LIKE ANY (v_patterns)
+          AND c.rating <= v_max_rating
           AND (v_star_player IS NULL OR c.player_id <> v_star_player)
         ORDER BY c.player_id, random()
       ) AS one_per_player
