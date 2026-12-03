@@ -1532,3 +1532,270 @@ REVOKE ALL ON FUNCTION public.matchlight_profile() FROM PUBLIC, anon, authentica
 REVOKE ALL ON FUNCTION public.matchlight_set_name(text, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_profile() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_set_name(text, boolean) TO authenticated;
+
+-- Marketplace -------------------------------------------------------------------
+-- A listed card leaves the seller's collection (it is held by the listing) and goes to the buyer
+-- when sold, or back to the seller when the listing is withdrawn. Credits only move between
+-- players, so the market never creates credits.
+CREATE TABLE IF NOT EXISTS market_listings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  seller_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  card_id text NOT NULL REFERENCES cards(id),
+  price integer NOT NULL CHECK (price BETWEEN 1 AND 10000000),
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'sold', 'cancelled')),
+  buyer_id uuid REFERENCES accounts(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  closed_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS idx_market_active_price ON market_listings (price, created_at DESC) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_market_active_card ON market_listings (card_id) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_market_seller ON market_listings (seller_id, status);
+ALTER TABLE market_listings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE market_listings FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_market_list(p_card_id text, p_price integer)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_copies integer;
+  v_active integer;
+  v_row_id bigint;
+  v_listing uuid;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  IF p_price IS NULL OR p_price < 1 OR p_price > 10000000 THEN
+    RAISE EXCEPTION 'Le prix doit être un nombre entier de 1 à 10 000 000 crédits.' USING ERRCODE = '22023';
+  END IF;
+  -- One sale operation at a time per player, so two clicks can never sell the same copy twice.
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_user_id::text, 7));
+
+  SELECT count(*) INTO v_active FROM public.market_listings WHERE seller_id = v_user_id AND status = 'active';
+  IF v_active >= 30 THEN
+    RAISE EXCEPTION 'Tu as déjà 30 annonces en cours. Retire-en une avant d''en publier une autre.' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT count(*) INTO v_copies FROM public.collection_cards WHERE account_id = v_user_id AND card_id = p_card_id;
+  IF v_copies = 0 THEN
+    RAISE EXCEPTION 'Tu ne possèdes pas cette carte.' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_copies = 1 AND EXISTS (
+    SELECT 1 FROM public.lineups AS l
+    WHERE l.account_id = v_user_id AND p_card_id = ANY (l.starters || l.bench)
+  ) THEN
+    RAISE EXCEPTION 'Cette carte est dans ton équipe. Remplace-la avant de la vendre.' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Sell the copy acquired last, and keep the oldest.
+  SELECT cc.id INTO v_row_id
+  FROM public.collection_cards AS cc
+  WHERE cc.account_id = v_user_id AND cc.card_id = p_card_id
+  ORDER BY cc.acquired_at DESC, cc.id DESC
+  LIMIT 1;
+  DELETE FROM public.collection_cards WHERE id = v_row_id;
+
+  INSERT INTO public.market_listings (seller_id, card_id, price)
+  VALUES (v_user_id, p_card_id, p_price)
+  RETURNING id INTO v_listing;
+
+  RETURN jsonb_build_object('listingId', v_listing, 'cardId', p_card_id, 'price', p_price, 'copiesLeft', v_copies - 1);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_market_cancel(p_listing uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_listing public.market_listings%ROWTYPE;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  SELECT * INTO v_listing FROM public.market_listings WHERE id = p_listing AND seller_id = v_user_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Annonce introuvable.' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_listing.status <> 'active' THEN
+    RAISE EXCEPTION 'Cette annonce n''est plus en vente.' USING ERRCODE = 'P0001';
+  END IF;
+  UPDATE public.market_listings SET status = 'cancelled', closed_at = now() WHERE id = v_listing.id;
+  INSERT INTO public.collection_cards (account_id, card_id) VALUES (v_user_id, v_listing.card_id);
+  RETURN jsonb_build_object('listingId', v_listing.id, 'cardId', v_listing.card_id);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_market_buy(p_listing uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_listing public.market_listings%ROWTYPE;
+  v_credits integer;
+  v_card jsonb;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  SELECT * INTO v_listing FROM public.market_listings WHERE id = p_listing FOR UPDATE;
+  IF NOT FOUND OR v_listing.status <> 'active' THEN
+    RAISE EXCEPTION 'Cette annonce n''est plus disponible.' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_listing.seller_id = v_user_id THEN
+    RAISE EXCEPTION 'Tu ne peux pas acheter ta propre annonce.' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Both wallets are locked in a fixed order so two trades can never wait on each other.
+  PERFORM 1 FROM public.wallets WHERE account_id IN (v_user_id, v_listing.seller_id) ORDER BY account_id FOR UPDATE;
+  SELECT w.credits INTO v_credits FROM public.wallets AS w WHERE w.account_id = v_user_id;
+  IF v_credits < v_listing.price THEN
+    RAISE EXCEPTION 'Crédits insuffisants pour cet achat.' USING ERRCODE = 'P0001';
+  END IF;
+
+  UPDATE public.wallets SET credits = credits - v_listing.price WHERE account_id = v_user_id RETURNING credits INTO v_credits;
+  UPDATE public.wallets SET credits = credits + v_listing.price WHERE account_id = v_listing.seller_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Le vendeur n''a pas de portefeuille.' USING ERRCODE = 'P0001';
+  END IF;
+  INSERT INTO public.collection_cards (account_id, card_id) VALUES (v_user_id, v_listing.card_id);
+  UPDATE public.market_listings SET status = 'sold', buyer_id = v_user_id, closed_at = now() WHERE id = v_listing.id;
+
+  SELECT jsonb_build_object('id', c.id, 'name', p.name, 'rating', c.rating, 'rarity', c.rarity)
+  INTO v_card
+  FROM public.cards AS c JOIN public.players AS p ON p.id = c.player_id
+  WHERE c.id = v_listing.card_id;
+
+  RETURN jsonb_build_object('listingId', v_listing.id, 'price', v_listing.price, 'credits', v_credits, 'card', v_card);
+END;
+$function$;
+
+-- Active listings, filtered and sorted, one page at a time. Sorting always ends on the listing id
+-- so that paging never skips or repeats a row.
+CREATE OR REPLACE FUNCTION public.matchlight_market_browse(
+  p_search text DEFAULT NULL,
+  p_position text DEFAULT NULL,
+  p_rarity text DEFAULT NULL,
+  p_sort text DEFAULT 'recent',
+  p_limit integer DEFAULT 20,
+  p_offset integer DEFAULT 0
+)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+  WITH matching AS (
+    SELECT
+      ml.id, ml.price, ml.created_at, ml.seller_id, a.name AS seller_name,
+      c.id AS card_id, p.id AS player_id, p.name, p.nationality, c.position, c.rating, c.rarity,
+      cl.id AS club_id, cl.name AS club, cl.league, c.edition,
+      c.pace, c.shooting, c.passing, c.dribbling, c.defending, c.physical
+    FROM public.market_listings AS ml
+    JOIN public.cards AS c ON c.id = ml.card_id
+    JOIN public.players AS p ON p.id = c.player_id
+    JOIN public.clubs AS cl ON cl.id = c.club_id
+    JOIN public.accounts AS a ON a.id = ml.seller_id
+    WHERE auth.uid() IS NOT NULL
+      AND ml.status = 'active'
+      AND (coalesce(btrim(p_search), '') = ''
+           OR position(lower(btrim(p_search)) IN lower(p.name || ' ' || cl.name || ' ' || c.edition)) > 0)
+      AND (coalesce(p_position, '') = '' OR c.position = p_position)
+      AND (coalesce(p_rarity, '') = '' OR c.rarity = p_rarity)
+  ), page AS (
+    SELECT * FROM matching
+    ORDER BY
+      CASE WHEN p_sort = 'price-asc' THEN price END ASC,
+      CASE WHEN p_sort = 'price-desc' THEN price END DESC,
+      CASE WHEN p_sort = 'rating-desc' THEN rating END DESC,
+      created_at DESC, id
+    LIMIT least(greatest(coalesce(p_limit, 20), 1), 50)
+    OFFSET greatest(coalesce(p_offset, 0), 0)
+  )
+  SELECT jsonb_build_object(
+    'total', (SELECT count(*) FROM matching),
+    'items', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'listingId', page.id,
+        'price', page.price,
+        'createdAt', page.created_at,
+        'sellerName', page.seller_name,
+        'isMine', page.seller_id = auth.uid(),
+        'owned', (SELECT count(*) FROM public.collection_cards AS cc WHERE cc.account_id = auth.uid() AND cc.card_id = page.card_id),
+        'card', jsonb_build_object(
+          'id', page.card_id, 'playerId', page.player_id, 'name', page.name, 'nationality', page.nationality,
+          'position', page.position, 'rating', page.rating, 'rarity', page.rarity,
+          'clubId', page.club_id, 'club', page.club, 'league', page.league, 'edition', page.edition,
+          'stats', CASE WHEN page.position = 'GK'
+            THEN jsonb_build_object('diving', page.dribbling, 'handling', page.passing, 'kicking', page.shooting,
+                                    'reflexes', page.defending, 'speed', page.pace, 'positioning', page.physical)
+            ELSE jsonb_build_object('pace', page.pace, 'shooting', page.shooting, 'passing', page.passing,
+                                    'dribbling', page.dribbling, 'defending', page.defending, 'physical', page.physical)
+          END
+        )
+      ) ORDER BY
+        CASE WHEN p_sort = 'price-asc' THEN page.price END ASC,
+        CASE WHEN p_sort = 'price-desc' THEN page.price END DESC,
+        CASE WHEN p_sort = 'rating-desc' THEN page.rating END DESC,
+        page.created_at DESC, page.id
+      ) FROM page
+    ), '[]'::jsonb)
+  );
+$function$;
+
+-- My own listings: the active ones and my last twenty sales.
+CREATE OR REPLACE FUNCTION public.matchlight_market_mine()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+  SELECT jsonb_build_object(
+    'active', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'listingId', ml.id, 'price', ml.price, 'createdAt', ml.created_at,
+        'cardId', c.id, 'name', p.name, 'rating', c.rating, 'rarity', c.rarity, 'position', c.position,
+        'club', cl.name, 'edition', c.edition
+      ) ORDER BY ml.created_at DESC, ml.id)
+      FROM public.market_listings AS ml
+      JOIN public.cards AS c ON c.id = ml.card_id
+      JOIN public.players AS p ON p.id = c.player_id
+      JOIN public.clubs AS cl ON cl.id = c.club_id
+      WHERE ml.seller_id = auth.uid() AND ml.status = 'active'
+    ), '[]'::jsonb),
+    'sold', coalesce((
+      SELECT jsonb_agg(s.item ORDER BY s.closed_at DESC, s.id) FROM (
+        SELECT ml.id, ml.closed_at, jsonb_build_object(
+          'listingId', ml.id, 'price', ml.price, 'closedAt', ml.closed_at,
+          'cardId', c.id, 'name', p.name, 'rating', c.rating, 'rarity', c.rarity,
+          'buyerName', b.name
+        ) AS item
+        FROM public.market_listings AS ml
+        JOIN public.cards AS c ON c.id = ml.card_id
+        JOIN public.players AS p ON p.id = c.player_id
+        LEFT JOIN public.accounts AS b ON b.id = ml.buyer_id
+        WHERE ml.seller_id = auth.uid() AND ml.status = 'sold'
+        ORDER BY ml.closed_at DESC, ml.id
+        LIMIT 20
+      ) AS s
+    ), '[]'::jsonb)
+  )
+  WHERE auth.uid() IS NOT NULL;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_market_list(text, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_market_cancel(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_market_buy(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_market_browse(text, text, text, text, integer, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_market_mine() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_market_list(text, integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_market_cancel(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_market_buy(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_market_browse(text, text, text, text, integer, integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_market_mine() TO authenticated;

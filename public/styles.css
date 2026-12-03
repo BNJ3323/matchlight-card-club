@@ -1114,3 +1114,45 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .league-queue-me { margin-left: 6px; padding: 1px 6px; border: 1px solid var(--dawn); color: var(--dawn); font-size: 10px; font-style: normal; font-weight: 700; }
 .league-pseudo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 0; color: #c7cbda; font-size: 13px; }
 .league-pseudo strong { color: var(--white); }
+
+/* Marché */
+.market-tabs { display: flex; gap: 8px; margin: 0 0 16px; }
+.market-tabs button { padding: 10px 16px; border: 1px solid var(--line-strong); background: transparent; color: var(--white); font: inherit; cursor: pointer; }
+.market-tabs button.is-active { background: var(--white); color: #07101f; }
+.market-filters { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.market-filters input, .market-filters select, .market-sell input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); background: rgba(255,255,255,.04); color: var(--white); font: inherit; }
+.market-count { margin: 0 0 8px; opacity: .75; }
+.market-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.market-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line-strong); border-left: 4px solid var(--line-strong); background: rgba(255,255,255,.03); }
+.market-row[data-rarity="RARE"] { border-left-color: #6aa9ff; }
+.market-row[data-rarity="ELITE"] { border-left-color: #c58bff; }
+.market-row[data-rarity="ICONIC"] { border-left-color: #9fefff; }
+.market-row.is-sold { opacity: .7; }
+.market-face { width: 44px; height: 44px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: rgba(255,255,255,.08); font-weight: 700; }
+.market-face img { width: 100%; height: 100%; object-fit: cover; }
+.market-rating { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 32px; }
+.market-info { display: grid; gap: 2px; min-width: 0; }
+.market-info span { font-size: 13px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.market-owned { color: #ffcf6a; }
+.market-price { text-align: right; white-space: nowrap; }
+.market-price strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.market-subtitle { margin: 20px 0 8px; font-size: 18px; }
+.market-sell { display: grid; gap: 8px; margin: 16px 0; }
+.market-sell h3, .market-sell p { margin: 0; }
+.market-sell-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.market-sell-row input { flex: 1 1 160px; }
+@media (max-width: 860px) {
+  .main-nav.has-league.has-market { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .main-nav.has-market .nav-button > span:nth-child(2) { font-size: 10px; }
+  .market-filters { grid-template-columns: 1fr 1fr; }
+  .market-filters input { grid-column: 1 / -1; }
+  .market-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "rating info price" "action action action"; }
+  .market-face { display: none; }
+  .market-rating { grid-area: rating; } .market-info { grid-area: info; } .market-price { grid-area: price; } .market-action { grid-area: action; }
+  .market-action button { width: 100%; }
+}
+.market-tabs, #marketBuyPanel, #marketMine { padding-inline: 64px; }
+#marketView { padding-bottom: 48px; }
+@media (max-width: 860px) {
+  .market-tabs, #marketBuyPanel, #marketMine { padding-inline: 20px; }
+}
