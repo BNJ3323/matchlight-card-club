@@ -43,10 +43,6 @@ const elements = {
   creditCount: document.querySelector("#creditCount"),
   collectionCount: document.querySelector("#collectionCount"),
   collectionNavCount: document.querySelector("#collectionNavCount"),
-  packActions: document.querySelector("#packActions"),
-  openDailyPackButton: document.querySelector("#openDailyPackButton"),
-  dailyPacksCount: document.querySelector("#dailyPacksCount"),
-  openPackButton: document.querySelector("#openPackButton"),
   packShop: document.querySelector("#packShop"),
   packScene: document.querySelector(".stage-scene"),
   packObject: document.querySelector("#packObject"),
@@ -201,42 +197,44 @@ function renderState() {
   elements.collectionTotal.textContent = clubState.collectionCount.toLocaleString("fr-FR");
   const dailyPacksLimit = clubState.dailyPacksLimit ?? DAILY_PACK_LIMIT;
   const dailyPacksRemaining = Math.max(0, Math.min(dailyPacksLimit, clubState.dailyPacksRemaining ?? dailyPacksLimit));
-  elements.dailyPacksCount.textContent = `${dailyPacksRemaining} RESTANT${dailyPacksRemaining === 1 ? "" : "S"}`;
-  elements.openDailyPackButton.disabled = isOpeningPack || dailyPacksRemaining === 0;
-  elements.openDailyPackButton.setAttribute("aria-label", dailyPacksRemaining === 0
-    ? `Les ${dailyPacksLimit} packs gratuits du jour ont été utilisés.`
-    : `Ouvrir un pack gratuit, ${dailyPacksRemaining} restant${dailyPacksRemaining === 1 ? "" : "s"} aujourd’hui.`);
-  if (dailyPacksRemaining === 0) {
-    elements.openDailyPackButton.title = "Les packs gratuits seront de nouveau disponibles demain.";
-  } else {
-    elements.openDailyPackButton.removeAttribute("title");
-  }
-  elements.openPackButton.disabled = isOpeningPack || clubState.credits < PACK_COST;
-  elements.packActions.setAttribute("aria-busy", String(isOpeningPack));
   elements.packShop.setAttribute("aria-busy", String(isOpeningPack));
   elements.packShop.querySelectorAll("button[data-pack]").forEach((button) => {
     const pack = findPackType(button.dataset.pack);
+    if (button.dataset.source === "daily") {
+      button.querySelector(".button-cost").textContent = `${dailyPacksRemaining} RESTANT${dailyPacksRemaining === 1 ? "" : "S"}`;
+      button.disabled = isOpeningPack || dailyPacksRemaining === 0;
+      button.setAttribute("aria-label", dailyPacksRemaining === 0
+        ? `Les ${dailyPacksLimit} packs gratuits du jour ont été utilisés.`
+        : `Ouvrir un pack gratuit, ${dailyPacksRemaining} restant${dailyPacksRemaining === 1 ? "" : "s"} aujourd’hui.`);
+      if (dailyPacksRemaining === 0) button.title = "Les packs gratuits seront de nouveau disponibles demain.";
+      else button.removeAttribute("title");
+      return;
+    }
     const missing = pack.cost - clubState.credits;
     button.disabled = isOpeningPack || missing > 0;
     if (missing > 0) button.title = `Il te manque ${missing.toLocaleString("fr-FR")} crédits.`;
     else button.removeAttribute("title");
   });
-  if (clubState.credits < PACK_COST) {
-    elements.openPackButton.title = "Crédits insuffisants pour un pack supplémentaire.";
-  } else {
-    elements.openPackButton.removeAttribute("title");
-  }
 }
 
+// The shop lists every pack: the free daily one and the 350 CR one are the standard pack, bought two ways.
 function renderPackShop() {
-  elements.packShop.innerHTML = PACK_TYPES.filter((pack) => pack.shop).map((pack) => `
-    <article class="shop-pack" data-pack="${pack.id}">
+  const standard = findPackType("standard");
+  const entries = [
+    { pack: standard, source: "daily", title: "Pack gratuit", blurb: `${standard.blurb} ${DAILY_PACK_LIMIT} packs offerts par jour.`, action: "Ouvrir", price: `${DAILY_PACK_LIMIT} RESTANTS` },
+    { pack: standard, source: "paid", title: "Pack supplémentaire", blurb: standard.blurb, action: "Acheter", price: `${standard.cost.toLocaleString("fr-FR")} CR` },
+    ...PACK_TYPES.filter((pack) => pack.shop).map((pack) => ({
+      pack, source: "paid", title: pack.name, blurb: pack.blurb, action: "Acheter", price: `${pack.cost.toLocaleString("fr-FR")} CR`
+    }))
+  ];
+  elements.packShop.innerHTML = entries.map(({ pack, source, title, blurb, action, price }) => `
+    <article class="shop-pack" data-pack="${pack.id}" data-source="${source}">
       <div>
-        <h3>${pack.name}</h3>
-        <p>${pack.blurb}</p>
+        <h3>${title}</h3>
+        <p>${blurb}</p>
       </div>
-      <button class="secondary-button" type="button" data-pack="${pack.id}" aria-label="Acheter le pack ${pack.name} pour ${pack.cost} crédits">
-        <span>Acheter</span><span class="button-cost">${pack.cost.toLocaleString("fr-FR")} CR</span>
+      <button class="secondary-button" type="button" data-pack="${pack.id}" data-source="${source}"${source === "paid" ? ` aria-label="Acheter le pack ${title} pour ${pack.cost} crédits"` : ""}>
+        <span>${action}</span><span class="button-cost">${price}</span>
       </button>
     </article>
   `).join("");
@@ -681,11 +679,9 @@ document.querySelector(".wordmark").addEventListener("click", (event) => {
   event.preventDefault();
   showView("pack");
 });
-elements.openDailyPackButton.addEventListener("click", () => openPack("daily"));
-elements.openPackButton.addEventListener("click", () => openPack("paid"));
 elements.packShop.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-pack]");
-  if (button && !button.disabled) openPack("paid", button.dataset.pack);
+  if (button && !button.disabled) openPack(button.dataset.source, button.dataset.pack);
 });
 renderPackShop();
 document.querySelector("#revealCollectionButton").addEventListener("click", () => showView("collection"));
