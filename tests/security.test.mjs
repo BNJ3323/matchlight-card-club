@@ -174,3 +174,114 @@ test("the rate limiter counts per key, expires its window and can be reset", () 
   assert.equal(limiter.hit("c").limited, false);
   assert.equal(limiter.size, 1, "expired buckets are swept");
 });
+
+// ---- Alert e-mails ----------------------------------------------------------------------------
+import { createSecurityAlerts } from "../alerts.mjs";
+
+const ALERT_ENV = { RESEND_API_KEY: "re_test_key", SECURITY_ALERT_EMAIL: "admin@example.test" };
+const quietLog = { warn() {} };
+
+function recordingFetch(inner) {
+  const mails = [];
+  const fetchImpl = async (url, options) => {
+    if (String(url).startsWith("https://api.resend.com/")) {
+      mails.push({ headers: options.headers, body: JSON.parse(options.body) });
+      return new Response("{}", { status: 200 });
+    }
+    return inner(url, options);
+  };
+  return { mails, fetchImpl };
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+test("alerts are only logged, never mailed, when no key or recipient is configured", async () => {
+  const calls = [];
+  const alerts = createSecurityAlerts({ env: {}, fetchImpl: async (...args) => { calls.push(args); return new Response("{}"); }, log: quietLog });
+  assert.equal(alerts.enabled, false);
+  assert.equal(alerts.alert("login-throttled", "a@example.test"), false);
+  const noRecipient = createSecurityAlerts({ env: { RESEND_API_KEY: "k" }, fetchImpl: async () => new Response("{}"), log: quietLog });
+  assert.equal(noRecipient.enabled, false);
+  assert.equal(calls.length, 0);
+});
+
+test("one mail per kind and target each hour, capped overall, with a clean plain-text body", async () => {
+  let time = 1_000_000;
+  const { mails, fetchImpl } = recordingFetch(async () => new Response("{}"));
+  const alerts = createSecurityAlerts({ env: { ...ALERT_ENV, SECURITY_ALERT_FROM: "Alertes <alertes@example.test>" }, fetchImpl, now: () => time, log: quietLog });
+  assert.equal(alerts.alert("login-throttled", "victime@example.test", { ip: "1.2.3.4", navigateur: "Mozilla\nInjected: oui" }), true);
+  assert.equal(alerts.alert("login-throttled", "victime@example.test"), false, "same kind and target: cooling down");
+  assert.equal(alerts.alert("login-throttled", "autre@example.test"), true);
+  assert.equal(alerts.alert("cross-origin-write", "victime@example.test"), true);
+  await settle();
+  assert.equal(mails.length, 3);
+  const first = mails[0];
+  assert.equal(first.headers.Authorization, "Bearer re_test_key");
+  assert.deepEqual(first.body.to, ["admin@example.test"]);
+  assert.equal(first.body.from, "Alertes <alertes@example.test>");
+  assert.match(first.body.subject, /^\[Matchlight\] Alerte sécurité : /);
+  assert.ok(first.body.text.includes("1.2.3.4"));
+  assert.ok(!first.body.text.includes("\nInjected"), "line breaks in values are flattened");
+  time += 61 * 60_000;
+  assert.equal(alerts.alert("login-throttled", "victime@example.test"), true, "the cooldown expires after an hour");
+  for (let index = 0; index < 20; index += 1) alerts.alert("api-flood", `compte-${index}@example.test`);
+  await settle();
+  assert.equal(mails.length - 3, 10, `at most ten mails in the new hour (${mails.length - 3})`);
+});
+
+test("a failing mail provider never breaks the request that triggered the alert", async () => {
+  const warnings = [];
+  const alerts = createSecurityAlerts({
+    env: ALERT_ENV, fetchImpl: async () => { throw new Error("réseau"); }, log: { warn: (message) => warnings.push(message) }
+  });
+  assert.equal(alerts.alert("server-error", "/api/x"), true);
+  await settle();
+  assert.ok(warnings.some((message) => message.includes("impossible")));
+});
+
+test("the admin is mailed about a brute-force attempt, a foreign-origin write and a refused admin action", async () => {
+  const admin = { id: USER.id, email: "joueur@example.test", email_confirmed_at: "2026-01-01T00:00:00Z" };
+  const { mails, fetchImpl } = recordingFetch(cloudFetch({ loginStatus: 400, user: admin }));
+  const { baseUrl } = await startCloud({
+    fetchImpl,
+    env: { ...ALERT_ENV, SUPABASE_CATALOG_ADMIN_EMAIL: "admin@example.test", SUPABASE_SECRET_KEY: "secret" }
+  });
+  for (let attempt = 0; attempt < 11; attempt += 1) await login(baseUrl, "cible@example.test", "mot-de-passe-secret-42");
+  await settle();
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].body.subject, /connexions ratées/);
+  assert.ok(mails[0].body.text.includes("cible@example.test"));
+  assert.ok(!JSON.stringify(mails[0].body).includes("mot-de-passe-secret-42"), "passwords never reach a mail");
+
+  await fetch(`${baseUrl}/api/packs/open`, { method: "POST", headers: { Origin: "https://evil.example", "Content-Type": "application/json" }, body: "{}" });
+  await settle();
+  assert.equal(mails.length, 2);
+  assert.match(mails[1].body.subject, /autre site/);
+  assert.ok(mails[1].body.text.includes("https://evil.example"));
+});
+
+test("a non-admin who tries the admin import triggers an alert", async () => {
+  const { mails, fetchImpl } = recordingFetch(cloudFetch());
+  const { baseUrl } = await startCloud({
+    fetchImpl,
+    env: { ...ALERT_ENV, SUPABASE_CATALOG_ADMIN_EMAIL: "admin@example.test", SUPABASE_SECRET_KEY: "secret" }
+  });
+  const cookie = (await login(baseUrl)).headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
+  const attempt = await fetch(`${baseUrl}/api/catalog/import`, { method: "POST", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ cards: [] }) });
+  assert.equal(attempt.status, 403);
+  await settle();
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].body.subject, /administrateur/);
+  assert.ok(mails[0].body.text.includes(USER.email));
+});
+
+test("a burst of malformed addresses raises one alert", async () => {
+  const { mails, fetchImpl } = recordingFetch(async () => new Response("{}"));
+  const directory = mkdtempSync(join(tmpdir(), "matchlight-alerts-"));
+  const app = createAppServer({ dbPath: join(directory, "test.sqlite"), env: ALERT_ENV, fetchImpl });
+  app.directory = directory;
+  const baseUrl = await listen(app);
+  for (let index = 0; index < 25; index += 1) await fetch(`${baseUrl}/%E0%A4%A`);
+  await settle();
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].body.subject, /mal formées/);
+});

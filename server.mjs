@@ -10,6 +10,7 @@ import { createSupabaseApiHandler } from "./supabase-backend.mjs";
 import { createSupabaseAuthHandler } from "./supabase-auth.mjs";
 import { findPackType, pickUltimateBracket } from "./public/pack-types.js";
 import { securityHeaders, isSecureRequest, isSameOrigin, createRateLimiter } from "./security.mjs";
+import { createSecurityAlerts, describeRequest } from "./alerts.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(ROOT, "public");
@@ -538,11 +539,13 @@ function serveStatic(response, pathname) {
     requestedPath = pathname === "/" ? "/index.html" : decodeURIComponent(pathname);
   } catch {
     response.writeHead(400);
-    return response.end("Bad request");
+    response.end("Bad request");
+    return "bad";
   }
   if (requestedPath.includes("\0")) {
     response.writeHead(400);
-    return response.end("Bad request");
+    response.end("Bad request");
+    return "bad";
   }
   const filePath = requestedPath === "/demo-cards.json"
     ? DEMO_CARDS
@@ -602,12 +605,15 @@ export function createAppServer({
   const supabaseConfig = getSupabaseConfig(env);
   const db = supabaseConfig ? null : createDatabase(dbPath);
   const pool = null;
-  const auth = supabaseConfig ? createSupabaseAuthHandler({ ...supabaseConfig, fetchImpl }) : null;
+  const alerts = createSecurityAlerts({ env, fetchImpl });
+  const onAlert = alerts.alert;
+  const auth = supabaseConfig ? createSupabaseAuthHandler({ ...supabaseConfig, onAlert, fetchImpl }) : null;
   const api = supabaseConfig
     ? createSupabaseApiHandler({
         ...supabaseConfig,
         rosterSources: ROSTER_CATALOGS.filter(({ prefix }) => prefix !== "ic").map(({ catalog }) => catalog.source),
         catalogAdminEmail: env.SUPABASE_CATALOG_ADMIN_EMAIL,
+        onAlert,
         fetchImpl
       })
     : createApiHandler(db);
@@ -616,6 +622,7 @@ export function createAppServer({
     secure: isSecureRequest(request)
   });
   const apiLimiter = createRateLimiter({ windowMs: 60_000, max: API_REQUESTS_PER_MINUTE });
+  const badRequests = createRateLimiter({ windowMs: 10 * 60_000, max: 20 });
   const handleRequest = async (request, response) => {
     for (const [name, value] of Object.entries(headersFor(request))) response.setHeader(name, value);
     let url;
@@ -625,9 +632,13 @@ export function createAppServer({
       response.writeHead(400);
       return response.end("Bad request");
     }
+    const noteBadRequest = () => {
+      if (badRequests.hit("all").limited) onAlert("bad-requests", "site", describeRequest(request));
+    };
     if (url.pathname.startsWith("/api/")) {
       try {
         if (request.method !== "GET" && request.method !== "HEAD" && !isSameOrigin(request)) {
+          onAlert("cross-origin-write", url.pathname, { ...describeRequest(request), origine: request.headers.origin });
           return sendJson(response, 403, { error: "Requête refusée : origine inconnue." });
         }
         if (request.method === "GET" && url.pathname === "/api/auth/config") {
@@ -643,6 +654,7 @@ export function createAppServer({
           if (!user) return sendJson(response, 401, { error: "Connecte-toi pour accéder à ton club." });
           const budget = apiLimiter.hit(user.user?.id || "anonymous");
           if (budget.limited) {
+            onAlert("api-flood", user.user?.email || user.user?.id || "inconnu", describeRequest(request));
             response.setHeader("Retry-After", String(budget.retryAfter));
             return sendJson(response, 429, { error: "Trop de requêtes. Réessaie dans quelques secondes." });
           }
@@ -652,7 +664,14 @@ export function createAppServer({
         }
       } catch (error) {
         // An oversized body is left unread, so the connection must not be reused.
-        if (error.status === 413) response.setHeader("Connection", "close");
+        if (error.status === 413) {
+          response.setHeader("Connection", "close");
+          onAlert("oversized-body", url.pathname, describeRequest(request));
+        } else if (!error.status || error.status >= 500) {
+          onAlert("server-error", url.pathname, { ...describeRequest(request), erreur: error.message });
+        } else if (error.status === 400) {
+          noteBadRequest();
+        }
         sendJson(response, error.status || 500, {
           error: error.status ? error.message : "The request could not be completed."
         });
@@ -663,11 +682,12 @@ export function createAppServer({
       response.writeHead(405, { Allow: "GET, HEAD" });
       return response.end("Method not allowed");
     }
-    serveStatic(response, url.pathname);
+    if (serveStatic(response, url.pathname) === "bad") noteBadRequest();
   };
   const server = createHttpServer((request, response) => {
     // Any failure answers with an error instead of taking the whole process down.
-    Promise.resolve(handleRequest(request, response)).catch(() => {
+    Promise.resolve(handleRequest(request, response)).catch((error) => {
+      onAlert("server-error", "serveur", { ...describeRequest(request), erreur: error?.message });
       if (!response.headersSent) response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
       response.end("Internal error");
     });

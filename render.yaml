@@ -18,3 +18,8 @@ services:
         sync: false
       - key: SUPABASE_CATALOG_ADMIN_EMAIL
         sync: false
+      # Optional: e-mail alerts about suspicious activity (Resend API key, resend.com).
+      - key: RESEND_API_KEY
+        sync: false
+      - key: SECURITY_ALERT_EMAIL
+        sync: false

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createRateLimiter } from "./security.mjs";
+import { describeRequest } from "./alerts.mjs";
 
 const ACCESS_COOKIE = "matchlight_access";
 const REFRESH_COOKIE = "matchlight_refresh";
@@ -93,7 +94,7 @@ function getErrorMessage(payload, fallback) {
   return payload.msg || payload.message || payload.error_description || payload.error || fallback;
 }
 
-export function createSupabaseAuthHandler({ supabaseUrl, anonKey, publicUrl = "", fetchImpl = fetch }) {
+export function createSupabaseAuthHandler({ supabaseUrl, anonKey, publicUrl = "", onAlert = () => {}, fetchImpl = fetch }) {
   const baseUrl = supabaseUrl.replace(/\/+$/, "");
   const loginAttempts = createRateLimiter({ windowMs: 5 * 60_000, max: 10 });
   const signupAttempts = createRateLimiter({ windowMs: 60 * 60_000, max: 5 });
@@ -210,7 +211,10 @@ export function createSupabaseAuthHandler({ supabaseUrl, anonKey, publicUrl = ""
           throw Object.assign(new Error("Entre une adresse courriel valide et un mot de passe d’au moins six caractères."), { status: 400 });
         }
         const signupLimit = signupAttempts.hit(email.toLowerCase());
-        if (signupLimit.limited) return tooMany(response, signupLimit);
+        if (signupLimit.limited) {
+          onAlert("signup-throttled", email.toLowerCase(), describeRequest(request));
+          return tooMany(response, signupLimit);
+        }
         const result = await authRequest("signup", { body: { email, password } });
         if (!result.response.ok) {
           return sendJson(response, Math.min(result.response.status, 500), {
@@ -234,7 +238,10 @@ export function createSupabaseAuthHandler({ supabaseUrl, anonKey, publicUrl = ""
         }
         const loginKey = email.toLowerCase();
         const loginLimit = loginAttempts.hit(loginKey);
-        if (loginLimit.limited) return tooMany(response, loginLimit);
+        if (loginLimit.limited) {
+          onAlert("login-throttled", loginKey, describeRequest(request));
+          return tooMany(response, loginLimit);
+        }
         const result = await authRequest("token?grant_type=password", { body: { email, password } });
         if (result.response.ok) loginAttempts.reset(loginKey);
         if (!result.response.ok) {

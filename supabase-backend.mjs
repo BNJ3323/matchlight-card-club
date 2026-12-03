@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
 import { findPackType } from "./public/pack-types.js";
+import { describeRequest } from "./alerts.mjs";
 import { normalizeCard, presentCard, POSITIONS, RARITIES } from "./card-domain.mjs";
 
 const MAX_BODY_BYTES = 16_000_000;
@@ -125,6 +126,7 @@ export function createSupabaseApiHandler({
   serviceRoleKey = "",
   rosterSources = [],
   catalogAdminEmail = "",
+  onAlert = () => {},
   fetchImpl = fetch
 }) {
   const baseUrl = supabaseUrl.replace(/\/+$/, "");
@@ -429,6 +431,7 @@ export function createSupabaseApiHandler({
 
     if (request.method === "POST" && url.pathname === "/api/catalog/import") {
       if (!isAdmin(user)) {
+        onAlert("admin-denied", user?.email || "inconnu", describeRequest(request));
         throw Object.assign(new Error("Seul le compte administrateur peut modifier le catalogue partagé."), { status: 403 });
       }
       if (!serviceRoleKey) {
@@ -459,6 +462,7 @@ export function createSupabaseApiHandler({
     if (imageRoute && (request.method === "PUT" || request.method === "DELETE")) {
       const scope = IMAGE_SCOPES[imageRoute[1]];
       if (!isAdmin(user)) {
+        onAlert("admin-denied", user?.email || "inconnu", describeRequest(request));
         throw Object.assign(new Error("Seul le compte administrateur peut modifier les photos des joueurs."), { status: 403 });
       }
       if (!serviceRoleKey) {
