@@ -360,6 +360,8 @@ test("a legacy SQLite database retains wallet and collection while roster column
   assert.equal(state.collectionCount, 1);
   assert.equal(collection.cards.some((card) => card.id === "legacy-card"), true);
   assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE source_title IS NOT NULL").get().count, 19893);
+  // A database built before the Icônes extension accepts the new rarity once reopened.
+  assert.ok(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE rarity = 'ICONIC'").get().count >= 120);
 });
 
 test("roster profile upgrades refresh card data without resetting the wallet or collection", async () => {

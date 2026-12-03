@@ -1,5 +1,5 @@
 export const POSITIONS = new Set(["GK", "DF", "MF", "FW", "UNK", "CB", "LB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"]);
-export const RARITIES = new Set(["COMMON", "RARE", "ELITE"]);
+export const RARITIES = new Set(["COMMON", "RARE", "ELITE", "ICONIC"]);
 export const STAT_KEYS = ["pace", "shooting", "passing", "dribbling", "defending", "physical"];
 const GOALKEEPER_STAT_KEYS = ["diving", "handling", "kicking", "reflexes", "speed", "positioning"];
 const GOALKEEPER_STORAGE_KEYS = {

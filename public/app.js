@@ -25,8 +25,8 @@ const GOALKEEPER_STATS = [
   { key: "speed", compact: "VIT", label: "Vitesse" },
   { key: "positioning", compact: "POS", label: "Placement" }
 ];
-const RARITY_LABELS = { COMMON: "FONDATION", RARE: "RARE", ELITE: "PROJECTEUR" };
-const RARITY_ORDER = { COMMON: 0, RARE: 1, ELITE: 2 };
+const RARITY_LABELS = { COMMON: "FONDATION", RARE: "RARE", ELITE: "PROJECTEUR", ICONIC: "ICONIQUE" };
+const RARITY_ORDER = { COMMON: 0, RARE: 1, ELITE: 2, ICONIC: 3 };
 
 const elements = {
   bootScreen: document.querySelector("#bootScreen"),
@@ -473,7 +473,8 @@ async function refreshClub({ includeCatalog = true } = {}) {
       const aIsRoster = a.id.startsWith("pl-") || a.id.startsWith("l1-") || a.id.startsWith("es-");
       const bIsRoster = b.id.startsWith("pl-") || b.id.startsWith("l1-") || b.id.startsWith("es-");
       const rosterOrder = Number(!aIsRoster) - Number(!bIsRoster);
-      return rosterOrder || b.edition.localeCompare(a.edition) || a.club.localeCompare(b.club) || a.name.localeCompare(b.name);
+      const iconOrder = Number(b.rarity === "ICONIC") - Number(a.rarity === "ICONIC");
+      return iconOrder || rosterOrder || b.edition.localeCompare(a.edition) || a.club.localeCompare(b.club) || a.name.localeCompare(b.name);
     });
     catalogSources = catalogue.sources;
     renderCatalogue();
@@ -549,7 +550,9 @@ async function openPack(source, packId = "standard") {
     } else {
       setToast(pack.id === "standard"
         ? "Pack supplémentaire ouvert. Les trois cartes sont ajoutées à ta collection."
-        : `Pack ${pack.name} ouvert. Les ${pack.size} cartes sont ajoutées à ta collection.`);
+        : pack.size === 1
+          ? `Pack ${pack.name} ouvert. La carte est ajoutée à ta collection.`
+          : `Pack ${pack.name} ouvert. Les ${pack.size} cartes sont ajoutées à ta collection.`);
     }
   } catch (error) {
     elements.packScene.classList.remove("has-reveal");
