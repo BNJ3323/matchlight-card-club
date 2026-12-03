@@ -1,0 +1,272 @@
+// "Ligue" tab: waiting queue, the next match with the opposing team, standings and fixtures.
+// All rules (schedule, freeze on Friday 20:00, simulation) live in the database; this file only displays them.
+import { formationSlots } from "/team.js";
+import { capitalize, formatCountdown, readinessMessage } from "/league-domain.js";
+
+const TIME_ZONE = "Europe/Paris";
+const REFRESH_MS = 45_000;
+const kickoffFormat = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE
+});
+const shortFormat = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "short", day: "numeric", month: "short", timeZone: TIME_ZONE
+});
+const dayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: TIME_ZONE });
+const clockFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
+
+export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageUrl, openTeam }) {
+  const root = document.querySelector("#leagueView");
+  const body = root.querySelector("#leagueBody");
+  const heading = root.querySelector("#leagueHeading");
+  const dialog = root.querySelector("#leagueMatchDialog");
+  const dialogBody = root.querySelector("#leagueMatchBody");
+  let data = null;
+  let clockOffset = 0;
+  let timer = null;
+  let side = "opponent";
+  let failure = "";
+
+  const now = () => Date.now() + clockOffset;
+  const esc = escapeHtml;
+
+  function initials(name) {
+    return name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  }
+  function shortName(name) {
+    const parts = name.split(/\s+/);
+    return parts.length > 1 ? parts.slice(1).join(" ") : name;
+  }
+
+  function slotMarkup(card, slot, label) {
+    const style = slot ? ` style="left:${slot.x}%;top:${slot.y}%"` : "";
+    if (!card) {
+      return `<div class="team-slot is-static is-empty"${style}><span class="team-slot-face" aria-hidden="true">–</span><span class="team-slot-name">${esc(label)}</span></div>`;
+    }
+    const photo = safeImageUrl(card.imageUrl);
+    return `<div class="team-slot is-static" data-rarity="${esc(card.rarity)}"${style}>
+      <span class="team-slot-face">${photo
+        ? `<img src="${esc(photo)}" alt="" loading="lazy" decoding="async">`
+        : `<span aria-hidden="true">${esc(initials(card.name))}</span>`}<b class="team-slot-rating">${card.rating}</b></span>
+      <span class="team-slot-name">${esc(shortName(card.name))}</span>
+      <span class="team-slot-pos">${esc(card.position)}</span></div>`;
+  }
+
+  function lineupMarkup(lineup) {
+    if (!lineup) return `<p class="league-note">Équipe indisponible.</p>`;
+    const slots = formationSlots(lineup.formation);
+    return `<p class="league-strength">Formation ${esc(lineup.formation)} · force ${Number(lineup.strength || 0).toFixed(1).replace(".", ",")}${lineup.complete ? "" : " · incomplète"}</p>
+      <div class="team-pitch league-pitch">${slots.map((slot, index) => slotMarkup(lineup.starters[index], slot, slot.label)).join("")}</div>
+      <h3 class="league-bench-title">Remplaçants</h3>
+      <div class="team-bench league-bench">${lineup.bench.map((card, index) => slotMarkup(card, null, `R${index + 1}`)).join("")}</div>`;
+  }
+
+  function renderQueue() {
+    const { queue, required } = data;
+    const percent = Math.min(100, Math.round((queue.size / required) * 100));
+    const readiness = readinessMessage(data.myTeam);
+    let note;
+    if (!queue.joined) {
+      note = "Tu n’es pas dans la file d’attente.";
+    } else if (queue.position > required) {
+      note = `Tu es n°${queue.position} : tu joueras dans le prochain groupe de ${required}.`;
+    } else {
+      note = `Tu es n°${queue.position} dans la file.`;
+    }
+    body.innerHTML = `
+      <article class="league-card">
+        <p class="league-kicker">FILE D’ATTENTE</p>
+        <p class="league-big"><strong>${queue.size}</strong> / ${required} clubs</p>
+        <div class="league-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${required}" aria-valuenow="${Math.min(queue.size, required)}"><span style="width:${percent}%"></span></div>
+        <p class="league-copy">${esc(note)} Dès que ${required} clubs attendent, le championnat est créé : 19 journées, un match par semaine, le samedi ou le dimanche. Il démarre le lundi suivant.</p>
+        ${data.canJoin ? `<button type="button" class="primary-button" data-action="join">Rejoindre la file <span aria-hidden="true">↗</span></button>` : ""}
+      </article>
+      <article class="league-card">
+        <p class="league-kicker">TON ÉQUIPE</p>
+        <p class="league-copy ${readiness.ok ? "is-ok" : "is-warning"}">${esc(readiness.text)}</p>
+        <button type="button" class="text-button" data-action="team">Composer mon équipe <span aria-hidden="true">→</span></button>
+      </article>`;
+  }
+
+  function nextMatchMarkup() {
+    const match = data.nextMatch;
+    if (!match) {
+      return data.league.status === "finished"
+        ? `<article class="league-card"><p class="league-kicker">SAISON TERMINÉE</p><p class="league-copy">Les 19 journées sont jouées. Tu peux rejoindre la file pour le prochain championnat.</p>
+            ${data.canJoin ? `<button type="button" class="primary-button" data-action="join">Rejoindre la file <span aria-hidden="true">↗</span></button>` : ""}</article>`
+        : "";
+    }
+    const opponent = match.isHome ? match.awayName : match.homeName;
+    const me = match.isHome ? match.homeName : match.awayName;
+    const kickoff = Date.parse(match.kickoffAt);
+    const lock = Date.parse(match.lockAt);
+    const locked = match.status !== "scheduled";
+    const readiness = readinessMessage(data.myTeam);
+    let lower;
+    if (!locked) {
+      lower = `
+        <p class="league-copy ${readiness.ok ? "is-ok" : "is-warning"}">${esc(readiness.text)}</p>
+        <p class="league-copy">Ton équipe est figée ${esc(shortFormat.format(lock))} à ${esc(clockFormat.format(lock))}. L’équipe de ${esc(opponent)} sera visible à ce moment-là.</p>
+        <button type="button" class="primary-button" data-action="team">Composer mon équipe <span aria-hidden="true">→</span></button>`;
+    } else {
+      const shown = side === "opponent" ? match.opponentLineup : match.myLineup;
+      lower = `
+        <p class="league-copy">Les équipes sont figées. Le match est joué automatiquement au coup d’envoi.</p>
+        <div class="league-tabs" role="tablist">
+          <button type="button" role="tab" data-side="opponent" aria-selected="${side === "opponent"}">${esc(opponent)}</button>
+          <button type="button" role="tab" data-side="me" aria-selected="${side === "me"}">Mon équipe</button>
+        </div>
+        ${lineupMarkup(shown)}`;
+    }
+    return `
+      <article class="league-card league-next">
+        <p class="league-kicker">PROCHAIN MATCH · JOURNÉE ${match.round} / ${data.league.rounds}</p>
+        <div class="league-versus">
+          <span class="league-side is-me"><small>${match.isHome ? "DOMICILE" : "EXTÉRIEUR"}</small>${esc(me)}</span>
+          <b aria-hidden="true">VS</b>
+          <span class="league-side"><small>${match.isHome ? "EXTÉRIEUR" : "DOMICILE"}</small>${esc(opponent)}</span>
+        </div>
+        <p class="league-when"><strong>${esc(capitalize(kickoffFormat.format(kickoff)))}</strong><span>${esc(formatCountdown(kickoff - now()))}</span></p>
+        ${lower}
+      </article>`;
+  }
+
+  function standingsMarkup() {
+    const rows = data.standings.map((row, index) => `
+      <tr class="${row.isMe ? "is-me" : ""}"><td>${index + 1}</td><th scope="row">${esc(row.name)}</th>
+        <td>${row.played}</td><td>${row.won}</td><td>${row.drawn}</td><td>${row.lost}</td>
+        <td>${row.goalDifference > 0 ? "+" : ""}${row.goalDifference}</td><td><strong>${row.points}</strong></td></tr>`).join("");
+    return `<article class="league-card">
+      <p class="league-kicker">CLASSEMENT · ${data.league.roundsPlayed} / ${data.league.rounds} JOURNÉES JOUÉES</p>
+      <div class="league-table-wrap"><table class="league-table">
+        <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col">J</th><th scope="col">G</th><th scope="col">N</th><th scope="col">P</th><th scope="col">Diff</th><th scope="col">Pts</th></tr></thead>
+        <tbody>${rows}</tbody></table></div></article>`;
+  }
+
+  function fixturesMarkup() {
+    const rows = data.fixtures.map((fixture) => {
+      const when = shortFormat.format(Date.parse(fixture.kickoffAt));
+      let result = `<span class="league-chip">${esc(clockFormat.format(Date.parse(fixture.kickoffAt)))}</span>`;
+      if (fixture.status === "played") {
+        const outcome = fixture.myScore > fixture.opponentScore ? "V" : fixture.myScore < fixture.opponentScore ? "D" : "N";
+        const label = fixture.forfeit === "me" ? " · forfait" : fixture.forfeit === "opponent" ? " · forfait adverse" : fixture.forfeit === "both" ? " · double forfait" : "";
+        result = `<span class="league-chip is-${outcome}">${outcome} ${fixture.myScore}-${fixture.opponentScore}${label}</span>`;
+      } else if (fixture.status === "locked") {
+        result = `<span class="league-chip">Équipes figées</span>`;
+      }
+      const clickable = fixture.status !== "scheduled";
+      return `<li><${clickable ? `button type="button" data-match="${fixture.id}"` : "div"} class="league-fixture">
+        <span class="league-round">J${fixture.round}</span>
+        <span class="league-fixture-main"><strong>${esc(fixture.opponent)}</strong><small>${esc(when)} · ${fixture.isHome ? "domicile" : "extérieur"}</small></span>
+        ${result}</${clickable ? "button" : "div"}></li>`;
+    }).join("");
+    return `<article class="league-card"><p class="league-kicker">MON CALENDRIER</p><ul class="league-fixtures">${rows}</ul></article>`;
+  }
+
+  function render() {
+    if (failure) {
+      body.innerHTML = `<p class="league-note is-error">${esc(failure)}</p>`;
+      return;
+    }
+    if (!data) {
+      body.innerHTML = `<p class="league-note">Chargement du championnat…</p>`;
+      return;
+    }
+    if (!data.league) {
+      heading.textContent = "En attente de joueurs.";
+      renderQueue();
+      return;
+    }
+    const starts = Date.parse(data.league.startsAt);
+    heading.textContent = data.league.status === "finished" ? "Saison terminée." : "Ton championnat.";
+    const banner = data.league.status === "active" && starts > now()
+      ? `<p class="league-banner">Le championnat commence le ${esc(dayFormat.format(starts))}. La première journée se joue le week-end suivant ce lundi.</p>`
+      : "";
+    body.innerHTML = banner + nextMatchMarkup() + standingsMarkup() + fixturesMarkup();
+  }
+
+  async function load() {
+    try {
+      data = await requestJson("/api/league");
+      clockOffset = Date.parse(data.now) - Date.now();
+      failure = "";
+    } catch (error) {
+      failure = `Impossible de charger le championnat : ${error.message}`;
+    }
+    render();
+  }
+
+  async function openMatch(id) {
+    try {
+      const match = await requestJson(`/api/league/matches/${id}`);
+      const played = match.status === "played";
+      const score = played ? `${match.homeScore} - ${match.awayScore}` : "Équipes figées";
+      const note = match.forfeit
+        ? `<p class="league-note">${match.forfeit === "both" ? "Double forfait : aucun des deux clubs n’avait de onze complet." : `Forfait de ${esc(match.forfeit === "home" ? match.homeName : match.awayName)} : onze incomplet.`}</p>`
+        : "";
+      dialogBody.dataset.match = String(id);
+      dialogBody.innerHTML = `
+        <p class="league-kicker">JOURNÉE ${match.round} · ${esc(shortFormat.format(Date.parse(match.kickoffAt)))}</p>
+        <p class="league-scoreline"><span>${esc(match.homeName)}</span><strong>${score}</strong><span>${esc(match.awayName)}</span></p>
+        ${note}
+        <div class="league-tabs" role="tablist">
+          <button type="button" role="tab" data-lineup="home" aria-selected="true">${esc(match.homeName)}</button>
+          <button type="button" role="tab" data-lineup="away" aria-selected="false">${esc(match.awayName)}</button>
+        </div>
+        <div class="league-dialog-lineup">${lineupMarkup(match.homeLineup)}</div>`;
+      dialogBody._match = match;
+      if (!dialog.open) dialog.showModal();
+    } catch (error) {
+      setToast(error.message, true);
+    }
+  }
+
+  body.addEventListener("click", async (event) => {
+    const action = event.target.closest("[data-action]")?.dataset.action;
+    if (action === "team") return openTeam();
+    if (action === "join") {
+      try {
+        await requestJson("/api/league/join", { method: "POST", body: "{}" });
+        await load();
+      } catch (error) {
+        setToast(error.message, true);
+      }
+      return;
+    }
+    const tab = event.target.closest("[data-side]");
+    if (tab) {
+      side = tab.dataset.side;
+      render();
+      return;
+    }
+    const fixture = event.target.closest("[data-match]");
+    if (fixture) openMatch(fixture.dataset.match);
+  });
+
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog || event.target.closest("[data-close]")) {
+      dialog.close();
+      return;
+    }
+    const tab = event.target.closest("[data-lineup]");
+    const match = dialogBody._match;
+    if (!tab || !match) return;
+    dialogBody.querySelectorAll("[data-lineup]").forEach((button) => {
+      button.setAttribute("aria-selected", String(button === tab));
+    });
+    dialogBody.querySelector(".league-dialog-lineup").innerHTML =
+      lineupMarkup(tab.dataset.lineup === "home" ? match.homeLineup : match.awayLineup);
+  });
+
+  return {
+    async show() {
+      render();
+      await load();
+      clearInterval(timer);
+      timer = setInterval(load, REFRESH_MS);
+    },
+    hide() {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+}

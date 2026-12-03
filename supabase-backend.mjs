@@ -217,6 +217,47 @@ export function createSupabaseApiHandler({
     });
   }
 
+  // Frozen lineups carry card ids and names; add the photos like everywhere else.
+  function withLineupImages(lineup, images) {
+    if (!lineup) return lineup;
+    return {
+      ...lineup,
+      starters: attachImages((lineup.starters || []).map((card) => card || { id: null }), images)
+        .map((card) => (card.id ? card : null)),
+      bench: attachImages((lineup.bench || []).map((card) => card || { id: null }), images)
+        .map((card) => (card.id ? card : null))
+    };
+  }
+
+  async function handleLeague(request, response, url, accessToken) {
+    if (request.method === "GET" && url.pathname === "/api/league") {
+      const [overview, images] = await Promise.all([
+        rpc("matchlight_league_overview", {}, { accessToken }),
+        loadImageUrls(accessToken)
+      ]);
+      if (overview.nextMatch) {
+        overview.nextMatch.myLineup = withLineupImages(overview.nextMatch.myLineup, images);
+        overview.nextMatch.opponentLineup = withLineupImages(overview.nextMatch.opponentLineup, images);
+      }
+      return sendJson(response, 200, overview);
+    }
+    if (request.method === "POST" && url.pathname === "/api/league/join") {
+      await rpc("matchlight_league_join", {}, { accessToken });
+      return sendJson(response, 200, { joined: true });
+    }
+    const matchRoute = url.pathname.match(/^\/api\/league\/matches\/(\d{1,15})$/);
+    if (request.method === "GET" && matchRoute) {
+      const [match, images] = await Promise.all([
+        rpc("matchlight_league_match", { p_match_id: Number(matchRoute[1]) }, { accessToken }),
+        loadImageUrls(accessToken)
+      ]);
+      match.homeLineup = withLineupImages(match.homeLineup, images);
+      match.awayLineup = withLineupImages(match.awayLineup, images);
+      return sendJson(response, 200, match);
+    }
+    throw Object.assign(new Error("Route introuvable."), { status: 404 });
+  }
+
   function dayKey(date = new Date()) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   }
@@ -317,6 +358,10 @@ export function createSupabaseApiHandler({
         p_bench: lineup.bench
       }, { accessToken });
       return sendJson(response, 200, saved);
+    }
+
+    if (url.pathname === "/api/league" || url.pathname.startsWith("/api/league/")) {
+      return handleLeague(request, response, url, accessToken);
     }
 
     if (request.method === "POST" && url.pathname === "/api/catalog/import") {

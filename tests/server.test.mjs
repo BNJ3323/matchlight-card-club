@@ -30,7 +30,7 @@ test("the local app reports that Supabase authentication is disabled by default"
   const { baseUrl } = await startTestServer();
   const response = await fetch(`${baseUrl}/api/auth/config`);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { enabled: false });
+  assert.deepEqual(await response.json(), { enabled: false, championship: false });
 });
 
 test("pack opening debits credits and persists the three pulls", async () => {
