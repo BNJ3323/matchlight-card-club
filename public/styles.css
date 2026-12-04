@@ -1343,3 +1343,17 @@ button.league-fixture:hover { border-color: var(--line-strong); }
   .league-dialog.has-card-panel[open] { grid-template-columns: 1fr; }
   .league-card-panel { grid-column: 1; }
 }
+
+/* Neutral silhouette with the club's shirt colours and the player's number (no face, no logo). */
+.kit { display: block; }
+.kit .kit-skin { fill: var(--kit-skin); }
+.kit .kit-shirt { fill: var(--kit-primary); }
+.kit .kit-trim { fill: var(--kit-secondary); }
+.kit .kit-number { fill: var(--kit-number); font-family: Impact, "Arial Narrow", sans-serif; font-size: 30px; letter-spacing: .02em; }
+.portrait .kit { position: relative; z-index: 2; align-self: end; width: auto; height: 112px; }
+.portrait:not(.has-photo)::before, .portrait:not(.has-photo)::after,
+.detail-portrait::before, .detail-portrait::after { display: none; }
+.detail-portrait .kit { position: relative; z-index: 1; width: 100%; height: 100%; }
+.detail-portrait.has-photo .kit { display: none; }
+.team-slot-face .kit { width: 100%; height: 100%; border-radius: 50%; background: rgba(8, 12, 24, .55); }
+.league-card-portrait .kit { width: auto; height: 100%; align-self: end; }

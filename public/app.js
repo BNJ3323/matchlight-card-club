@@ -6,6 +6,9 @@ import { createPackRitual } from "/ritual.js";
 import { PACK_TYPES, findPackType } from "/pack-types.js";
 import { createProfileDialog } from "/profile.js";
 import { createDailyReward } from "/daily.js";
+import { kitMarkup, loadKits } from "/kit.js";
+
+loadKits();
 
 const PACK_COST = findPackType("standard").cost;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -317,7 +320,6 @@ function cardMarkup(card, index = 0, isPackPull = false) {
   const stats = statLabels.map(({ key, compact }) => `
     <span><strong>${card.stats[key]}</strong><b>${compact}</b></span>
   `).join("");
-  const initials = card.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const photo = safeImageUrl(card.imageUrl);
   const cardClass = `${isPackPull ? "player-card is-pack-pull" : "player-card"}${photo ? " has-photo" : ""}`;
   const cardStyle = isPackPull ? `--reveal-delay:${index * 250}ms` : `animation-delay:${Math.min(index, 4) * 90}ms`;
@@ -329,7 +331,7 @@ function cardMarkup(card, index = 0, isPackPull = false) {
       </div>
       <div class="portrait${photo ? " has-photo" : ""}" aria-hidden="true">${photo
         ? `<img class="portrait-photo" src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async">`
-        : `<span>${initials}</span>`}</div>
+        : kitMarkup(card)}</div>
       <div class="player-card-main">
         <div class="card-identification">
           <span class="card-edition">${escapeHtml(card.edition)}</span>
@@ -557,12 +559,12 @@ function applyCollectionFilters({ keepPage = false } = {}) {
 }
 
 function showPlayerDetail(card) {
-  const initials = card.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const statLabels = card.position === "GK" ? GOALKEEPER_STATS : OUTFIELD_STATS;
   elements.detailCard.dataset.rarity = card.rarity;
   elements.detailRating.textContent = String(card.rating);
   elements.detailPosition.textContent = card.position;
-  elements.detailPortrait.querySelector("span").textContent = initials;
+  elements.detailPortrait.querySelector(".kit")?.remove();
+  elements.detailPortrait.insertAdjacentHTML("afterbegin", kitMarkup(card));
   openedDetail = card;
   setPhotoFeedback("");
   document.querySelector('input[name="photoScope"][value="cards"]').checked = true;
