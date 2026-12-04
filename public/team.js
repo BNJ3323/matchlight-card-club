@@ -85,6 +85,29 @@ export function findCard(lineup, cardId) {
   return null;
 }
 
+// Best possible team: each line of the formation gets the highest-rated cards of that position group,
+// one card per player (the best season). The bench takes the best spare goalkeeper, then the best remaining cards.
+export function autoLineup(cards, formation) {
+  const slots = formationSlots(formation);
+  const ranked = [...cards]
+    .filter((card) => groupOf(card.position))
+    .sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name, "fr") || (a.id < b.id ? -1 : 1));
+  const usedPlayers = new Set();
+  const usedCards = new Set();
+  const take = (predicate) => {
+    const card = ranked.find((candidate) => !usedPlayers.has(candidate.playerId) && !usedCards.has(candidate.id) && predicate(candidate));
+    if (!card) return null;
+    usedPlayers.add(card.playerId);
+    usedCards.add(card.id);
+    return card.id;
+  };
+  const starters = slots.map((slot) => take((card) => groupOf(card.position) === slot.group));
+  const bench = Array(BENCH).fill(null);
+  bench[0] = take((card) => groupOf(card.position) === "GK");
+  for (let index = 1; index < BENCH; index += 1) bench[index] = take(() => true);
+  return { formation, starters, bench };
+}
+
 export function createTeamView({ requestJson, setToast, getCards, escapeHtml, safeImageUrl }) {
   const root = document.querySelector("#teamView");
   const formationSelect = root.querySelector("#teamFormation");
@@ -92,6 +115,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, sa
   const benchEl = root.querySelector("#teamBench");
   const summary = root.querySelector("#teamSummary");
   const clearButton = root.querySelector("#teamClear");
+  const autoButton = root.querySelector("#teamAuto");
   const statusEl = root.querySelector("#teamStatus");
   const emptyHint = root.querySelector("#teamEmpty");
   const dialog = root.querySelector("#teamPicker");
@@ -162,6 +186,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, sa
       <div class="${off ? "has-warning" : ""}"><strong>${off}</strong><span>Hors poste</span></div>`;
     emptyHint.hidden = getCards().length > 0;
     clearButton.disabled = starters.length + bench.length === 0;
+    autoButton.disabled = getCards().length === 0;
   }
 
   function setStatus(text, isError = false) {
@@ -290,6 +315,12 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, sa
   pickerSearch.addEventListener("input", renderPicker);
   pickerGroup.addEventListener("change", renderPicker);
   formationSelect.addEventListener("change", () => update(regroupLineup(lineup, formationSelect.value)));
+  autoButton.addEventListener("click", () => {
+    const next = autoLineup(getCards(), lineup.formation);
+    update(next);
+    const filled = next.starters.filter(Boolean).length;
+    setToast(filled === STARTERS ? "Équipe remplie avec tes meilleurs joueurs à chaque poste." : `Équipe remplie : ${filled}/${STARTERS} titulaires, il te manque des joueurs à certains postes.`);
+  });
   clearButton.addEventListener("click", () => update({ ...emptyLineup(), formation: lineup.formation }));
 
   formationSelect.innerHTML = FORMATION_ORDER.map((name) => `<option value="${name}">${name}</option>`).join("");
