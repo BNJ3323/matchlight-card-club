@@ -75,7 +75,6 @@ test("the Supabase catalogue search calls the database function with sanitised a
     calls.push({ url, body: options.body ? JSON.parse(options.body) : null });
     if (url.endsWith("/auth/v1/token?grant_type=password")) return json({ access_token: "access-test-token", refresh_token: "refresh-test-token", expires_in: 3600, user });
     if (url.endsWith("/auth/v1/user")) return json(user);
-    if (url.endsWith("/rpc/matchlight_player_images") || url.endsWith("/rpc/matchlight_card_images")) return json([]);
     if (url.endsWith("/rpc/matchlight_catalog_search")) {
       return json([{ id: "pl-1", playerId: "p1", name: "Kylian Mbappé", nationality: "France", position: "FW", rating: 93, rarity: "ELITE", clubId: "c1", club: "Paris", league: "Ligue 1", edition: "2022/23", total: 15 }]);
     }

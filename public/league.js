@@ -15,7 +15,7 @@ const shortFormat = new Intl.DateTimeFormat("fr-FR", {
 const dayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: TIME_ZONE });
 const clockFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
 
-export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageUrl, openTeam, profile }) {
+export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, profile }) {
   const root = document.querySelector("#leagueView");
   const body = root.querySelector("#leagueBody");
   const heading = root.querySelector("#leagueHeading");
@@ -49,11 +49,10 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
   function cardPanelMarkup(card) {
     const stats = (card.position === "GK" ? GOALKEEPER_STATS : OUTFIELD_STATS)
       .map(([key, label]) => `<div><dt>${label}</dt><dd>${card.stats?.[key] ?? "–"}</dd></div>`).join("");
-    const photo = safeImageUrl(card.imageUrl);
     return `<aside class="league-card-panel" data-rarity="${esc(card.rarity)}" aria-label="Fiche de ${esc(card.name)}">
       <button type="button" class="team-picker-close" data-close-card aria-label="Fermer la fiche">✕</button>
       <div class="league-card-head"><b>${card.rating}</b><span>${esc(card.position)}</span><em>${esc(RARITY_LABELS[card.rarity] || card.rarity)}</em></div>
-      <div class="league-card-portrait">${photo ? `<img src="${esc(photo)}" alt="" decoding="async">` : kitMarkup(card)}</div>
+      <div class="league-card-portrait">${kitMarkup(card)}</div>
       <h3>${esc(card.name)}</h3>
       <p class="league-card-meta">${esc(card.club)} · ${esc(card.league)}<br>${esc(card.nationality || "")}</p>
       <p class="league-card-meta">${esc(card.edition)}</p>
@@ -88,11 +87,8 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
     if (!card) {
       return `<div class="team-slot is-static is-empty"${style}><span class="team-slot-face" aria-hidden="true">–</span><span class="team-slot-name">${esc(label)}</span></div>`;
     }
-    const photo = safeImageUrl(card.imageUrl);
     return `<div class="team-slot is-static is-clickable" role="button" tabindex="0" data-card-id="${esc(card.id)}" aria-label="Voir la fiche de ${esc(card.name)}" data-rarity="${esc(card.rarity)}"${style}>
-      <span class="team-slot-face">${photo
-        ? `<img src="${esc(photo)}" alt="" loading="lazy" decoding="async">`
-        : kitMarkup(card, { crop: "bust" })}<b class="team-slot-rating">${card.rating}</b></span>
+      <span class="team-slot-face">${kitMarkup(card, { crop: "bust" })}<b class="team-slot-rating">${card.rating}</b></span>
       <span class="team-slot-name">${esc(shortName(card.name))}</span>
       <span class="team-slot-pos">${esc(card.position)}</span></div>`;
   }

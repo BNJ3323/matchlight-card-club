@@ -1,3 +1,4 @@
+import { kitMarkup } from "./kit.js";
 // "Marché" tab: buy cards from other players with game credits, and manage my own listings.
 // The database enforces every rule (escrow of the sold copy, credits, one buyer per listing).
 const PAGE = 20;
@@ -6,7 +7,7 @@ const BACKGROUND_MS = 20000;
 const RARITY_LABELS = { COMMON: "Commune", RARE: "Rare", ELITE: "Élite", ICONIC: "Iconique" };
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export function createMarketView({ requestJson, setToast, escapeHtml, safeImageUrl, onTrade, getCredits }) {
+export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, getCredits }) {
   const root = document.querySelector("#marketView");
   const list = root.querySelector("#marketList");
   const mine = root.querySelector("#marketMine");
@@ -39,16 +40,13 @@ export function createMarketView({ requestJson, setToast, escapeHtml, safeImageU
 
   function rowMarkup(item) {
     const card = item.card;
-    const photo = safeImageUrl(card.imageUrl);
     const affordable = getCredits() >= item.price;
     const owned = item.owned ? `<span class="market-owned">Tu en as ${item.owned}</span>` : "";
     const action = item.isMine
       ? `<button type="button" class="secondary-button" data-cancel="${esc(item.listingId)}">Retirer</button>`
       : `<button type="button" class="primary-button" data-buy="${esc(item.listingId)}"${affordable ? "" : " disabled"}>${affordable ? "Acheter" : "Crédits insuffisants"}</button>`;
     return `<li class="market-row${freshIds.has(item.listingId) ? " is-new" : ""}" data-rarity="${esc(card.rarity)}">
-      <span class="market-face">${photo
-        ? `<img src="${esc(photo)}" alt="" loading="lazy" decoding="async">`
-        : `<span aria-hidden="true">${esc(card.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</span>`}</span>
+      <span class="market-face">${kitMarkup(card, { crop: "bust" })}</span>
       <span class="market-rating">${card.rating}</span>
       <span class="market-info">
         <strong>${esc(card.name)}</strong>

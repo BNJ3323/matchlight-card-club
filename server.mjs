@@ -761,10 +761,7 @@ export function createAppServer({
         fetchImpl
       })
     : createApiHandler(db);
-  const headersFor = (request) => securityHeaders({
-    supabaseUrl: supabaseConfig?.supabaseUrl,
-    secure: isSecureRequest(request)
-  });
+  const headersFor = (request) => securityHeaders({ secure: isSecureRequest(request) });
   const apiLimiter = createRateLimiter({ windowMs: 60_000, max: API_REQUESTS_PER_MINUTE });
   const badRequests = createRateLimiter({ windowMs: 10 * 60_000, max: 20 });
   const handleRequest = async (request, response) => {

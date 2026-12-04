@@ -37,14 +37,6 @@ Open `http://127.0.0.1:4173`. By default, the server creates `data/matchlight.sq
 
    The one-time migration copies the catalog, wallet, pack history, daily pack usage, and collection copies. It refuses to run again or merge into an account that already has pack/collection activity. The local SQLite file is left unchanged.
 
-### Player photos (Supabase Storage)
-
-Supabase mode can show a photo on each card instead of initials. Photos are stored in the public `player-images` Storage bucket (JPEG, PNG or WebP, 2 MB maximum). A photo can belong to one card (a player in one season, `card_images` table) or to a player for all seasons (`player_images` table). A card's own photo wins; seasons without one fall back to the player's photo, so Mbappé 2017/18 and Mbappé 2025/26 can look different. Everything is created by `supabase/schema.sql`; if your project predates this feature, run the "Player photos" and "Season photos" sections at the end of that file once in the SQL Editor.
-
-Only the catalog admin account (`SUPABASE_CATALOG_ADMIN_EMAIL`) can change photos, and the server needs `SUPABASE_SECRET_KEY` to write to Storage; neither is exposed to the browser, and no Storage write policy exists for regular users. While signed in as the admin, open a card's sheet (**Fiche**), choose **Cette saison** or **Toutes les saisons**, then use **Ajouter une photo**, **Remplacer la photo** or **Retirer la photo**. Removing a season photo brings back the player's photo. On Render, set `SUPABASE_SECRET_KEY` and `SUPABASE_CATALOG_ADMIN_EMAIL` in the service's environment.
-
-Only upload images you have the right to publish: the bucket is public, so anyone who knows an image URL can load it. Each upload gets a new file name, and the previous file is deleted. Photos are cropped to fit the cards, so a head-and-shoulders portrait with the face in the upper part works best. Local SQLite mode has no photo support.
-
 Email/password authentication is handled by Supabase Auth. Each account's wallet, daily quota, packs, and collection are kept separate. Normal game operations use authenticated, user-scoped Supabase RPCs; the server-only secret key is limited to catalog administration and one-time migration.
 
    ## Deploy for free on Render
@@ -106,7 +98,6 @@ Both database modes separate `players`, `clubs`, and `cards`. In local SQLite mo
 - Supabase mode adds `/api/auth/signup`, `/api/auth/login`, `/api/auth/session`, and `/api/auth/logout`; session tokens are stored in HttpOnly cookies.
 - `GET /api/lineup` and `PUT /api/lineup` read and save the team sheet shown in the **Équipe** tab: a formation (`4-3-3`, `4-4-2`, `4-2-3-1`, `3-5-2`, `3-4-3`, `5-3-2`), 11 starters and 7 substitutes, as arrays of card ids (`null` for an empty slot). The server only accepts cards you own, each card once and each player once. In Supabase mode the `lineups` table and the `matchlight_lineup` / `matchlight_save_lineup` functions come from the "Team sheet" section at the end of `supabase/schema.sql`.
 - `GET /api/league`, `POST /api/league/join` and `GET /api/league/matches/:id` power the **Ligue** tab (Supabase mode only). Every new account waits in an unlimited queue; each time 20 clubs are waiting a league is created and starts on the following Monday (Europe/Paris): 19 rounds, everyone meets everyone once, 10 matches per round on Saturday and Sunday (15:00, 17:00, 19:00, 20:30, 22:00). Teams are frozen on Friday at 20:00 (the lineup cannot be saved until the match is played) and the match is simulated at kick-off from the frozen teams: expected goals depend on the strength difference (88 % starters average, 12 % bench average). A club without 11 starters, goalkeeper first, loses 0-3 (double forfeit: 0-0). Everything runs lazily inside `matchlight_league_tick()`, called by the league and lineup functions, so no scheduler is needed. The opponent's team is shown once the round is frozen. Local SQLite mode has a single club and no league.
-- Supabase mode also adds `PUT /api/players/:playerId/image` (raw JPEG/PNG/WebP body, 2 MB maximum) and `DELETE /api/players/:playerId/image`, both restricted to the catalog admin account. The same pair exists per season as `PUT`/`DELETE /api/cards/:cardId/image`. Cards carry an `imageUrl` (card photo, else player photo), plus `cardImageUrl` and `playerImageUrl` when those exist.
 
 ## Security alerts
 

@@ -17,7 +17,6 @@ async function start() {
     calls.push({ url, body: options.body ? JSON.parse(options.body) : null });
     if (url.endsWith("/auth/v1/token?grant_type=password")) return json({ access_token: "access-test-token", refresh_token: "refresh-test-token", expires_in: 3600, user });
     if (url.endsWith("/auth/v1/user")) return json(user);
-    if (url.endsWith("/rpc/matchlight_player_images") || url.endsWith("/rpc/matchlight_card_images")) return json([]);
     if (url.endsWith("/rpc/matchlight_market_browse")) return json({ total: 1, items: [{ listingId: LISTING, price: 300, card: { id: "pl-a", name: "A" } }] });
     if (url.endsWith("/rpc/matchlight_market_list")) return json({ listingId: LISTING, copiesLeft: 1 });
     if (url.endsWith("/rpc/matchlight_market_buy")) return json({ listingId: LISTING, price: 300, credits: 4700, card: { id: "pl-a", name: "A" } });

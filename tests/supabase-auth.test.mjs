@@ -124,8 +124,7 @@ test("Supabase state uses the authenticated Data API without a database URL", as
     catalogCount: 19889,
     dailyPacksRemaining: 5,
     dailyPacksLimit: 5,
-    canImportCatalog: false,
-    canManageImages: false
+    canImportCatalog: false
   });
   assert.equal(stateCall.headers.apikey, "public-test-key");
   assert.equal(stateCall.headers.Authorization, "Bearer access-test-token");

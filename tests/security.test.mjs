@@ -82,7 +82,7 @@ test("pages and API answers carry the security headers", async () => {
   }
   const behindProxy = await fetch(`${baseUrl}/`, { headers: { "X-Forwarded-Proto": "https" } });
   assert.ok(behindProxy.headers.get("strict-transport-security").includes("max-age="));
-  assert.ok(securityHeaders({ supabaseUrl: "https://abc.supabase.co" })["Content-Security-Policy"].includes("img-src 'self' data: blob: https://abc.supabase.co"));
+  assert.ok(securityHeaders()["Content-Security-Policy"].includes("img-src 'self' data: blob:;"));
 });
 
 test("writes from another origin are refused, same-origin and header-less ones pass", async () => {

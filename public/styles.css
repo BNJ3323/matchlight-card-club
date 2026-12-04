@@ -535,25 +535,6 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
   border-radius: 50%;
   background: #0b101d;
 }
-/* Card portraits are a wide, short band: crop toward the top of the photo, where faces are. */
-.portrait-photo { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: cover; object-position: center 10%; }
-.detail-portrait .portrait-photo { object-position: center 18%; }
-/* The portrait row is the card's flexible row, so a taller card means a taller photo. */
-.player-card.has-photo, .collection-grid .player-card.has-photo { min-height: 340px; }
-.portrait.has-photo::before, .portrait.has-photo::after, .detail-portrait.has-photo::before, .detail-portrait.has-photo::after, .detail-portrait.has-photo span { display: none; }
-.photo-admin { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
-.photo-admin h3 { margin: 0 0 6px; color: var(--dawn); font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.photo-admin p { margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
-.photo-admin .import-feedback { margin: 10px 0 0; }
-.photo-scope { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; }
-.photo-scope label { display: flex; align-items: baseline; gap: 8px; color: var(--white); font-size: 12px; cursor: pointer; }
-.photo-scope input { accent-color: var(--rose); }
-.photo-scope em { color: var(--muted); font-size: 11px; font-style: normal; }
-.photo-admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
-.photo-upload { display: inline-flex; align-items: center; }
-.photo-upload span { padding-left: 0; color: inherit; }
-.photo-upload:focus-within { outline: 2px solid var(--dawn); outline-offset: 2px; }
-.photo-admin[aria-busy="true"] .photo-upload { opacity: .55; cursor: progress; }
 .portrait span { position: relative; z-index: 2; margin-top: 50px; color: rgba(247, 245, 255, .76); font-family: Impact, "Arial Narrow", sans-serif; font-size: 27px; letter-spacing: .06em; }
 .player-card-main { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line-strong); }
 .card-identification { min-width: 0; }
@@ -937,7 +918,6 @@ code { color: var(--dawn); font-family: Consolas, monospace; font-size: .95em; }
   position: relative; display: grid; place-items: center; width: clamp(38px, 11vw, 52px); aspect-ratio: 1; border-radius: 50%;
   border: 2px solid var(--line-strong); background: var(--black-raised); font-size: 13px; font-weight: 700; overflow: visible;
 }
-.team-slot-face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: center 12%; }
 .team-slot[data-rarity="RARE"] .team-slot-face { border-color: var(--dawn); }
 .team-slot[data-rarity="ICONIC"] .team-slot-face { border-color: #bff6ff; box-shadow: 0 0 14px rgba(159, 239, 255, .5); }
 .team-slot[data-rarity="ELITE"] .team-slot-face { border-color: var(--rose); box-shadow: 0 0 14px rgba(255, 106, 174, .45); }
@@ -1149,7 +1129,7 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .market-row[data-rarity="ICONIC"] { border-left-color: #9fefff; }
 .market-row.is-sold { opacity: .7; }
 .market-face { width: 44px; height: 44px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: rgba(255,255,255,.08); font-weight: 700; }
-.market-face img { width: 100%; height: 100%; object-fit: cover; }
+.market-face .kit { width: 100%; height: 100%; }
 .market-rating { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 32px; }
 .market-info { display: grid; gap: 2px; min-width: 0; }
 .market-info span { font-size: 13px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1332,7 +1312,6 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .league-card-head span { font-size: 12px; font-weight: 700; color: var(--muted); }
 .league-card-head em { margin-left: auto; font-size: 10px; font-style: normal; letter-spacing: .08em; color: #c7cbda; }
 .league-card-portrait { display: grid; place-items: center; height: 120px; border-radius: var(--radius-md); background: rgba(0, 0, 0, .25); overflow: hidden; font-size: 34px; font-weight: 800; color: #8f96ad; }
-.league-card-portrait img { width: 100%; height: 100%; object-fit: cover; object-position: center 12%; }
 .league-card-panel h3 { margin: 0; font-size: 18px; }
 .league-card-meta { margin: 0; color: #c7cbda; font-size: 12px; line-height: 1.4; }
 .league-card-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 4px 0 0; }
@@ -1351,9 +1330,8 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .kit .kit-trim { fill: var(--kit-secondary); }
 .kit .kit-number { fill: var(--kit-number); font-family: Impact, "Arial Narrow", sans-serif; font-size: 30px; letter-spacing: .02em; }
 .portrait .kit { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; }
-.portrait:not(.has-photo)::before, .portrait:not(.has-photo)::after,
+.portrait::before, .portrait::after,
 .detail-portrait::before, .detail-portrait::after { display: none; }
 .detail-portrait .kit { position: relative; z-index: 1; width: 100%; height: 100%; }
-.detail-portrait.has-photo .kit { display: none; }
 .team-slot-face .kit { width: 100%; height: 100%; border-radius: 50%; background: rgba(8, 12, 24, .55); }
 .league-card-portrait .kit { width: auto; height: 100%; align-self: end; }
