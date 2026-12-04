@@ -1,3 +1,4 @@
+import { kitMarkup } from "./kit.js";
 // "Équipe" tab: pick a formation, 11 starters and 7 substitutes from the collection.
 // The server stores card ids only; this module resolves them against the collection.
 
@@ -137,10 +138,6 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, sa
 
   const cardsById = () => new Map(getCards().map((card) => [card.id, card]));
 
-  function initials(card) {
-    return card.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
-  }
-
   function shortName(card) {
     const parts = card.name.split(/\s+/);
     return parts.length > 1 ? parts.slice(1).join(" ") : card.name;
@@ -160,7 +157,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, sa
         aria-label="${escapeHtml(card.name)}, ${card.rating}, ${place}${offPosition ? ", hors poste" : ""}. Modifier">
       <span class="team-slot-face">${photo
         ? `<img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async">`
-        : `<span aria-hidden="true">${escapeHtml(initials(card))}</span>`}<b class="team-slot-rating">${card.rating}</b></span>
+        : kitMarkup(card, { crop: "bust" })}<b class="team-slot-rating">${card.rating}</b></span>
       <span class="team-slot-name">${escapeHtml(shortName(card))}</span>
       <span class="team-slot-pos">${escapeHtml(card.position)}${offPosition ? " · hors poste" : ""}</span>
     </button>`;

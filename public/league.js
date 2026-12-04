@@ -1,6 +1,7 @@
 // "Ligue" tab: waiting queue, the next match with the opposing team, standings and fixtures.
 // All rules (schedule, freeze on Friday 20:00, simulation) live in the database; this file only displays them.
 import { formationSlots } from "/team.js";
+import { kitMarkup } from "./kit.js";
 import { capitalize, formatCountdown, readinessMessage } from "/league-domain.js";
 
 const TIME_ZONE = "Europe/Paris";
@@ -30,9 +31,6 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
   const now = () => Date.now() + clockOffset;
   const esc = escapeHtml;
 
-  function initials(name) {
-    return name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
-  }
   function onlineDot(online) {
     return online
       ? `<span class="online-dot is-online" role="img" aria-label="En ligne" title="En ligne"></span>`
@@ -55,7 +53,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
     return `<aside class="league-card-panel" data-rarity="${esc(card.rarity)}" aria-label="Fiche de ${esc(card.name)}">
       <button type="button" class="team-picker-close" data-close-card aria-label="Fermer la fiche">✕</button>
       <div class="league-card-head"><b>${card.rating}</b><span>${esc(card.position)}</span><em>${esc(RARITY_LABELS[card.rarity] || card.rarity)}</em></div>
-      <div class="league-card-portrait">${photo ? `<img src="${esc(photo)}" alt="" decoding="async">` : `<span aria-hidden="true">${esc(initials(card.name))}</span>`}</div>
+      <div class="league-card-portrait">${photo ? `<img src="${esc(photo)}" alt="" decoding="async">` : kitMarkup(card)}</div>
       <h3>${esc(card.name)}</h3>
       <p class="league-card-meta">${esc(card.club)} · ${esc(card.league)}<br>${esc(card.nationality || "")}</p>
       <p class="league-card-meta">${esc(card.edition)}</p>
@@ -94,7 +92,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
     return `<div class="team-slot is-static is-clickable" role="button" tabindex="0" data-card-id="${esc(card.id)}" aria-label="Voir la fiche de ${esc(card.name)}" data-rarity="${esc(card.rarity)}"${style}>
       <span class="team-slot-face">${photo
         ? `<img src="${esc(photo)}" alt="" loading="lazy" decoding="async">`
-        : `<span aria-hidden="true">${esc(initials(card.name))}</span>`}<b class="team-slot-rating">${card.rating}</b></span>
+        : kitMarkup(card, { crop: "bust" })}<b class="team-slot-rating">${card.rating}</b></span>
       <span class="team-slot-name">${esc(shortName(card.name))}</span>
       <span class="team-slot-pos">${esc(card.position)}</span></div>`;
   }
