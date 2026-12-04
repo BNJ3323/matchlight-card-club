@@ -2214,3 +2214,31 @@ $function$;
 REVOKE ALL ON FUNCTION public.matchlight_heartbeat() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_heartbeat() TO authenticated;
 NOTIFY pgrst, 'reload schema';
+
+-- One card with its stats, for the player sheet opened from another club's team.
+CREATE OR REPLACE FUNCTION public.matchlight_card(p_id text)
+RETURNS TABLE (
+  id text, "playerId" text, name text, nationality text, "position" text, rating integer, rarity text,
+  "clubId" text, club text, league text, edition text,
+  pace integer, shooting integer, passing integer, dribbling integer, defending integer, physical integer,
+  "sourceTitle" text, "sourceRevision" integer, "sourceUrl" text, "sourceLanguage" text, confidence text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT
+    c.id, p.id, p.name, p.nationality, c.position, c.rating, c.rarity,
+    cl.id, cl.name, cl.league, c.edition,
+    c.pace, c.shooting, c.passing, c.dribbling, c.defending, c.physical,
+    c.source_title, c.source_revision, c.source_url, c.source_language, c.source_confidence
+  FROM public.cards AS c
+  JOIN public.players AS p ON p.id = c.player_id
+  JOIN public.clubs AS cl ON cl.id = c.club_id
+  WHERE c.id = p_id AND auth.uid() IS NOT NULL;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_card(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_card(text) TO authenticated;
+NOTIFY pgrst, 'reload schema';

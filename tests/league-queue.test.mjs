@@ -21,6 +21,9 @@ async function start({ email }) {
     if (url.endsWith("/auth/v1/user")) return json(user);
     if (url.endsWith("/rpc/matchlight_player_images") || url.endsWith("/rpc/matchlight_card_images")) return json([]);
     if (url.endsWith("/rpc/matchlight_league_overview")) return json({ now: new Date().toISOString(), required: 20, league: null, queue: { joined: false, size: 1 }, canJoin: true });
+    if (url.endsWith("/rpc/matchlight_card")) {
+      return json(JSON.parse(options.body).p_id === "pl-a" ? [{ id: "pl-a", playerId: "p-a", name: "A", nationality: "France", position: "FW", rating: 80, rarity: "RARE", clubId: "c", club: "Club", league: "Ligue 1", edition: "2026/27", pace: 70, shooting: 71, passing: 72, dribbling: 73, defending: 74, physical: 75 }] : []);
+    }
     if (url.endsWith("/rpc/matchlight_human_challenge")) return json({ question: "Combien font 3 + 4 ?" });
     if (url.endsWith("/rpc/matchlight_human_check")) return json({ ok: JSON.parse(options.body).p_answer === 7 });
     if (url.endsWith("/rpc/matchlight_heartbeat")) return new Response(null, { status: 204 });
@@ -80,4 +83,14 @@ test("the human check routes need a session and pass the answer to the database"
   assert.deepEqual(await (await post(7)).json(), { ok: true });
   assert.deepEqual(await (await post(8)).json(), { ok: false });
   assert.equal((await post("abc")).status, 400);
+});
+
+test("a player sheet can be fetched by card id, and an unknown id is a 404", async () => {
+  const { baseUrl, headers } = await start({ email: "joueur@example.test" });
+  assert.equal((await fetch(`${baseUrl}/api/cards/pl-a`)).status, 401);
+  const card = await (await fetch(`${baseUrl}/api/cards/pl-a`, { headers })).json();
+  assert.equal(card.name, "A");
+  assert.equal(card.stats.pace, 70);
+  assert.equal(card.nationality, "France");
+  assert.equal((await fetch(`${baseUrl}/api/cards/pl-zzz`, { headers })).status, 404);
 });

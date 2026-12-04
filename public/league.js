@@ -43,13 +43,55 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
     return parts.length > 1 ? parts.slice(1).join(" ") : name;
   }
 
+  const RARITY_LABELS = { COMMON: "FONDATION", RARE: "RARE", ELITE: "PROJECTEUR", ICONIC: "ICONIQUE" };
+  const OUTFIELD_STATS = [["pace", "Vitesse"], ["shooting", "Tir"], ["passing", "Passe"], ["dribbling", "Dribble"], ["defending", "Défense"], ["physical", "Physique"]];
+  const GOALKEEPER_STATS = [["diving", "Plongeon"], ["handling", "Jeu à la main"], ["kicking", "Jeu au pied"], ["reflexes", "Réflexes"], ["speed", "Vitesse"], ["positioning", "Placement"]];
+
+  // Player sheet shown next to a team in the dialog; the cross closes it.
+  function cardPanelMarkup(card) {
+    const stats = (card.position === "GK" ? GOALKEEPER_STATS : OUTFIELD_STATS)
+      .map(([key, label]) => `<div><dt>${label}</dt><dd>${card.stats?.[key] ?? "–"}</dd></div>`).join("");
+    const photo = safeImageUrl(card.imageUrl);
+    return `<aside class="league-card-panel" data-rarity="${esc(card.rarity)}" aria-label="Fiche de ${esc(card.name)}">
+      <button type="button" class="team-picker-close" data-close-card aria-label="Fermer la fiche">✕</button>
+      <div class="league-card-head"><b>${card.rating}</b><span>${esc(card.position)}</span><em>${esc(RARITY_LABELS[card.rarity] || card.rarity)}</em></div>
+      <div class="league-card-portrait">${photo ? `<img src="${esc(photo)}" alt="" decoding="async">` : `<span aria-hidden="true">${esc(initials(card.name))}</span>`}</div>
+      <h3>${esc(card.name)}</h3>
+      <p class="league-card-meta">${esc(card.club)} · ${esc(card.league)}<br>${esc(card.nationality || "")}</p>
+      <p class="league-card-meta">${esc(card.edition)}</p>
+      <dl class="league-card-stats">${stats}</dl>
+    </aside>`;
+  }
+
+  function closeCardPanel() {
+    dialog.querySelector(".league-card-panel")?.remove();
+    dialog.classList.remove("has-card-panel");
+    dialog.querySelectorAll(".team-slot.is-selected").forEach((slot) => slot.classList.remove("is-selected"));
+  }
+
+  let cardRequest = 0;
+  async function openCardPanel(slot) {
+    const id = slot.dataset.cardId;
+    const request = ++cardRequest;
+    try {
+      const card = await requestJson(`/api/cards/${encodeURIComponent(id)}`);
+      if (request !== cardRequest) return;
+      closeCardPanel();
+      slot.classList.add("is-selected");
+      dialog.classList.add("has-card-panel");
+      dialogBody.insertAdjacentHTML("afterend", cardPanelMarkup(card));
+    } catch (error) {
+      setToast(error.message, true);
+    }
+  }
+
   function slotMarkup(card, slot, label) {
     const style = slot ? ` style="left:${slot.x}%;top:${slot.y}%"` : "";
     if (!card) {
       return `<div class="team-slot is-static is-empty"${style}><span class="team-slot-face" aria-hidden="true">–</span><span class="team-slot-name">${esc(label)}</span></div>`;
     }
     const photo = safeImageUrl(card.imageUrl);
-    return `<div class="team-slot is-static" data-rarity="${esc(card.rarity)}"${style}>
+    return `<div class="team-slot is-static is-clickable" role="button" tabindex="0" data-card-id="${esc(card.id)}" aria-label="Voir la fiche de ${esc(card.name)}" data-rarity="${esc(card.rarity)}"${style}>
       <span class="team-slot-face">${photo
         ? `<img src="${esc(photo)}" alt="" loading="lazy" decoding="async">`
         : `<span aria-hidden="true">${esc(initials(card.name))}</span>`}<b class="team-slot-rating">${card.rating}</b></span>
@@ -127,6 +169,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
       const team = await requestJson(`/api/league/queue/${accountId}`);
       const member = queueMembers?.find((entry) => entry.accountId === accountId);
       dialogBody._match = null;
+      closeCardPanel();
       dialogBody.innerHTML = `
         <p class="league-kicker">FILE D’ATTENTE${member ? ` · N°${member.position}` : ""}</p>
         <p class="league-scoreline"><span>${esc(team.name)}</span></p>
@@ -260,6 +303,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
       const note = match.forfeit
         ? `<p class="league-note">${match.forfeit === "both" ? "Double forfait : aucun des deux clubs n’avait de onze complet." : `Forfait de ${esc(match.forfeit === "home" ? match.homeName : match.awayName)} : onze incomplet.`}</p>`
         : "";
+      closeCardPanel();
       dialogBody.dataset.match = String(id);
       dialogBody.innerHTML = `
         <p class="league-kicker">JOURNÉE ${match.round} · ${esc(shortFormat.format(Date.parse(match.kickoffAt)))}</p>
@@ -302,7 +346,19 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
     if (fixture) openMatch(fixture.dataset.match);
   });
 
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const cardSlot = event.target.closest(".team-slot[data-card-id]");
+    if (!cardSlot) return;
+    event.preventDefault();
+    openCardPanel(cardSlot);
+  });
+  dialog.addEventListener("close", closeCardPanel);
+
   dialog.addEventListener("click", (event) => {
+    if (event.target.closest("[data-close-card]")) return closeCardPanel();
+    const cardSlot = event.target.closest(".team-slot[data-card-id]");
+    if (cardSlot) return openCardPanel(cardSlot);
     if (event.target === dialog || event.target.closest("[data-close]")) {
       dialog.close();
       return;
@@ -313,6 +369,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
     dialogBody.querySelectorAll("[data-lineup]").forEach((button) => {
       button.setAttribute("aria-selected", String(button === tab));
     });
+    closeCardPanel();
     dialogBody.querySelector(".league-dialog-lineup").innerHTML =
       lineupMarkup(tab.dataset.lineup === "home" ? match.homeLineup : match.awayLineup);
   });
