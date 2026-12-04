@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAppServer } from "../server.mjs";
 import { FORMATIONS, emptyLineup, normalizeLineup } from "../lineup-domain.mjs";
-import { formationSlots, placeCard, regroupLineup, removeCard, findCard } from "../public/team.js";
+import { autoLineup, formationSlots, placeCard, regroupLineup, removeCard, findCard } from "../public/team.js";
 
 const running = [];
 afterEach(async () => {
@@ -211,4 +211,27 @@ test("Supabase mode checks the shape, then lets the database enforce ownership",
   const refused = await fetch(`${baseUrl}/api/lineup`, { method: "PUT", headers, body: JSON.stringify(foreign) });
   assert.equal(refused.status, 409);
   assert.match((await refused.json()).error, /possèdes/);
+});
+
+test("autoLineup puts the best card of each position group in each slot, one card per player", () => {
+  const card = (id, playerId, position, rating) => ({ id, playerId, name: id, position, rating });
+  const cards = [
+    card("gk1", "p-gk1", "GK", 80), card("gk2", "p-gk2", "GK", 70),
+    card("df1", "p-df1", "DF", 90), card("df1b", "p-df1", "DF", 85), card("df2", "p-df2", "DF", 75), card("df3", "p-df3", "DF", 74),
+    card("df4", "p-df4", "DF", 73), card("df5", "p-df5", "DF", 60),
+    card("mf1", "p-mf1", "MF", 88), card("mf2", "p-mf2", "MF", 77), card("mf3", "p-mf3", "MF", 76),
+    card("fw1", "p-fw1", "FW", 91), card("fw2", "p-fw2", "FW", 79), card("fw3", "p-fw3", "FW", 78), card("fw4", "p-fw4", "FW", 50)
+  ];
+  const lineup = autoLineup(cards, "4-3-3");
+  const slots = formationSlots("4-3-3");
+  assert.equal(lineup.starters.length, 11);
+  assert.equal(lineup.starters[0], "gk1");
+  const byId = new Map(cards.map((entry) => [entry.id, entry]));
+  lineup.starters.forEach((id, index) => assert.equal({ GK: "GK", DF: "DF", MF: "MF", FW: "FW" }[byId.get(id).position], slots[index].group));
+  assert.deepEqual(lineup.starters.slice(1, 5), ["df1", "df2", "df3", "df4"]);
+  assert.equal(lineup.bench[0], "gk2");
+  const all = [...lineup.starters, ...lineup.bench].filter(Boolean);
+  assert.equal(new Set(all).size, all.length);
+  assert.equal(new Set(all.map((id) => byId.get(id).playerId)).size, all.length);
+  assert.equal(autoLineup([], "4-3-3").starters.every((id) => id === null), true);
 });

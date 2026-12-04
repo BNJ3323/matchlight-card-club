@@ -1313,3 +1313,5 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .free-pack-timer small { color: #c7cbda; font-size: 12px; letter-spacing: .04em; }
 .free-pack-timer strong { color: var(--white, #fff); font-size: clamp(30px, 4vw, 40px); font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .free-pack-timer.is-full strong { font-size: 22px; color: #9be7b4; }
+
+.team-auto:not(:disabled) { border-color: var(--accent, var(--rose)); }
