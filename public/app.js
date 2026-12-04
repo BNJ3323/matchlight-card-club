@@ -98,11 +98,7 @@ const elements = {
   catalogueMax: document.querySelector("#catalogueMax"),
   catalogueSort: document.querySelector("#catalogueSort"),
   collectionMoreButton: document.querySelector("#collectionMoreButton"),
-  catalogFile: document.querySelector("#catalogFile"),
-  importConsole: document.querySelector(".import-console"),
-  importFeedback: document.querySelector("#importFeedback"),
   exportCatalogButton: document.querySelector("#exportCatalogButton"),
-  downloadTemplateButton: document.querySelector("#downloadTemplateButton"),
   toast: document.querySelector("#toast")
 };
 
@@ -218,7 +214,6 @@ function setToast(message, isError = false) {
 }
 
 function renderState() {
-  elements.importConsole.hidden = clubState.canImportCatalog === false;
   elements.creditCount.textContent = clubState.credits.toLocaleString("fr-FR");
   elements.collectionCount.textContent = String(clubState.collectionCount).padStart(2, "0");
   elements.collectionNavCount.textContent = String(clubState.collectionCount).padStart(2, "0");
@@ -686,32 +681,6 @@ function downloadJson(filename, payload) {
   URL.revokeObjectURL(url);
 }
 
-async function importCatalog(file) {
-  elements.importFeedback.classList.remove("is-error");
-  elements.importFeedback.textContent = "";
-  if (!file) return;
-  if (file.size > 16_000_000) {
-    elements.importFeedback.textContent = "Fichier trop volumineux (limite : 16 Mo).";
-    elements.importFeedback.classList.add("is-error");
-    return;
-  }
-  try {
-    const parsed = JSON.parse(await file.text());
-    const result = await requestJson("/api/catalog/import", {
-      method: "POST",
-      body: JSON.stringify(parsed)
-    });
-    elements.importFeedback.textContent = `${result.imported} carte${result.imported > 1 ? "s" : ""} importée${result.imported > 1 ? "s" : ""}.`;
-    await refreshClub();
-    setToast("Le catalogue SQLite a été mis à jour.");
-  } catch (error) {
-    elements.importFeedback.textContent = error.message;
-    elements.importFeedback.classList.add("is-error");
-  } finally {
-    elements.catalogFile.value = "";
-  }
-}
-
 document.querySelectorAll(".nav-button").forEach((button) => {
   button.addEventListener("click", () => {
     showView(button.dataset.view);
@@ -831,7 +800,6 @@ document.body.addEventListener("click", (event) => {
   }
   showPlayerDetail(card);
 });
-elements.catalogFile.addEventListener("change", (event) => importCatalog(event.target.files[0]));
 elements.detailPhotoFile.addEventListener("change", (event) => changePhoto(event.target.files[0]));
 elements.detailPhotoRemove.addEventListener("click", () => changePhoto(null, { remove: true }));
 document.querySelectorAll('input[name="photoScope"]').forEach((radio) => radio.addEventListener("change", () => {
@@ -864,16 +832,6 @@ async function exportCatalogue() {
   }
 }
 elements.exportCatalogButton.addEventListener("click", exportCatalogue);
-elements.downloadTemplateButton.addEventListener("click", async () => {
-  try {
-    const response = await fetch("/demo-cards.json");
-    if (!response.ok) throw new Error("Le modèle d’import est introuvable.");
-    downloadJson("matchlight-cards-template.json", await response.json());
-  } catch (error) {
-    setToast(error.message, true);
-  }
-});
-
 const teamView = createTeamView({
   requestJson,
   setToast,
