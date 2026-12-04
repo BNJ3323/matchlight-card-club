@@ -377,30 +377,6 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               </div>
               <button class="secondary-button" id="exportCatalogButton">Exporter ces résultats <span aria-hidden="true">↓</span></button>
             </div>
-            <div class="catalogue-workbench">
-              <div class="import-console">
-                <div class="console-topline"><span>IMPORT LOCAL</span><span class="console-led"></span></div>
-                <h2>Charge de nouvelles cartes.</h2>
-                <p>Les cartes du fichier sont validées puis ajoutées au catalogue. Un identifiant existant met à jour sa carte.</p>
-                <label class="file-drop" for="catalogFile">
-                  <span class="upload-mark" aria-hidden="true">↑</span>
-                  <strong>Choisir un fichier JSON</strong>
-                  <span>Format <code>{ "cards": [...] }</code> · jusqu’à 20 000 cartes · limite 16 Mo</span>
-                </label>
-                <input class="sr-only" id="catalogFile" type="file" accept=".json,application/json">
-                <p class="import-feedback" id="importFeedback" role="status"></p>
-              </div>
-              <aside class="schema-note">
-                <h3>Un modèle ouvert.</h3>
-                <p>Chaque fiche relie un joueur, un club, une saison, un poste, une rareté et six attributs de jeu fictifs.</p>
-                <dl>
-                  <div><dt>ENTITÉS</dt><dd>Joueurs · clubs · cartes</dd></div>
-                  <div><dt>COLLECTION</dt><dd>Tirages et doublons conservés</dd></div>
-                  <div><dt>MODÈLE VIERGE</dt><dd><code>data/demo-cards.json</code></dd></div>
-                </dl>
-                <button class="text-button" id="downloadTemplateButton">Télécharger le modèle <span aria-hidden="true">↗</span></button>
-              </aside>
-            </div>
             <p class="catalogue-provenance">
               Effectifs Ligue 1, Premier League et La Liga : <a href="https://github.com/florentfougeres/OpenFootballBase-Data/releases/tag/data-1.30.0" target="_blank" rel="noreferrer">OpenFootballBase-Data 1.30.0</a>,
               fondé sur Wikipedia (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>) et Wikidata (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noreferrer">CC0</a>).
