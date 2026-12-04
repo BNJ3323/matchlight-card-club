@@ -1,15 +1,14 @@
 // Shared hardening helpers: response headers, same-origin check and a small in-memory rate limiter.
 
 // The pages load only their own scripts and styles. Inline style attributes are used by the card
-// markup, so styles allow 'unsafe-inline'; scripts do not. Player photos come from Supabase Storage.
-export function securityHeaders({ supabaseUrl = "", secure = false } = {}) {
-  const imageSources = ["'self'", "data:", "blob:", supabaseUrl].filter(Boolean).join(" ");
+// markup, so styles allow 'unsafe-inline'; scripts do not.
+export function securityHeaders({ secure = false } = {}) {
   const headers = {
     "Content-Security-Policy": [
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self' 'unsafe-inline'",
-      `img-src ${imageSources}`,
+      "img-src 'self' data: blob:",
       "font-src 'self'",
       "connect-src 'self'",
       "object-src 'none'",

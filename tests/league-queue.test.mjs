@@ -19,7 +19,6 @@ async function start({ email }) {
     calls.push({ url, body: options.body });
     if (url.endsWith("/auth/v1/token?grant_type=password")) return json({ access_token: "access-test-token", refresh_token: "refresh-test-token", expires_in: 3600, user });
     if (url.endsWith("/auth/v1/user")) return json(user);
-    if (url.endsWith("/rpc/matchlight_player_images") || url.endsWith("/rpc/matchlight_card_images")) return json([]);
     if (url.endsWith("/rpc/matchlight_league_overview")) return json({ now: new Date().toISOString(), required: 20, league: null, queue: { joined: false, size: 1 }, canJoin: true });
     if (url.endsWith("/rpc/matchlight_card")) {
       return json(JSON.parse(options.body).p_id === "pl-a" ? [{ id: "pl-a", playerId: "p-a", name: "A", nationality: "France", position: "FW", rating: 80, rarity: "RARE", clubId: "c", club: "Club", league: "Ligue 1", edition: "2026/27", pace: 70, shooting: 71, passing: 72, dribbling: 73, defending: 74, physical: 75 }] : []);

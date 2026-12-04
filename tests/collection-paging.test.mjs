@@ -27,7 +27,6 @@ async function start({ total, maxRows, withCount = true, ignoreOffset = false })
       return json({ access_token: "access-test-token", refresh_token: "refresh-test-token", expires_in: 3600, user });
     }
     if (url.endsWith("/auth/v1/user")) return json(user);
-    if (url.endsWith("/rest/v1/rpc/matchlight_player_images") || url.endsWith("/rest/v1/rpc/matchlight_card_images")) return json([]);
     if (url.split("?")[0].endsWith("/rest/v1/rpc/matchlight_collection")) {
       // Like PostgREST on a POST call: limit/offset in the query string count, a Range header does not.
       const query = new URL(url).searchParams;

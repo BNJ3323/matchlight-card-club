@@ -11,8 +11,6 @@ import { kitMarkup, loadKits } from "/kit.js";
 loadKits();
 
 const PACK_COST = findPackType("standard").cost;
-const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 const DAILY_PACK_LIMIT = 5;
 // The catalogue holds ~20 000 cards: the server searches and returns one page at a time.
 const CATALOGUE_PAGE_SIZE = 50;
@@ -78,13 +76,6 @@ const elements = {
   detailMeta: document.querySelector("#detailMeta"),
   detailStats: document.querySelector("#detailStats"),
   detailOwnership: document.querySelector("#detailOwnership"),
-  detailPhotoAdmin: document.querySelector("#detailPhotoAdmin"),
-  detailPhotoFile: document.querySelector("#detailPhotoFile"),
-  detailPhotoLabel: document.querySelector("#detailPhotoLabel"),
-  detailPhotoRemove: document.querySelector("#detailPhotoRemove"),
-  detailPhotoFeedback: document.querySelector("#detailPhotoFeedback"),
-  detailPhotoState: document.querySelector("#detailPhotoState"),
-  detailPhotoEdition: document.querySelector("#detailPhotoEdition"),
   collectionTotal: document.querySelector("#collectionTotal"),
   collectionSearch: document.querySelector("#collectionSearch"),
   positionFilter: document.querySelector("#positionFilter"),
@@ -130,7 +121,6 @@ let activeView = "pack";
 let detailOriginView = "collection";
 let authEnabled = false;
 let authMode = "login";
-let openedDetail = null;
 
 async function requestJson(url, options = {}) {
   const response = await fetch(url, {
@@ -320,8 +310,7 @@ function cardMarkup(card, index = 0, isPackPull = false) {
   const stats = statLabels.map(({ key, compact }) => `
     <span><strong>${card.stats[key]}</strong><b>${compact}</b></span>
   `).join("");
-  const photo = safeImageUrl(card.imageUrl);
-  const cardClass = `${isPackPull ? "player-card is-pack-pull" : "player-card"}${photo ? " has-photo" : ""}`;
+  const cardClass = isPackPull ? "player-card is-pack-pull" : "player-card";
   const cardStyle = isPackPull ? `--reveal-delay:${index * 250}ms` : `animation-delay:${Math.min(index, 4) * 90}ms`;
   return `
     <article class="${cardClass}" data-rarity="${escapeHtml(card.rarity)}" style="${cardStyle}">
@@ -329,9 +318,7 @@ function cardMarkup(card, index = 0, isPackPull = false) {
         <div class="card-rating">${card.rating}<span class="card-position">${escapeHtml(card.position)}</span></div>
         <span class="card-rarity-mark"><span class="rarity-star" aria-hidden="true"></span>${RARITY_LABELS[card.rarity] || card.rarity}</span>
       </div>
-      <div class="portrait${photo ? " has-photo" : ""}" aria-hidden="true">${photo
-        ? `<img class="portrait-photo" src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async">`
-        : kitMarkup(card)}</div>
+      <div class="portrait" aria-hidden="true">${kitMarkup(card)}</div>
       <div class="player-card-main">
         <div class="card-identification">
           <span class="card-edition">${escapeHtml(card.edition)}</span>
@@ -342,104 +329,6 @@ function cardMarkup(card, index = 0, isPackPull = false) {
       </div>
       <div class="card-stats">${stats}</div>
     </article>`;
-}
-
-function safeImageUrl(value) {
-  return typeof value === "string" && /^https?:\/\//i.test(value) ? value : "";
-}
-
-function setPhotoFeedback(message, isError = false) {
-  elements.detailPhotoFeedback.textContent = message;
-  elements.detailPhotoFeedback.classList.toggle("is-error", isError);
-}
-
-function renderDetailPhoto() {
-  const photo = openedDetail ? safeImageUrl(openedDetail.imageUrl) : "";
-  const image = elements.detailPortrait.querySelector("img");
-  elements.detailPortrait.classList.toggle("has-photo", Boolean(photo));
-  if (photo) {
-    image.src = photo;
-    image.hidden = false;
-  } else {
-    image.removeAttribute("src");
-    image.hidden = true;
-  }
-  elements.detailPhotoAdmin.hidden = clubState.canManageImages !== true;
-  const card = openedDetail;
-  const own = Boolean(card?.cardImageUrl);
-  const shared = Boolean(card?.playerImageUrl);
-  const atScope = selectedPhotoScope() === "cards" ? own : shared;
-  elements.detailPhotoEdition.textContent = card ? `(${card.edition})` : "";
-  elements.detailPhotoState.textContent = own
-    ? `Cette saison a sa propre photo.${shared ? " La photo commune aux autres saisons est conservée." : ""}`
-    : shared
-      ? "Cette saison utilise la photo commune à toutes les saisons."
-      : "Ce joueur n’a pas encore de photo.";
-  elements.detailPhotoLabel.textContent = atScope ? "Remplacer la photo" : "Ajouter une photo";
-  elements.detailPhotoRemove.hidden = !atScope;
-}
-
-// "cards" is one season (one card); "players" is the default for every season.
-function selectedPhotoScope() {
-  return document.querySelector('input[name="photoScope"]:checked')?.value === "players" ? "players" : "cards";
-}
-
-// A card's own photo wins over the player's shared one.
-function applyImage(scope, id, imageUrl) {
-  const key = scope === "cards" ? "cardImageUrl" : "playerImageUrl";
-  const cards = [...collectionCards, ...catalogCards];
-  if (openedDetail) cards.push(openedDetail);
-  for (const card of cards) {
-    if ((scope === "cards" ? card.id : card.playerId) !== id) continue;
-    if (imageUrl) card[key] = imageUrl;
-    else delete card[key];
-    const shown = card.cardImageUrl ?? card.playerImageUrl;
-    if (shown) card.imageUrl = shown;
-    else delete card.imageUrl;
-  }
-  renderDetailPhoto();
-  applyCollectionFilters({ keepPage: true });
-  renderCatalogue();
-}
-
-async function changePhoto(file, { remove = false } = {}) {
-  const card = openedDetail;
-  setPhotoFeedback("");
-  if (!card) return;
-  const scope = selectedPhotoScope();
-  const id = scope === "cards" ? card.id : card.playerId;
-  if (!remove) {
-    if (!file) return;
-    if (!PHOTO_TYPES.includes(file.type)) {
-      setPhotoFeedback("Choisis un fichier JPEG, PNG ou WebP.", true);
-      elements.detailPhotoFile.value = "";
-      return;
-    }
-    if (file.size > PHOTO_MAX_BYTES) {
-      setPhotoFeedback("Image trop volumineuse (limite : 2 Mo).", true);
-      elements.detailPhotoFile.value = "";
-      return;
-    }
-  }
-  elements.detailPhotoAdmin.setAttribute("aria-busy", "true");
-  elements.detailPhotoFile.disabled = true;
-  elements.detailPhotoRemove.disabled = true;
-  try {
-    const response = await fetch(`/api/${scope}/${encodeURIComponent(id)}/image`, remove
-      ? { method: "DELETE", credentials: "same-origin" }
-      : { method: "PUT", headers: { "Content-Type": file.type }, credentials: "same-origin", body: file });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || `Erreur ${response.status}`);
-    applyImage(scope, id, payload.imageUrl);
-    setPhotoFeedback(`${remove ? "Photo retirée" : "Photo enregistrée"} ${scope === "cards" ? "pour cette saison" : "pour toutes les saisons"}.`);
-  } catch (error) {
-    setPhotoFeedback(error.message, true);
-  } finally {
-    elements.detailPhotoFile.value = "";
-    elements.detailPhotoFile.disabled = false;
-    elements.detailPhotoRemove.disabled = false;
-    elements.detailPhotoAdmin.removeAttribute("aria-busy");
-  }
 }
 
 function escapeHtml(value) {
@@ -520,7 +409,7 @@ async function loadCatalogue({ append = false } = {}) {
 }
 
 function renderCatalogue() {
-  // Shows the cards already loaded (a photo change redraws the list); the first visit fetches page one.
+  // Shows the cards already loaded the first visit fetches page one.
   if (!catalogueLoaded) return loadCatalogue();
   elements.catalogueList.innerHTML = catalogCards.map(catalogueRowHtml).join("");
   renderCatalogueStatus(false);
@@ -565,10 +454,6 @@ function showPlayerDetail(card) {
   elements.detailPosition.textContent = card.position;
   elements.detailPortrait.querySelector(".kit")?.remove();
   elements.detailPortrait.insertAdjacentHTML("afterbegin", kitMarkup(card));
-  openedDetail = card;
-  setPhotoFeedback("");
-  document.querySelector('input[name="photoScope"][value="cards"]').checked = true;
-  renderDetailPhoto();
   elements.detailCardName.textContent = card.name;
   elements.detailRarity.textContent = RARITY_LABELS[card.rarity] || card.rarity;
   elements.detailEdition.textContent = `${card.edition} · ${card.position}`;
@@ -849,18 +734,11 @@ document.body.addEventListener("click", (event) => {
   }
   showPlayerDetail(card);
 });
-elements.detailPhotoFile.addEventListener("change", (event) => changePhoto(event.target.files[0]));
-elements.detailPhotoRemove.addEventListener("click", () => changePhoto(null, { remove: true }));
-document.querySelectorAll('input[name="photoScope"]').forEach((radio) => radio.addEventListener("change", () => {
-  setPhotoFeedback("");
-  renderDetailPhoto();
-}));
 const teamView = createTeamView({
   requestJson,
   setToast,
   getCards: () => collectionCards,
-  escapeHtml,
-  safeImageUrl
+  escapeHtml
 });
 
 const packRitual = createPackRitual({
@@ -888,7 +766,6 @@ const leagueView = createLeagueView({
   requestJson,
   setToast,
   escapeHtml,
-  safeImageUrl,
   openTeam: () => showView("team")
 });
 
@@ -896,7 +773,6 @@ const marketView = createMarketView({
   requestJson,
   setToast,
   escapeHtml,
-  safeImageUrl,
   getCredits: () => clubState.credits,
   onTrade: () => refreshClub({ includeCatalog: false })
 });

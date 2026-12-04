@@ -48,7 +48,7 @@ test("the championship is offered only with accounts, and local mode has no leag
   assert.equal((await fetch(`${local}/api/league`)).status, 404);
 });
 
-test("league routes call the database functions as the signed-in user and add photos to frozen teams", async () => {
+test("league routes call the database functions as the signed-in user and return frozen teams", async () => {
   const calls = [];
   const card = { id: "c1", playerId: "p1", name: "Gabe Keeper", position: "GK", rating: 80, rarity: "RARE" };
   const fetchImpl = async (url, options = {}) => {
@@ -59,8 +59,6 @@ test("league routes call the database functions as the signed-in user and add ph
       if (name === "matchlight_league_overview") {
         return json({ now: "2026-12-03T10:00:00Z", league: { id: "l" }, nextMatch: { myLineup: null, opponentLineup: { formation: "4-3-3", starters: [card, null], bench: [null] } } });
       }
-      if (name === "matchlight_player_images") return json([{ player_id: "p1", image_path: "p1.png" }]);
-      if (name === "matchlight_card_images") return json([]);
       if (name === "matchlight_league_join") return json(null);
       if (name === "matchlight_league_match") return json({ id: 7, homeLineup: null, awayLineup: { starters: [card], bench: [] } });
     }
@@ -70,13 +68,13 @@ test("league routes call the database functions as the signed-in user and add ph
   const cookie = { Cookie: "matchlight_access=tok; matchlight_refresh=ref" };
   const overview = await (await fetch(`${base}/api/league`, { headers: cookie })).json();
   const starters = overview.nextMatch.opponentLineup.starters;
-  assert.match(starters[0].imageUrl, /player-images\/p1\.png$/);
+  assert.equal(starters[0].id, "c1");
   assert.equal(starters[1], null);
   assert.equal(overview.nextMatch.myLineup, null);
 
   assert.equal((await fetch(`${base}/api/league/join`, { method: "POST", headers: cookie, body: "{}" })).status, 200);
   const detail = await (await fetch(`${base}/api/league/matches/7`, { headers: cookie })).json();
-  assert.match(detail.awayLineup.starters[0].imageUrl, /p1\.png$/);
+  assert.equal(detail.awayLineup.starters[0].id, "c1");
   assert.equal((await fetch(`${base}/api/league/matches/abc`, { headers: cookie })).status, 404);
   assert.equal((await fetch(`${base}/api/league`)).status, 401);
   assert.ok(calls.filter((c) => c.name.startsWith("matchlight_league")).every((c) => c.auth === "Bearer tok"));
