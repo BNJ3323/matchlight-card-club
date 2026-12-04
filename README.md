@@ -84,7 +84,7 @@ Use the **Catalogue** view to import a JSON file. The root object must contain a
 }
 ```
 
-Positions: source groups `GK`, `DF`, `MF`, `FW`, and `UNK`, plus tactical positions `CB`, `LB`, `RB`, `CDM`, `CM`, `CAM`, `LW`, `RW`, `ST`. Rarities: `COMMON`, `RARE`, `ELITE`. Ratings are whole numbers from 40 to 99; the six game stats are whole numbers from 0 to 99.
+Positions: source groups `GK`, `DF`, `MF`, and `FW`, plus tactical positions `CB`, `LB`, `RB`, `CDM`, `CM`, `CAM`, `LW`, `RW`, `ST`. Rarities: `COMMON`, `RARE`, `ELITE`. Ratings are whole numbers from 40 to 99; the six game stats are whole numbers from 0 to 99.
 
 Goalkeeper `stats` use `diving`, `handling`, `kicking`, `reflexes`, `speed`, and `positioning`, displayed as Plongeon, Jeu à la main, Jeu au pied, Réflexes, Vitesse, and Placement. The importer still accepts older goalkeeper cards that use the outfield stat keys.
 

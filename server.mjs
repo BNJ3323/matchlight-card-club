@@ -32,7 +32,7 @@ const ROSTER_CATALOGS = [
   { prefix: "ic", catalog: ICONS_CATALOG }
 ];
 const ACCOUNT_ID = "demo-club";
-const ROSTER_CATALOG_VERSION = 4;
+const ROSTER_CATALOG_VERSION = 5;
 const MAX_BODY_BYTES = 16_000_000;
 const MAX_JSON_BYTES = 1_000_000;
 const API_REQUESTS_PER_MINUTE = 240;
@@ -268,6 +268,7 @@ export function createDatabase(dbPath) {
     const syncedVersion = db.prepare("SELECT version FROM roster_catalog_versions WHERE prefix = ?").get(prefix)?.version;
     if (rosterCount !== catalog.cards.length || syncedVersion !== ROSTER_CATALOG_VERSION) {
       importCards(db, catalog.cards);
+      removeStaleRosterCards(db, prefix, catalog.cards);
       db.prepare(`
         INSERT INTO roster_catalog_versions (prefix, version) VALUES (?, ?)
         ON CONFLICT(prefix) DO UPDATE SET version = excluded.version
@@ -275,6 +276,17 @@ export function createDatabase(dbPath) {
     }
   }
   return db;
+}
+
+function removeStaleRosterCards(db, prefix, cards) {
+  const keep = new Set(cards.map((card) => card.id));
+  const rows = db.prepare(`
+    SELECT id FROM cards WHERE id LIKE ?
+      AND NOT EXISTS (SELECT 1 FROM collection_cards WHERE card_id = cards.id)
+      AND NOT EXISTS (SELECT 1 FROM pack_cards WHERE card_id = cards.id)
+  `).all(`${prefix}-%`);
+  const remove = db.prepare("DELETE FROM cards WHERE id = ?");
+  for (const { id } of rows) if (!keep.has(id)) remove.run(id);
 }
 
 function importCards(db, input) {

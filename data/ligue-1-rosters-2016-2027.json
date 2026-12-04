@@ -12,7 +12,7 @@
     "competition": "FRA-L1",
     "seasons": "2016/17-2026/27",
     "seasonNote": "2026/27 is an in-progress squad snapshot as of 2026-12-01.",
-    "positionMapping": "Source categories GK, DF, MF, FW are retained; missing or other positions become UNK.",
+    "positionMapping": "Source categories GK, DF, MF, FW are retained; positions missing from the source were completed from Wikidata and club or player profiles.",
     "gameValues": "Ratings, rarity, and six attributes are fictional game values, not official ratings or statistics. Ratings of well-known players were set by hand per season to reflect their real level that year (data/rating-overrides.json); all other ratings are generated and kept below 77.",
     "changes": "Filtered the upstream release to attested FRA-L1 squad rows in the selected seasons; joined English club labels; excluded all imagery and logo fields.",
     "ratingsRevision": 2
@@ -142937,32 +142937,6 @@
       "sourceTitle": "Saison 2024-2025 du Racing Club de Lens",
       "sourceRevision": 238797923,
       "sourceUrl": "https://en.wikipedia.org/w/index.php?title=Saison_2024-2025_du_Racing_Club_de_Lens&oldid=238797923",
-      "sourceLanguage": "fr",
-      "confidence": "attested"
-    },
-    {
-      "id": "l1-2024-25-af-darou-salam-3b340750641625d1",
-      "playerId": "pl-person-837a277a790da822",
-      "name": "AF Darou Salam",
-      "nationality": "Not reported",
-      "position": "UNK",
-      "rating": 62,
-      "rarity": "COMMON",
-      "clubId": "l1-club-q126334",
-      "club": "Racing Club de Strasbourg Alsace",
-      "league": "Ligue 1",
-      "edition": "Ligue 1 - 2024/25",
-      "stats": {
-        "pace": 73,
-        "shooting": 51,
-        "passing": 76,
-        "dribbling": 73,
-        "defending": 44,
-        "physical": 57
-      },
-      "sourceTitle": "Saison 2024-2025 du Racing Club de Strasbourg Alsace",
-      "sourceRevision": 232514484,
-      "sourceUrl": "https://en.wikipedia.org/w/index.php?title=Saison_2024-2025_du_Racing_Club_de_Strasbourg_Alsace&oldid=232514484",
       "sourceLanguage": "fr",
       "confidence": "attested"
     },
