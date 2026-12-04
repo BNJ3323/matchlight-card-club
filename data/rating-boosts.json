@@ -1680,6 +1680,270 @@
    "peakYear": 2018,
    "rise": 1.5,
    "fall": 1.2
+  },
+  {
+   "id": "pl-person-q61780902",
+   "name": "Khvicha Kvaratskhelia",
+   "peak": 87,
+   "peakYear": 2025,
+   "rise": 2,
+   "fall": 2
+  },
+  {
+   "id": "pl-person-q87767569",
+   "name": "Willian Pacho",
+   "peak": 83,
+   "peakYear": 2025,
+   "rise": 3,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q113551733",
+   "name": "João Neves",
+   "peak": 85,
+   "peakYear": 2025,
+   "rise": 3,
+   "fall": 1
+  },
+  {
+   "id": "pl-person-q60621615",
+   "name": "Gonçalo Ramos",
+   "peak": 79,
+   "peakYear": 2024,
+   "rise": 3,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q112604843",
+   "name": "Lucas Beraldo",
+   "peak": 76,
+   "peakYear": 2024,
+   "rise": 2,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q18637930",
+   "name": "Fabián Ruiz",
+   "peak": 85,
+   "peakYear": 2023,
+   "rise": 2,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q16174734",
+   "name": "Lee Kang-in",
+   "peak": 78,
+   "peakYear": 2024,
+   "rise": 2,
+   "fall": 2
+  },
+  {
+   "id": "pl-person-q99360090",
+   "name": "Illia Zabarnyi",
+   "peak": 80,
+   "peakYear": 2025,
+   "rise": 2,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q98102459",
+   "name": "Lucas Chevalier",
+   "peak": 80,
+   "peakYear": 2025,
+   "rise": 2,
+   "fall": 1
+  },
+  {
+   "id": "pl-person-q36371294",
+   "name": "Matvey Safonov",
+   "peak": 78,
+   "peakYear": 2025,
+   "rise": 3,
+   "fall": 1
+  },
+  {
+   "id": "pl-person-q891520",
+   "name": "Milan Škriniar",
+   "peak": 84,
+   "peakYear": 2022,
+   "rise": 2,
+   "fall": 2
+  },
+  {
+   "id": "pl-person-q100602910",
+   "name": "Hugo Ekitike",
+   "peak": 84,
+   "peakYear": 2025,
+   "rise": 3,
+   "fall": 2
+  },
+  {
+   "id": "pl-person-q27960175",
+   "name": "Manuel Ugarte",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 2,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q59655998",
+   "name": "Randal Kolo Muani",
+   "peak": 81,
+   "peakYear": 2023,
+   "rise": 2,
+   "fall": 1
+  },
+  {
+   "id": "pl-person-q65925174",
+   "name": "Xavi Simons",
+   "peak": 84,
+   "peakYear": 2025,
+   "rise": 3,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q21693199",
+   "name": "Christopher Nkunku",
+   "peak": 84,
+   "peakYear": 2023,
+   "rise": 2.5,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q1928",
+   "name": "Hatem Ben Arfa",
+   "peak": 82,
+   "peakYear": 2015,
+   "rise": 4,
+   "fall": 4
+  },
+  {
+   "id": "pl-person-q1921",
+   "name": "Blaise Matuidi",
+   "peak": 84,
+   "peakYear": 2016,
+   "rise": 2,
+   "fall": 2
+  },
+  {
+   "id": "pl-person-q1354322",
+   "name": "Grzegorz Krychowiak",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 2,
+   "fall": 2
+  },
+  {
+   "id": "pl-person-q215040",
+   "name": "Maxwell",
+   "peak": 76,
+   "peakYear": 2016,
+   "rise": 2,
+   "fall": 2
+  },
+  {
+   "id": "pl-person-q485196",
+   "name": "Lassana Diarra",
+   "peak": 76,
+   "peakYear": 2017,
+   "rise": 2,
+   "fall": 3
+  },
+  {
+   "id": "pl-person-q118207",
+   "name": "Kevin Trapp",
+   "peak": 79,
+   "peakYear": 2017,
+   "rise": 2,
+   "fall": 2
+  },
+  {
+   "id": "pl-person-q68060",
+   "name": "Gianluigi Buffon",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 1,
+   "fall": 3
+  },
+  {
+   "id": "pl-person-q2839693",
+   "name": "Alphonse Areola",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 2,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q19367",
+   "name": "Juan Bernat",
+   "peak": 79,
+   "peakYear": 2018,
+   "rise": 2,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q20823439",
+   "name": "Thilo Kehrer",
+   "peak": 80,
+   "peakYear": 2019,
+   "rise": 2,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q18685713",
+   "name": "Abdou Diallo",
+   "peak": 78,
+   "peakYear": 2019,
+   "rise": 2,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q20745071",
+   "name": "Nordi Mukiele",
+   "peak": 79,
+   "peakYear": 2022,
+   "rise": 2,
+   "fall": 2
+  },
+  {
+   "id": "pl-person-q1378371",
+   "name": "Alessandro Florenzi",
+   "peak": 78,
+   "peakYear": 2016,
+   "rise": 1,
+   "fall": 1
+  },
+  {
+   "id": "pl-person-q309532",
+   "name": "Eric Maxim Choupo-Moting",
+   "peak": 78,
+   "peakYear": 2018,
+   "rise": 1,
+   "fall": 1
+  },
+  {
+   "id": "pl-person-q31871265",
+   "name": "Timothy Weah",
+   "peak": 76,
+   "peakYear": 2023,
+   "rise": 2,
+   "fall": 1.5
+  },
+  {
+   "id": "pl-person-q108910786",
+   "name": "Maghnes Akliouche",
+   "peak": 80,
+   "peakYear": 2025,
+   "rise": 3,
+   "fall": 1
+  },
+  {
+   "id": "pl-person-q53798193",
+   "name": "Yacine Adli",
+   "peak": 76,
+   "peakYear": 2021,
+   "rise": 2,
+   "fall": 1.5
   }
  ]
 }
