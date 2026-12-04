@@ -261,7 +261,7 @@ function renderState() {
   renderFreePackNote();
   elements.creditCount.textContent = clubState.credits.toLocaleString("fr-FR");
   elements.collectionCount.textContent = String(clubState.collectionCount).padStart(2, "0");
-  elements.collectionNavCount.textContent = String(clubState.collectionCount).padStart(2, "0");
+  elements.collectionNavCount.textContent = `${clubState.collectionCount.toLocaleString("fr-FR")} ${clubState.collectionCount > 1 ? "joueurs" : "joueur"}`;
   elements.collectionTotal.textContent = clubState.collectionCount.toLocaleString("fr-FR");
   const dailyPacksLimit = clubState.dailyPacksLimit ?? DAILY_PACK_LIMIT;
   const dailyPacksRemaining = Math.max(0, Math.min(dailyPacksLimit, clubState.dailyPacksRemaining ?? dailyPacksLimit));
