@@ -98,7 +98,6 @@ const elements = {
   catalogueMax: document.querySelector("#catalogueMax"),
   catalogueSort: document.querySelector("#catalogueSort"),
   collectionMoreButton: document.querySelector("#collectionMoreButton"),
-  exportCatalogButton: document.querySelector("#exportCatalogButton"),
   toast: document.querySelector("#toast")
 };
 
@@ -671,16 +670,6 @@ function showView(name) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function downloadJson(filename, payload) {
-  const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
 document.querySelectorAll(".nav-button").forEach((button) => {
   button.addEventListener("click", () => {
     showView(button.dataset.view);
@@ -806,32 +795,6 @@ document.querySelectorAll('input[name="photoScope"]').forEach((radio) => radio.a
   setPhotoFeedback("");
   renderDetailPhoto();
 }));
-// Exports every card matching the current search and filters, fetched page by page.
-async function exportCatalogue() {
-  const button = elements.exportCatalogButton;
-  button.disabled = true;
-  try {
-    const pageSize = 100;
-    const first = await requestJson(`/api/catalog/search?${(() => { const p = catalogueParams(0); p.set("limit", String(pageSize)); return p; })()}`);
-    const cards = [...first.cards];
-    for (let offset = pageSize; offset < first.total; offset += pageSize * 4) {
-      const batch = await Promise.all([0, 1, 2, 3].filter((i) => offset + i * pageSize < first.total).map((i) => {
-        const params = catalogueParams(offset + i * pageSize);
-        params.set("limit", String(pageSize));
-        return requestJson(`/api/catalog/search?${params}`);
-      }));
-      for (const page of batch) cards.push(...page.cards);
-      button.textContent = `Export ${cards.length.toLocaleString("fr-FR")} / ${first.total.toLocaleString("fr-FR")}…`;
-    }
-    downloadJson("matchlight-catalogue.json", { sources: first.sources || catalogSources, cards });
-  } catch (error) {
-    setToast(error.message || "Export impossible.", true);
-  } finally {
-    button.disabled = false;
-    button.innerHTML = 'Exporter ces résultats <span aria-hidden="true">↓</span>';
-  }
-}
-elements.exportCatalogButton.addEventListener("click", exportCatalogue);
 const teamView = createTeamView({
   requestJson,
   setToast,
