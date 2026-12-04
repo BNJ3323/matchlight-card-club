@@ -1249,3 +1249,20 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 @media (prefers-reduced-motion: reduce) { .cue-rail { transition: none; } }
 
 .collection-more-button { display: block; margin: 8px auto 48px; }
+
+/* Daily login reward */
+.daily-dialog { width: min(94vw, 640px); }
+.daily-dialog h2 { margin: 0; font-size: 22px; }
+.daily-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.daily-day { display: grid; gap: 2px; justify-items: center; padding: 12px 2px; border: 1px solid var(--line-strong); background: #0b0f19; text-align: center; }
+.daily-day strong { color: var(--white); font-family: Impact, "Arial Narrow", sans-serif; font-size: 20px; font-weight: 400; }
+.daily-day-label, .daily-day-unit { color: var(--muted); font-size: 9px; }
+.daily-day:last-child strong { color: var(--dawn); }
+.daily-day.is-today { border-color: var(--dawn); box-shadow: 0 0 0 1px var(--dawn) inset; }
+.daily-day.is-today strong { color: var(--dawn); }
+.daily-day.is-done { opacity: .55; }
+.daily-day.is-done strong::after { content: " ✓"; font-size: 12px; color: var(--dawn); }
+@media (max-width: 560px) {
+  .daily-days { grid-template-columns: repeat(4, 1fr); }
+  .daily-day:nth-child(n+5) { grid-column: span 1; }
+}

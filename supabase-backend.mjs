@@ -477,6 +477,13 @@ export function createSupabaseApiHandler({
       });
     }
 
+    if (request.method === "GET" && url.pathname === "/api/daily") {
+      return sendJson(response, 200, await rpc("matchlight_daily_status", {}, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/daily/claim") {
+      return sendJson(response, 200, await rpc("matchlight_daily_claim", {}, { accessToken }));
+    }
+
     if (url.pathname === "/api/profile") {
       if (request.method === "GET") {
         return sendJson(response, 200, await rpc("matchlight_profile", {}, { accessToken }));

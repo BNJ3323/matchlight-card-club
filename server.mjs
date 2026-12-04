@@ -4,6 +4,7 @@ import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { LOGIN_REWARDS, nextLoginDay } from "./daily-login.mjs";
 import { POSITIONS, RARITIES, STAT_KEYS, normalizeCard, normalizeSearchText, parseCatalogSearch, presentCard } from "./card-domain.mjs";
 import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
 import { createSupabaseApiHandler } from "./supabase-backend.mjs";
@@ -103,7 +104,7 @@ function allowIconicRarity(db) {
   db.exec("PRAGMA writable_schema = OFF");
 }
 
-function createDatabase(dbPath) {
+export function createDatabase(dbPath) {
   mkdirSync(dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
   db.exec(`
@@ -158,6 +159,12 @@ function createDatabase(dbPath) {
       cost INTEGER NOT NULL,
       pack_type TEXT NOT NULL DEFAULT 'standard',
       opened_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS login_streaks (
+      account_id TEXT PRIMARY KEY REFERENCES accounts(id),
+      streak INTEGER NOT NULL CHECK (streak BETWEEN 1 AND 7),
+      last_claim TEXT NOT NULL,
+      total_claims INTEGER NOT NULL DEFAULT 1
     );
     CREATE TABLE IF NOT EXISTS daily_pack_usage (
       account_id TEXT NOT NULL REFERENCES accounts(id),
@@ -460,8 +467,45 @@ function saveLineup(db, payload) {
   return lineup;
 }
 
+export function localDailyStatus(db, now = new Date()) {
+  const today = getLocalDayKey(now);
+  const yesterday = getLocalDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const row = db.prepare("SELECT streak, last_claim FROM login_streaks WHERE account_id = ?").get(ACCOUNT_ID);
+  const { day, claimedToday } = nextLoginDay({ lastClaim: row?.last_claim, streak: row?.streak }, today, yesterday);
+  return { day, claimedToday, reward: LOGIN_REWARDS[day - 1], rewards: LOGIN_REWARDS, today };
+}
+
+export function localDailyClaim(db, now = new Date()) {
+  const status = localDailyStatus(db, now);
+  if (status.claimedToday) {
+    const wallet = db.prepare("SELECT credits FROM wallets WHERE account_id = ?").get(ACCOUNT_ID);
+    return { claimed: false, day: status.day, reward: 0, credits: wallet.credits };
+  }
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare(`
+      INSERT INTO login_streaks (account_id, streak, last_claim, total_claims) VALUES (?, ?, ?, 1)
+      ON CONFLICT(account_id) DO UPDATE SET streak = excluded.streak, last_claim = excluded.last_claim, total_claims = total_claims + 1
+    `).run(ACCOUNT_ID, status.day, status.today);
+    db.prepare("UPDATE wallets SET credits = credits + ? WHERE account_id = ?").run(status.reward, ACCOUNT_ID);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+  const wallet = db.prepare("SELECT credits FROM wallets WHERE account_id = ?").get(ACCOUNT_ID);
+  return { claimed: true, day: status.day, reward: status.reward, credits: wallet.credits };
+}
+
 function createApiHandler(db) {
   return async (request, response, url) => {
+    if (request.method === "GET" && url.pathname === "/api/daily") {
+      const { today, ...status } = localDailyStatus(db);
+      return sendJson(response, 200, status);
+    }
+    if (request.method === "POST" && url.pathname === "/api/daily/claim") {
+      return sendJson(response, 200, localDailyClaim(db));
+    }
     if (request.method === "GET" && url.pathname === "/api/state") {
       const wallet = db.prepare("SELECT credits FROM wallets WHERE account_id = ?").get(ACCOUNT_ID);
       const collection = db.prepare("SELECT COUNT(*) AS count FROM collection_cards WHERE account_id = ?").get(ACCOUNT_ID);
