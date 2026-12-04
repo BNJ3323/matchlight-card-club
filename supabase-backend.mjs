@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
 import { findPackType } from "./public/pack-types.js";
 import { describeRequest } from "./alerts.mjs";
-import { normalizeCard, presentCard, POSITIONS, RARITIES } from "./card-domain.mjs";
+import { normalizeCard, parseCatalogSearch, presentCard, POSITIONS, RARITIES } from "./card-domain.mjs";
 
 const MAX_BODY_BYTES = 16_000_000;
 const MAX_JSON_BYTES = 1_000_000;
@@ -413,6 +413,30 @@ export function createSupabaseApiHandler({
         ...state,
         canImportCatalog: Boolean(serviceRoleKey && isAdmin(user)),
         canManageImages: canManageImages(user)
+      });
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/catalog/search") {
+      const query = parseCatalogSearch(url.searchParams);
+      const [rows, images] = await Promise.all([
+        rpc("matchlight_catalog_search", {
+          p_search: query.search || null,
+          p_position: query.position,
+          p_rarity: query.rarity,
+          p_league: query.league,
+          p_min_rating: query.minRating,
+          p_max_rating: query.maxRating,
+          p_sort: query.sort,
+          p_limit: query.limit,
+          p_offset: query.offset
+        }, { accessToken }),
+        marketImages(accessToken)
+      ]);
+      return sendJson(response, 200, {
+        cards: attachImages(rows.map(presentCard), images),
+        total: Number(rows[0]?.total ?? 0),
+        offset: query.offset,
+        sources: rosterSources
       });
     }
 

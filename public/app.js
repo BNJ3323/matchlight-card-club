@@ -9,7 +9,9 @@ const PACK_COST = findPackType("standard").cost;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 const DAILY_PACK_LIMIT = 5;
-const CATALOGUE_PAGE_SIZE = 200;
+// The catalogue holds ~20 000 cards: the server searches and returns one page at a time.
+const CATALOGUE_PAGE_SIZE = 50;
+const CATALOGUE_SEARCH_DELAY_MS = 250;
 // A collection can hold thousands of cards: drawing them all at once froze the page, so it is shown by pages.
 const COLLECTION_PAGE_SIZE = 48;
 const OUTFIELD_STATS = [
@@ -88,6 +90,12 @@ const elements = {
   catalogueSearch: document.querySelector("#catalogueSearch"),
   catalogueResultNote: document.querySelector("#catalogueResultNote"),
   catalogueMoreButton: document.querySelector("#catalogueMoreButton"),
+  cataloguePosition: document.querySelector("#cataloguePosition"),
+  catalogueRarity: document.querySelector("#catalogueRarity"),
+  catalogueLeague: document.querySelector("#catalogueLeague"),
+  catalogueMin: document.querySelector("#catalogueMin"),
+  catalogueMax: document.querySelector("#catalogueMax"),
+  catalogueSort: document.querySelector("#catalogueSort"),
   collectionMoreButton: document.querySelector("#collectionMoreButton"),
   catalogFile: document.querySelector("#catalogFile"),
   importConsole: document.querySelector(".import-console"),
@@ -108,7 +116,11 @@ let collectionCards = [];
 let marketWatch = false;
 let catalogCards = [];
 let catalogSources = [];
-let catalogueVisibleCount = CATALOGUE_PAGE_SIZE;
+let catalogueTotal = 0;
+let catalogueLoaded = false;
+let catalogueError = "";
+let catalogueAbort = null;
+let catalogueTimer = null;
 let collectionVisibleCount = COLLECTION_PAGE_SIZE;
 let toastTimer;
 let isOpeningPack = false;
@@ -388,21 +400,23 @@ function escapeHtml(value) {
   })[char]);
 }
 
-function renderCatalogue() {
-  const query = elements.catalogueSearch.value.trim().toLocaleLowerCase("fr");
-  const filtered = catalogCards.filter((card) => !query || [
-    card.name, card.club, card.league, card.edition, card.position
-  ].some((value) => value.toLocaleLowerCase("fr").includes(query)));
-  const visible = filtered.slice(0, catalogueVisibleCount);
-  elements.catalogueCount.textContent = `${filtered.length.toLocaleString("fr-FR")} CARTES`;
-  elements.catalogueResultNote.textContent = filtered.length > visible.length
-    ? `Affichage des ${visible.length.toLocaleString("fr-FR")} premières sur ${filtered.length.toLocaleString("fr-FR")} cartes. Recherche par joueur, club ou saison pour affiner.`
-    : filtered.length
-      ? `${filtered.length.toLocaleString("fr-FR")} carte${filtered.length > 1 ? "s" : ""} affichée${filtered.length > 1 ? "s" : ""}.`
-      : "Aucune carte ne correspond à cette recherche.";
-  elements.catalogueMoreButton.hidden = filtered.length <= visible.length;
-  elements.catalogueMoreButton.textContent = `Afficher ${Math.min(CATALOGUE_PAGE_SIZE, filtered.length - visible.length)} cartes supplémentaires`;
-  elements.catalogueList.innerHTML = visible.map((card) => `
+function catalogueParams(offset) {
+  const params = new URLSearchParams({ limit: String(CATALOGUE_PAGE_SIZE), offset: String(offset) });
+  const values = {
+    q: elements.catalogueSearch.value.trim(),
+    position: elements.cataloguePosition.value,
+    rarity: elements.catalogueRarity.value,
+    league: elements.catalogueLeague.value,
+    min: elements.catalogueMin.value,
+    max: elements.catalogueMax.value,
+    sort: elements.catalogueSort.value
+  };
+  for (const [key, value] of Object.entries(values)) if (value !== "") params.set(key, value);
+  return params;
+}
+
+function catalogueRowHtml(card) {
+  return `
     <div class="catalogue-row" data-rarity="${card.rarity}">
       <strong class="catalogue-rating">${card.rating}</strong>
       <div class="catalogue-name"><strong>${escapeHtml(card.name)}</strong><span>${escapeHtml(card.club)} · ${escapeHtml(card.edition)}</span></div>
@@ -410,8 +424,63 @@ function renderCatalogue() {
       <span>${escapeHtml(card.league)}</span>
       <span class="catalogue-rarity">${RARITY_LABELS[card.rarity] || card.rarity}</span>
       <button class="catalogue-detail-button" type="button" data-card-detail="${escapeHtml(card.id)}" data-card-origin="catalogue" aria-label="Ouvrir la fiche de ${escapeHtml(card.name)}">Fiche <span aria-hidden="true">↗</span></button>
-    </div>
-  `).join("");
+    </div>`;
+}
+
+function renderCatalogueStatus(loading = false) {
+  const shown = catalogCards.length;
+  elements.catalogueCount.textContent = catalogueLoaded ? `${catalogueTotal.toLocaleString("fr-FR")} CARTES` : "—";
+  if (catalogueError) elements.catalogueResultNote.textContent = catalogueError;
+  else if (loading) elements.catalogueResultNote.textContent = "Recherche…";
+  else if (!catalogueLoaded) elements.catalogueResultNote.textContent = "";
+  else if (!catalogueTotal) elements.catalogueResultNote.textContent = "Aucune carte ne correspond à cette recherche.";
+  else elements.catalogueResultNote.textContent = `${shown.toLocaleString("fr-FR")} carte${shown > 1 ? "s" : ""} affichée${shown > 1 ? "s" : ""} sur ${catalogueTotal.toLocaleString("fr-FR")}.`;
+  elements.catalogueMoreButton.hidden = !catalogueLoaded || shown >= catalogueTotal;
+  elements.catalogueMoreButton.textContent = `Afficher ${Math.min(CATALOGUE_PAGE_SIZE, Math.max(catalogueTotal - shown, 0))} cartes supplémentaires`;
+  elements.catalogueList.classList.toggle("is-loading", loading);
+}
+
+// Loads one page from the server. A newer search cancels the one still in flight, so a slow answer can never
+// overwrite a fresher one.
+async function loadCatalogue({ append = false } = {}) {
+  window.clearTimeout(catalogueTimer);
+  catalogueAbort?.abort();
+  const controller = new AbortController();
+  catalogueAbort = controller;
+  catalogueError = "";
+  renderCatalogueStatus(true);
+  try {
+    const result = await requestJson(`/api/catalog/search?${catalogueParams(append ? catalogCards.length : 0)}`, { signal: controller.signal });
+    const ownedCounts = new Map(collectionCards.map((card) => [card.id, card.ownedCount]));
+    const cards = result.cards.map((card) => ({ ...card, ownedCount: ownedCounts.get(card.id) || 0 }));
+    if (append) {
+      catalogCards = catalogCards.concat(cards);
+      elements.catalogueList.insertAdjacentHTML("beforeend", cards.map(catalogueRowHtml).join(""));
+    } else {
+      catalogCards = cards;
+      elements.catalogueList.innerHTML = cards.map(catalogueRowHtml).join("");
+    }
+    catalogueTotal = result.total;
+    catalogSources = result.sources || catalogSources;
+    catalogueLoaded = true;
+    renderCatalogueStatus(false);
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    catalogueError = error.message || "Impossible de charger le catalogue.";
+    renderCatalogueStatus(false);
+  }
+}
+
+function renderCatalogue() {
+  // Shows the cards already loaded (a photo change redraws the list); the first visit fetches page one.
+  if (!catalogueLoaded) return loadCatalogue();
+  elements.catalogueList.innerHTML = catalogCards.map(catalogueRowHtml).join("");
+  renderCatalogueStatus(false);
+}
+
+function scheduleCatalogueSearch() {
+  window.clearTimeout(catalogueTimer);
+  catalogueTimer = window.setTimeout(() => loadCatalogue(), CATALOGUE_SEARCH_DELAY_MS);
 }
 
 function applyCollectionFilters({ keepPage = false } = {}) {
@@ -476,26 +545,15 @@ function showPlayerDetail(card) {
 
 async function refreshClub({ includeCatalog = true } = {}) {
   const requests = [requestJson("/api/state"), requestJson("/api/collection")];
-  if (includeCatalog) requests.push(requestJson("/api/catalog"));
-  const [state, collection, catalogue] = await Promise.all(requests);
+  const [state, collection] = await Promise.all(requests);
   clubState = state;
   collectionCards = collection.cards;
   renderState();
   applyCollectionFilters({ keepPage: true });
-  if (catalogue) {
+  if (includeCatalog) {
+    // Owned counts on the loaded page may have changed (a pack, a sale): refresh them in place.
     const ownedCounts = new Map(collectionCards.map((card) => [card.id, card.ownedCount]));
-    catalogCards = catalogue.cards.map((card) => ({
-      ...card,
-      ownedCount: ownedCounts.get(card.id) || 0
-    })).sort((a, b) => {
-      const aIsRoster = a.id.startsWith("pl-") || a.id.startsWith("l1-") || a.id.startsWith("es-");
-      const bIsRoster = b.id.startsWith("pl-") || b.id.startsWith("l1-") || b.id.startsWith("es-");
-      const rosterOrder = Number(!aIsRoster) - Number(!bIsRoster);
-      const iconOrder = Number(b.rarity === "ICONIC") - Number(a.rarity === "ICONIC");
-      return iconOrder || rosterOrder || b.edition.localeCompare(a.edition) || a.club.localeCompare(b.club) || a.name.localeCompare(b.name);
-    });
-    catalogSources = catalogue.sources;
-    renderCatalogue();
+    for (const card of catalogCards) card.ownedCount = ownedCounts.get(card.id) || 0;
   }
 }
 
@@ -738,10 +796,11 @@ elements.collectionSearch.addEventListener("input", applyCollectionFilters);
 elements.positionFilter.addEventListener("change", applyCollectionFilters);
 elements.rarityFilter.addEventListener("change", applyCollectionFilters);
 elements.sortFilter.addEventListener("change", applyCollectionFilters);
-elements.catalogueSearch.addEventListener("input", () => {
-  catalogueVisibleCount = CATALOGUE_PAGE_SIZE;
-  renderCatalogue();
-});
+elements.catalogueSearch.addEventListener("input", scheduleCatalogueSearch);
+for (const control of [elements.cataloguePosition, elements.catalogueRarity, elements.catalogueLeague, elements.catalogueSort]) {
+  control.addEventListener("change", () => loadCatalogue());
+}
+for (const control of [elements.catalogueMin, elements.catalogueMax]) control.addEventListener("input", scheduleCatalogueSearch);
 elements.collectionMoreButton.addEventListener("click", () => {
   collectionVisibleCount += COLLECTION_PAGE_SIZE;
   applyCollectionFilters({ keepPage: true });
@@ -750,10 +809,13 @@ elements.collectionMoreButton.addEventListener("click", () => {
 new IntersectionObserver((entries) => {
   if (entries.some((entry) => entry.isIntersecting) && !elements.collectionMoreButton.hidden) elements.collectionMoreButton.click();
 }, { rootMargin: "600px 0px" }).observe(elements.collectionMoreButton);
-elements.catalogueMoreButton.addEventListener("click", () => {
-  catalogueVisibleCount += CATALOGUE_PAGE_SIZE;
-  renderCatalogue();
-});
+elements.catalogueMoreButton.addEventListener("click", () => loadCatalogue({ append: true }));
+// The next page loads by itself when the button comes into view.
+new IntersectionObserver((entries) => {
+  if (entries.some((entry) => entry.isIntersecting) && !elements.catalogueMoreButton.hidden && !elements.catalogueList.classList.contains("is-loading")) {
+    elements.catalogueMoreButton.click();
+  }
+}, { rootMargin: "600px 0px" }).observe(elements.catalogueMoreButton);
 elements.detailBackButton.addEventListener("click", () => showView(detailOriginView));
 document.body.addEventListener("click", (event) => {
   const button = event.target.closest("[data-card-detail]");
@@ -774,10 +836,32 @@ document.querySelectorAll('input[name="photoScope"]').forEach((radio) => radio.a
   setPhotoFeedback("");
   renderDetailPhoto();
 }));
-elements.exportCatalogButton.addEventListener("click", () => downloadJson("matchlight-catalogue.json", {
-  sources: catalogSources,
-  cards: catalogCards
-}));
+// Exports every card matching the current search and filters, fetched page by page.
+async function exportCatalogue() {
+  const button = elements.exportCatalogButton;
+  button.disabled = true;
+  try {
+    const pageSize = 100;
+    const first = await requestJson(`/api/catalog/search?${(() => { const p = catalogueParams(0); p.set("limit", String(pageSize)); return p; })()}`);
+    const cards = [...first.cards];
+    for (let offset = pageSize; offset < first.total; offset += pageSize * 4) {
+      const batch = await Promise.all([0, 1, 2, 3].filter((i) => offset + i * pageSize < first.total).map((i) => {
+        const params = catalogueParams(offset + i * pageSize);
+        params.set("limit", String(pageSize));
+        return requestJson(`/api/catalog/search?${params}`);
+      }));
+      for (const page of batch) cards.push(...page.cards);
+      button.textContent = `Export ${cards.length.toLocaleString("fr-FR")} / ${first.total.toLocaleString("fr-FR")}…`;
+    }
+    downloadJson("matchlight-catalogue.json", { sources: first.sources || catalogSources, cards });
+  } catch (error) {
+    setToast(error.message || "Export impossible.", true);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Exporter ces résultats <span aria-hidden="true">↓</span>';
+  }
+}
+elements.exportCatalogButton.addEventListener("click", exportCatalogue);
 elements.downloadTemplateButton.addEventListener("click", async () => {
   try {
     const response = await fetch("/demo-cards.json");
