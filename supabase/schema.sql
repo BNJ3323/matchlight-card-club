@@ -1961,3 +1961,109 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.matchlight_catalog_search(text, text, text, text, integer, integer, text, integer, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_catalog_search(text, text, text, text, integer, integer, text, integer, integer) TO authenticated;
+
+-- Daily login reward ----------------------------------------------------------------
+-- A streak of consecutive days (Paris time): 50, 100, 100, 250, 250, 250, 500 credits, then it starts over.
+-- A missed day resets the streak. The day is computed here, never taken from the client.
+CREATE TABLE IF NOT EXISTS login_streaks (
+  account_id uuid PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  streak integer NOT NULL CHECK (streak BETWEEN 1 AND 7),
+  last_claim date NOT NULL,
+  total_claims integer NOT NULL DEFAULT 1 CHECK (total_claims >= 1)
+);
+ALTER TABLE login_streaks ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION public.matchlight_login_reward(p_day integer)
+RETURNS integer
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog
+AS $function$
+  SELECT (ARRAY[50, 100, 100, 250, 250, 250, 500])[p_day];
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_daily_status()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_today date := (now() AT TIME ZONE 'Europe/Paris')::date;
+  v_row public.login_streaks%ROWTYPE;
+  v_day integer;
+  v_claimed boolean := false;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication is required.' USING ERRCODE = '28000';
+  END IF;
+  SELECT * INTO v_row FROM public.login_streaks WHERE account_id = v_user_id;
+  IF NOT FOUND OR v_row.last_claim < v_today - 1 THEN
+    v_day := 1;
+  ELSIF v_row.last_claim = v_today THEN
+    v_day := v_row.streak;
+    v_claimed := true;
+  ELSE
+    v_day := v_row.streak % 7 + 1;
+  END IF;
+  RETURN jsonb_build_object(
+    'day', v_day,
+    'claimedToday', v_claimed,
+    'reward', public.matchlight_login_reward(v_day),
+    'rewards', to_jsonb(ARRAY[50, 100, 100, 250, 250, 250, 500])
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_daily_claim()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_today date := (now() AT TIME ZONE 'Europe/Paris')::date;
+  v_row public.login_streaks%ROWTYPE;
+  v_day integer;
+  v_reward integer;
+  v_credits integer;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  -- Serialises double clicks and two open tabs for the same account.
+  PERFORM 1 FROM public.wallets WHERE account_id = v_user_id FOR UPDATE;
+
+  SELECT * INTO v_row FROM public.login_streaks WHERE account_id = v_user_id;
+  IF FOUND AND v_row.last_claim = v_today THEN
+    SELECT w.credits INTO v_credits FROM public.wallets AS w WHERE w.account_id = v_user_id;
+    RETURN jsonb_build_object('claimed', false, 'day', v_row.streak, 'reward', 0, 'credits', v_credits);
+  END IF;
+
+  IF NOT FOUND OR v_row.last_claim < v_today - 1 THEN
+    v_day := 1;
+  ELSE
+    v_day := v_row.streak % 7 + 1;
+  END IF;
+  v_reward := public.matchlight_login_reward(v_day);
+
+  INSERT INTO public.login_streaks (account_id, streak, last_claim, total_claims)
+  VALUES (v_user_id, v_day, v_today, 1)
+  ON CONFLICT (account_id) DO UPDATE
+    SET streak = excluded.streak, last_claim = excluded.last_claim,
+        total_claims = public.login_streaks.total_claims + 1;
+
+  UPDATE public.wallets AS w SET credits = w.credits + v_reward
+  WHERE w.account_id = v_user_id
+  RETURNING w.credits INTO v_credits;
+
+  RETURN jsonb_build_object('claimed', true, 'day', v_day, 'reward', v_reward, 'credits', v_credits);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_login_reward(integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_daily_status() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_daily_claim() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_daily_status() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_daily_claim() TO authenticated;

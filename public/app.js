@@ -4,6 +4,7 @@ import { createMarketView } from "/market.js";
 import { createPackRitual } from "/ritual.js";
 import { PACK_TYPES, findPackType } from "/pack-types.js";
 import { createProfileDialog } from "/profile.js";
+import { createDailyReward } from "/daily.js";
 
 const PACK_COST = findPackType("standard").cost;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -171,6 +172,7 @@ async function showGame() {
   } catch (error) {
     setToast(`Impossible de charger le club : ${error.message}`, true);
   }
+  await dailyReward.promptIfNeeded();
   if (authEnabled) profileDialog.promptIfNeeded();
   if (marketWatch && authEnabled) marketView.watchSales();
 }
@@ -886,6 +888,14 @@ const packRitual = createPackRitual({
   appRoot: elements.gameApp
 });
 
+const dailyReward = createDailyReward({
+  requestJson,
+  setToast,
+  onClaim: (result) => {
+    clubState.credits = result.credits;
+    elements.creditCount.textContent = result.credits.toLocaleString("fr-FR");
+  }
+});
 const profileDialog = createProfileDialog({
   requestJson,
   setToast,
