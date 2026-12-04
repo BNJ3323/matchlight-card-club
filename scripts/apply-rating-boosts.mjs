@@ -3,9 +3,8 @@
 //  - an existing rating is never lowered;
 //  - the per-season values are merged into data/rating-overrides.json, the six attributes of the roster cards
 //    move by the same amount.
-// - rarity only goes up: a peak of 85+ makes every card of the player ELITE, 80+ at least RARE.
-// Safe to run twice: a second run finds nothing left to raise. Run `KEEP_RARITY=1 node scripts/update-roster-cards.mjs`
-// afterwards to refresh goalkeeper attributes without touching rarity.
+// Safe to run twice: a second run finds nothing left to raise. Run `node scripts/update-roster-cards.mjs`
+// afterwards: it recomputes rarity from the new ratings (the usual rule) and the goalkeeper attributes.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,16 +26,12 @@ const byId = new Map(boosts.map((boost) => [boost.id, boost]));
 const overridesPath = join(ROOT, "data", "rating-overrides.json");
 const overrides = JSON.parse(readFileSync(overridesPath, "utf8"));
 const changes = [];
-const TIER = { COMMON: 0, RARE: 1, ELITE: 2 };
-const minimumRarity = (peak) => (peak >= 85 ? "ELITE" : peak >= 80 ? "RARE" : "COMMON");
 
 for (const path of FILES) {
   const data = JSON.parse(readFileSync(path, "utf8"));
   for (const card of data.cards) {
     const boost = byId.get(card.playerId);
     if (!boost) continue;
-    const wanted = minimumRarity(boost.peak);
-    if (TIER[wanted] > TIER[card.rarity]) card.rarity = wanted;
     const season = card.edition.split(" - ").pop();
     const next = Math.max(card.rating, boostedRating(boost, season));
     const entry = overrides.players[card.playerId] ??= { name: boost.name, seasons: {} };
