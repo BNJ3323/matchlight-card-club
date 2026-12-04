@@ -1,5 +1,6 @@
 import { createTeamView } from "/team.js";
 import { createLeagueView } from "/league.js";
+import { createHumanCheck } from "/human-check.js";
 import { createMarketView } from "/market.js";
 import { createPackRitual } from "/ritual.js";
 import { PACK_TYPES, findPackType } from "/pack-types.js";
@@ -135,7 +136,7 @@ async function requestJson(url, options = {}) {
     ...options
   });
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error || `Erreur ${response.status}`);
+  if (!response.ok) throw new Error((payload.error || `Erreur ${response.status}`).replace(/^HUMAN_CHECK_REQUIRED : /, ""));
   return payload;
 }
 
@@ -620,9 +621,16 @@ function delay(milliseconds) {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
+const humanCheck = createHumanCheck({ requestJson });
+
 async function openPack(source, packId = "standard") {
   const pack = findPackType(packId);
   if (isOpeningPack) return;
+  // After every 10 packs the server asks for a small human check before the next one.
+  if (clubState.humanCheckRequired) {
+    if (!(await humanCheck.ask())) return;
+    await refreshClub({ includeCatalog: false }).catch(() => {});
+  }
   isOpeningPack = true;
   renderState();
   elements.packScene.classList.remove("has-reveal", "is-opening");

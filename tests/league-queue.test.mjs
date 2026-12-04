@@ -21,6 +21,8 @@ async function start({ email }) {
     if (url.endsWith("/auth/v1/user")) return json(user);
     if (url.endsWith("/rpc/matchlight_player_images") || url.endsWith("/rpc/matchlight_card_images")) return json([]);
     if (url.endsWith("/rpc/matchlight_league_overview")) return json({ now: new Date().toISOString(), required: 20, league: null, queue: { joined: false, size: 1 }, canJoin: true });
+    if (url.endsWith("/rpc/matchlight_human_challenge")) return json({ question: "Combien font 3 + 4 ?" });
+    if (url.endsWith("/rpc/matchlight_human_check")) return json({ ok: JSON.parse(options.body).p_answer === 7 });
     if (url.endsWith("/rpc/matchlight_heartbeat")) return new Response(null, { status: 204 });
     if (url.endsWith("/rpc/matchlight_league_queue_admin")) return json(MEMBERS);
     if (url.endsWith("/rpc/matchlight_league_queue_team")) {
@@ -68,4 +70,14 @@ test("presence heartbeat needs a session and calls the database", async () => {
   assert.equal((await fetch(`${baseUrl}/api/presence`, { method: "POST" })).status, 401);
   assert.equal((await fetch(`${baseUrl}/api/presence`, { method: "POST", headers })).status, 204);
   assert.ok(calls.some((call) => call.url.endsWith("/rpc/matchlight_heartbeat")));
+});
+
+test("the human check routes need a session and pass the answer to the database", async () => {
+  const { baseUrl, headers } = await start({ email: "joueur@example.test" });
+  assert.equal((await fetch(`${baseUrl}/api/human-check`)).status, 401);
+  assert.equal((await (await fetch(`${baseUrl}/api/human-check`, { headers })).json()).question, "Combien font 3 + 4 ?");
+  const post = (answer) => fetch(`${baseUrl}/api/human-check`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ answer }) });
+  assert.deepEqual(await (await post(7)).json(), { ok: true });
+  assert.deepEqual(await (await post(8)).json(), { ok: false });
+  assert.equal((await post("abc")).status, 400);
 });

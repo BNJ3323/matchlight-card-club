@@ -418,3 +418,32 @@ test("wallet and collection survive reopening the SQLite database", async () => 
   assert.equal(state.collectionCount, 3);
   assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 3);
 });
+
+test("after ten packs a human check is required before the next one", async () => {
+  const { baseUrl, db } = await startTestServer();
+  const open = () => fetch(`${baseUrl}/api/packs/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: "daily" }) });
+  const post = (answer) => fetch(`${baseUrl}/api/human-check`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer }) }).then((response) => response.json());
+
+  assert.equal((await fetch(`${baseUrl}/api/state`).then((response) => response.json())).packsUntilHumanCheck, 10);
+  assert.equal((await open()).status, 201);
+  assert.equal((await fetch(`${baseUrl}/api/state`).then((response) => response.json())).packsUntilHumanCheck, 9);
+
+  db.prepare("UPDATE human_checks SET packs_since_check = 10 WHERE account_id = 'demo-club'").run();
+  assert.equal((await fetch(`${baseUrl}/api/state`).then((response) => response.json())).humanCheckRequired, true);
+  const blocked = await open();
+  assert.equal(blocked.status, 409);
+  assert.match((await blocked.json()).error, /HUMAN_CHECK_REQUIRED/);
+
+  const challenge = await fetch(`${baseUrl}/api/human-check`).then((response) => response.json());
+  assert.match(challenge.question, /^Combien font \d \+ \d \?$/);
+  const { a, b } = db.prepare("SELECT a, b FROM human_checks WHERE account_id = 'demo-club'").get();
+  const wrong = await post(a + b + 1);
+  assert.equal(wrong.ok, false);
+  assert.ok(wrong.question);
+  assert.equal((await open()).status, 409);
+
+  const row = db.prepare("SELECT a, b FROM human_checks WHERE account_id = 'demo-club'").get();
+  assert.deepEqual(await post(row.a + row.b), { ok: true });
+  assert.equal((await open()).status, 201);
+  assert.equal((await fetch(`${baseUrl}/api/state`).then((response) => response.json())).humanCheckRequired, false);
+});

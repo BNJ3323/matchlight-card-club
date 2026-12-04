@@ -484,6 +484,17 @@ export function createSupabaseApiHandler({
       return sendJson(response, 200, await rpc("matchlight_daily_claim", {}, { accessToken }));
     }
 
+    if (url.pathname === "/api/human-check") {
+      if (request.method === "GET") return sendJson(response, 200, await rpc("matchlight_human_challenge", {}, { accessToken }));
+      if (request.method === "POST") {
+        const payload = await readJson(request);
+        const answer = Number(payload.answer);
+        if (!Number.isInteger(answer) || Math.abs(answer) > 1000) {
+          throw Object.assign(new Error("Réponse invalide."), { status: 400 });
+        }
+        return sendJson(response, 200, await rpc("matchlight_human_check", { p_answer: answer }, { accessToken }));
+      }
+    }
     if (request.method === "POST" && url.pathname === "/api/presence") {
       await rpc("matchlight_heartbeat", {}, { accessToken });
       response.writeHead(204, { "Cache-Control": "no-store" });
