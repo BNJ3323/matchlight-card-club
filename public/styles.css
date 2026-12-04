@@ -1266,3 +1266,40 @@ button.league-fixture:hover { border-color: var(--line-strong); }
   .daily-days { grid-template-columns: repeat(4, 1fr); }
   .daily-day:nth-child(n+5) { grid-column: span 1; }
 }
+
+/* Soft corners: the same dark look, with rounded shapes where things used to be sharp boxes. */
+:root { --radius-sm: 8px; --radius-md: 12px; --radius-lg: 18px; --radius-pill: 999px; }
+
+/* Buttons */
+.primary-button, .secondary-button, .logout-button, .catalogue-detail-button, .inspect-card,
+.detail-back, .team-clear, .market-tabs button, .league-tabs button, .menu-toggle { border-radius: var(--radius-md); }
+.nav-button { border-radius: var(--radius-md); padding-left: 10px; }
+.nav-button.is-active { background: rgba(235, 239, 255, .06); border-bottom-color: transparent; }
+.text-button { border-radius: 2px; }
+.google-button { border-radius: var(--radius-md); }
+.team-picker-close, .team-picker-close:hover { border-radius: var(--radius-sm); }
+.button-cost { border-radius: 0; }
+
+/* Fields */
+.search-field, .filter-label { border-radius: var(--radius-md); overflow: hidden; }
+.filter-label select, .rating-field input { border-radius: 0; }
+.auth-form input, .profile-dialog input, .market-filters input, .market-filters select,
+.market-sell input, .team-picker-filters input, .team-picker-filters select { border-radius: var(--radius-sm); }
+
+/* Panels, rows and cards */
+.player-card, .detail-card, .shop-pack, .catalogue-workbench, .file-drop, .auth-form,
+.league-card, .league-banner, .league-queue-list, .team-summary, .market-row, .daily-day,
+.schema-note, .toast { border-radius: var(--radius-lg); }
+.shop-pack { border-top-width: 1px; border-top-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+.catalogue-row { border-radius: var(--radius-md); padding-inline: 10px; margin-bottom: 4px; border-bottom-color: transparent; background: rgba(235, 239, 255, .03); }
+.catalogue-row:hover { background: rgba(235, 239, 255, .07); }
+.catalogue-list { padding-inline: clamp(18px, 4vw, 68px); }
+.league-fixture, .league-chip { border-radius: var(--radius-sm); }
+.team-pitch { border-radius: var(--radius-lg); overflow: hidden; }
+.portrait { border-radius: var(--radius-md); overflow: hidden; }
+.card-position, .card-rarity-mark { border-radius: var(--radius-sm); }
+.detail-portrait { border-radius: var(--radius-lg); overflow: hidden; }
+
+/* Dialogs and the mobile menu */
+.league-dialog, .team-picker, dialog { border-radius: var(--radius-lg); }
+@media (max-width: 860px) { .main-rail, #mainRail { border-radius: var(--radius-lg); } }
