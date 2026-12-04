@@ -108,6 +108,8 @@ let clubState = {
   dailyPacksRemaining: DAILY_PACK_LIMIT,
   dailyPacksLimit: DAILY_PACK_LIMIT
 };
+let freePackReadyAt = null;
+let freePackTimer = null;
 let collectionCards = [];
 let marketWatch = false;
 let catalogCards = [];
@@ -228,6 +230,26 @@ function setToast(message, isError = false) {
   toastTimer = setTimeout(() => { elements.toast.hidden = true; }, 4400);
 }
 
+// Free packs come back one every 10 minutes (up to the limit): show the countdown and refresh when one is ready.
+function formatWait(readyAt) {
+  const seconds = Math.max(0, Math.ceil(((readyAt ?? Date.now()) - Date.now()) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function renderFreePackNote() {
+  const note = document.querySelector("#packEconomyNote");
+  if (!note) return;
+  const base = "1 pack gratuit toutes les 10 minutes, 5 en réserve au maximum ; les packs supplémentaires coûtent 350 crédits.";
+  note.textContent = freePackReadyAt ? `${base} Prochain pack gratuit dans ${formatWait(freePackReadyAt)}.` : base;
+  if (freePackReadyAt && Date.now() >= freePackReadyAt && !isOpeningPack) {
+    freePackReadyAt = null;
+    refreshClub({ includeCatalog: false }).catch(() => {});
+  }
+  document.querySelectorAll('#packShop button[data-source="daily"]').forEach((button) => {
+    if (button.disabled && freePackReadyAt) button.title = `Le prochain pack gratuit arrive dans ${formatWait(freePackReadyAt)}.`;
+  });
+}
+
 function renderState() {
   elements.creditCount.textContent = clubState.credits.toLocaleString("fr-FR");
   elements.collectionCount.textContent = String(clubState.collectionCount).padStart(2, "0");
@@ -239,12 +261,13 @@ function renderState() {
   elements.packShop.querySelectorAll("button[data-pack]").forEach((button) => {
     const pack = findPackType(button.dataset.pack);
     if (button.dataset.source === "daily") {
-      button.querySelector(".button-cost").textContent = `${dailyPacksRemaining} RESTANT${dailyPacksRemaining === 1 ? "" : "S"}`;
+      button.querySelector(".button-cost").textContent = `${dailyPacksRemaining} / ${dailyPacksLimit}`;
       button.disabled = isOpeningPack || dailyPacksRemaining === 0;
+      const wait = formatWait(freePackReadyAt);
       button.setAttribute("aria-label", dailyPacksRemaining === 0
-        ? `Les ${dailyPacksLimit} packs gratuits du jour ont été utilisés.`
-        : `Ouvrir un pack gratuit, ${dailyPacksRemaining} restant${dailyPacksRemaining === 1 ? "" : "s"} aujourd’hui.`);
-      if (dailyPacksRemaining === 0) button.title = "Les packs gratuits seront de nouveau disponibles demain.";
+        ? `Aucun pack gratuit disponible, le prochain arrive dans ${wait}.`
+        : `Ouvrir un pack gratuit, ${dailyPacksRemaining} disponible${dailyPacksRemaining === 1 ? "" : "s"}.`);
+      if (dailyPacksRemaining === 0) button.title = `Le prochain pack gratuit arrive dans ${wait}.`;
       else button.removeAttribute("title");
       return;
     }
@@ -255,11 +278,13 @@ function renderState() {
   });
 }
 
+if (!freePackTimer) freePackTimer = setInterval(renderFreePackNote, 1000);
+
 // The shop lists every pack: the free daily one and the 350 CR one are the standard pack, bought two ways.
 function renderPackShop() {
   const standard = findPackType("standard");
   const entries = [
-    { pack: standard, source: "daily", title: "Pack gratuit", blurb: `${standard.blurb} ${DAILY_PACK_LIMIT} packs offerts par jour.`, action: "Ouvrir", price: `${DAILY_PACK_LIMIT} RESTANTS` },
+    { pack: standard, source: "daily", title: "Pack gratuit", blurb: `${standard.blurb} 1 pack offert toutes les 10 minutes.`, action: "Ouvrir", price: `${DAILY_PACK_LIMIT} / ${DAILY_PACK_LIMIT}` },
     { pack: standard, source: "paid", title: "Pack supplémentaire", blurb: standard.blurb, action: "Acheter", price: `${standard.cost.toLocaleString("fr-FR")} CR` },
     ...PACK_TYPES.filter((pack) => pack.shop).map((pack) => ({
       pack, source: "paid", title: pack.name, blurb: pack.blurb, action: "Acheter", price: `${pack.cost.toLocaleString("fr-FR")} CR`
@@ -559,6 +584,7 @@ async function refreshClub({ includeCatalog = true } = {}) {
   const requests = [requestJson("/api/state"), requestJson("/api/collection")];
   const [state, collection] = await Promise.all(requests);
   clubState = state;
+  freePackReadyAt = state.nextFreePackInSeconds == null ? null : Date.now() + state.nextFreePackInSeconds * 1000;
   collectionCards = collection.cards;
   renderState();
   applyCollectionFilters({ keepPage: true });
@@ -633,8 +659,8 @@ async function openPack(source, packId = "standard") {
       setToast(`Pack ouvert, mais l’actualisation du club a échoué : ${refreshError.message}`, true);
     } else if (source === "daily") {
       const remaining = clubState.dailyPacksRemaining;
-      const remainingLabel = remaining === 1 ? "1 pack gratuit reste" : `${remaining} packs gratuits restent`;
-      setToast(`Pack gratuit ouvert. ${remainingLabel} aujourd’hui ; les ${pack.size} cartes sont dans ta collection.`);
+      const remainingLabel = remaining === 0 ? "Plus de pack gratuit pour l’instant" : remaining === 1 ? "1 pack gratuit disponible" : `${remaining} packs gratuits disponibles`;
+      setToast(`Pack gratuit ouvert. ${remainingLabel} ; les ${pack.size} cartes sont dans ta collection.`);
     } else {
       setToast(pack.id === "standard"
         ? "Pack supplémentaire ouvert. Les trois cartes sont ajoutées à ta collection."

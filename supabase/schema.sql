@@ -134,6 +134,68 @@ BEGIN
 END;
 $function$;
 
+-- Free packs: a stock of 5 that refills by one every 10 minutes (the timer only runs while the stock is below 5).
+-- The old per-day counter (daily_pack_usage) is kept for history but no longer used.
+CREATE TABLE IF NOT EXISTS public.free_pack_stock (
+  account_id uuid PRIMARY KEY REFERENCES public.accounts(id) ON DELETE CASCADE,
+  stock integer NOT NULL CHECK (stock BETWEEN 0 AND 5),
+  refilled_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.free_pack_stock ENABLE ROW LEVEL SECURITY;
+
+-- Internal: not callable through the API. p_take = true spends one pack (and raises when none is left).
+CREATE OR REPLACE FUNCTION public.matchlight_free_packs(p_account uuid, p_take boolean)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_stock integer;
+  v_refilled timestamptz;
+  v_steps integer;
+  v_wait integer;
+BEGIN
+  INSERT INTO public.free_pack_stock (account_id, stock, refilled_at)
+  VALUES (p_account, 5, now())
+  ON CONFLICT (account_id) DO NOTHING;
+
+  SELECT f.stock, f.refilled_at INTO v_stock, v_refilled
+  FROM public.free_pack_stock AS f
+  WHERE f.account_id = p_account
+  FOR UPDATE;
+
+  IF v_stock >= 5 THEN
+    v_refilled := now();
+  ELSE
+    v_steps := floor(extract(epoch FROM (now() - v_refilled)) / 600)::integer;
+    v_stock := least(5, v_stock + v_steps);
+    v_refilled := CASE WHEN v_stock >= 5 THEN now() ELSE v_refilled + make_interval(secs => v_steps * 600) END;
+  END IF;
+
+  IF p_take THEN
+    IF v_stock <= 0 THEN
+      v_wait := ceil((600 - extract(epoch FROM (now() - v_refilled))) / 60)::integer;
+      RAISE EXCEPTION 'Plus de pack gratuit pour le moment : le prochain arrive dans % min. Les packs supplémentaires coûtent 350 crédits.', greatest(1, v_wait)
+        USING ERRCODE = 'P0001';
+    END IF;
+    IF v_stock >= 5 THEN v_refilled := now(); END IF;
+    v_stock := v_stock - 1;
+  END IF;
+
+  UPDATE public.free_pack_stock SET stock = v_stock, refilled_at = v_refilled WHERE account_id = p_account;
+
+  RETURN jsonb_build_object(
+    'dailyPacksRemaining', v_stock,
+    'dailyPacksLimit', 5,
+    'nextFreePackInSeconds', CASE WHEN v_stock >= 5 THEN NULL
+      ELSE greatest(1, ceil(600 - extract(epoch FROM (now() - v_refilled)))::integer) END
+  );
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_free_packs(uuid, boolean) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.matchlight_state(p_day_key date DEFAULT current_date)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -145,7 +207,7 @@ DECLARE
   v_credits integer;
   v_collection_count integer;
   v_catalog_count integer;
-  v_packs_opened integer;
+  v_free jsonb;
 BEGIN
   v_user_id := public.matchlight_ensure_account();
 
@@ -160,18 +222,13 @@ BEGIN
   SELECT count(*)::integer INTO v_catalog_count
   FROM public.cards;
 
-  SELECT coalesce(dpu.packs_opened, 0) INTO v_packs_opened
-  FROM (SELECT 1) AS one_row
-  LEFT JOIN public.daily_pack_usage AS dpu
-    ON dpu.account_id = v_user_id AND dpu.day_key = coalesce(p_day_key, current_date);
+  v_free := public.matchlight_free_packs(v_user_id, false);
 
   RETURN jsonb_build_object(
     'credits', v_credits,
     'collectionCount', v_collection_count,
-    'catalogCount', v_catalog_count,
-    'dailyPacksRemaining', greatest(0, 5 - v_packs_opened),
-    'dailyPacksLimit', 5
-  );
+    'catalogCount', v_catalog_count
+  ) || v_free;
 END;
 $function$;
 
@@ -300,7 +357,7 @@ DECLARE
   v_pack_id uuid := gen_random_uuid();
   v_cost integer;
   v_credits integer;
-  v_packs_opened integer;
+  v_free jsonb;
   v_card_ids text[];
   v_card_id text;
   v_slot integer := 0;
@@ -363,24 +420,7 @@ BEGIN
   END IF;
 
   IF p_source = 'daily' THEN
-    INSERT INTO public.daily_pack_usage (account_id, day_key, packs_opened)
-    VALUES (v_user_id, coalesce(p_day_key, current_date), 0)
-    ON CONFLICT (account_id, day_key) DO NOTHING;
-
-    SELECT dpu.packs_opened INTO v_packs_opened
-    FROM public.daily_pack_usage AS dpu
-    WHERE dpu.account_id = v_user_id
-      AND dpu.day_key = coalesce(p_day_key, current_date)
-    FOR UPDATE;
-
-    IF v_packs_opened >= 5 THEN
-      RAISE EXCEPTION 'Tes cinq packs gratuits du jour ont été utilisés. Les packs supplémentaires coûtent 350 crédits.' USING ERRCODE = 'P0001';
-    END IF;
-
-    UPDATE public.daily_pack_usage AS dpu
-    SET packs_opened = dpu.packs_opened + 1
-    WHERE dpu.account_id = v_user_id
-      AND dpu.day_key = coalesce(p_day_key, current_date);
+    v_free := public.matchlight_free_packs(v_user_id, true);
   ELSE
     UPDATE public.wallets AS w
     SET credits = w.credits - v_cost
@@ -487,11 +527,7 @@ BEGIN
   JOIN public.players AS p ON p.id = c.player_id
   JOIN public.clubs AS cl ON cl.id = c.club_id;
 
-  SELECT coalesce(dpu.packs_opened, 0) INTO v_packs_opened
-  FROM (SELECT 1) AS one_row
-  LEFT JOIN public.daily_pack_usage AS dpu
-    ON dpu.account_id = v_user_id
-   AND dpu.day_key = coalesce(p_day_key, current_date);
+  v_free := public.matchlight_free_packs(v_user_id, false);
 
   RETURN jsonb_build_object(
     'packId', v_pack_id,
@@ -499,10 +535,8 @@ BEGIN
     'source', p_source,
     'pack', p_pack,
     'cost', v_cost,
-    'dailyPacksRemaining', greatest(0, 5 - v_packs_opened),
-    'dailyPacksLimit', 5,
     'cards', v_cards
-  );
+  ) || v_free;
 END;
 $function$;
 

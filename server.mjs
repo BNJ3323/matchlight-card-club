@@ -1,3 +1,4 @@
+import { FREE_PACK_LIMIT, freePackStatus, refillFreePacks, takeFreePack } from "./free-packs.mjs";
 import { createServer as createHttpServer } from "node:http";
 import { readFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, extname, join, resolve, sep } from "node:path";
@@ -31,7 +32,6 @@ const ROSTER_CATALOGS = [
   { prefix: "ic", catalog: ICONS_CATALOG }
 ];
 const ACCOUNT_ID = "demo-club";
-const DAILY_PACK_LIMIT = 5;
 const ROSTER_CATALOG_VERSION = 4;
 const MAX_BODY_BYTES = 16_000_000;
 const MAX_JSON_BYTES = 1_000_000;
@@ -53,12 +53,20 @@ function getLocalDayKey(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-function getDailyPacksRemaining(db, dayKey = getLocalDayKey()) {
-  const usage = db.prepare(`
-    SELECT packs_opened FROM daily_pack_usage
-    WHERE account_id = ? AND day_key = ?
-  `).get(ACCOUNT_ID, dayKey);
-  return DAILY_PACK_LIMIT - (usage?.packs_opened || 0);
+function readFreePackState(db) {
+  const row = db.prepare("SELECT stock, refilled_at FROM free_pack_stock WHERE account_id = ?").get(ACCOUNT_ID);
+  return row ? { stock: row.stock, refilledAt: row.refilled_at } : { stock: FREE_PACK_LIMIT, refilledAt: Date.now() };
+}
+
+function writeFreePackState(db, state) {
+  db.prepare(`
+    INSERT INTO free_pack_stock (account_id, stock, refilled_at) VALUES (?, ?, ?)
+    ON CONFLICT(account_id) DO UPDATE SET stock = excluded.stock, refilled_at = excluded.refilled_at
+  `).run(ACCOUNT_ID, state.stock, state.refilledAt);
+}
+
+function getFreePackStatus(db) {
+  return freePackStatus(readFreePackState(db));
 }
 
 function removeLegacyDemoCards(db) {
@@ -171,6 +179,11 @@ export function createDatabase(dbPath) {
       day_key TEXT NOT NULL,
       packs_opened INTEGER NOT NULL CHECK (packs_opened BETWEEN 0 AND 5),
       PRIMARY KEY (account_id, day_key)
+    );
+    CREATE TABLE IF NOT EXISTS free_pack_stock (
+      account_id TEXT PRIMARY KEY REFERENCES accounts(id),
+      stock INTEGER NOT NULL CHECK (stock BETWEEN 0 AND 5),
+      refilled_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS pack_cards (
       pack_id TEXT NOT NULL REFERENCES packs(id),
@@ -514,8 +527,7 @@ function createApiHandler(db) {
         credits: wallet.credits,
         collectionCount: collection.count,
         catalogCount: catalog.count,
-        dailyPacksRemaining: getDailyPacksRemaining(db),
-        dailyPacksLimit: DAILY_PACK_LIMIT
+        ...getFreePackStatus(db)
       });
     }
     if (request.method === "GET" && url.pathname === "/api/catalog/search") {
@@ -559,7 +571,6 @@ function createApiHandler(db) {
       if (source === "daily" && pack.id !== "standard") {
         throw Object.assign(new Error("Seul le pack Jour de match peut être ouvert gratuitement."), { status: 400 });
       }
-      const dayKey = getLocalDayKey();
       const pullRows = pullPackCards(db, pack);
       if (!pullRows) return sendJson(response, 409, { error: `Le catalogue ne contient pas assez de cartes pour le pack ${pack.name}.` });
       const packId = randomUUID();
@@ -571,22 +582,12 @@ function createApiHandler(db) {
           if (wallet.credits < pack.cost) throw Object.assign(new Error("Crédits insuffisants pour ouvrir ce pack."), { status: 409 });
           db.prepare("UPDATE wallets SET credits = credits - ? WHERE account_id = ?").run(pack.cost, ACCOUNT_ID);
         } else {
-          const usage = db.prepare(`
-            SELECT packs_opened FROM daily_pack_usage
-            WHERE account_id = ? AND day_key = ?
-          `).get(ACCOUNT_ID, dayKey);
-          const packsOpened = usage?.packs_opened || 0;
-          if (packsOpened >= DAILY_PACK_LIMIT) {
-            throw Object.assign(new Error("Tes cinq packs gratuits du jour ont été utilisés. Les packs supplémentaires coûtent 350 crédits."), { status: 409 });
+          const taken = takeFreePack(readFreePackState(db));
+          if (!taken) {
+            const wait = Math.ceil((refillFreePacks(readFreePackState(db)).nextInMs ?? 0) / 60000);
+            throw Object.assign(new Error(`Plus de pack gratuit pour le moment : le prochain arrive dans ${Math.max(1, wait)} min. Les packs supplémentaires coûtent 350 crédits.`), { status: 409 });
           }
-          if (usage) {
-            db.prepare(`
-              UPDATE daily_pack_usage SET packs_opened = packs_opened + 1
-              WHERE account_id = ? AND day_key = ?
-            `).run(ACCOUNT_ID, dayKey);
-          } else {
-            db.prepare("INSERT INTO daily_pack_usage (account_id, day_key, packs_opened) VALUES (?, ?, 1)").run(ACCOUNT_ID, dayKey);
-          }
+          writeFreePackState(db, taken);
         }
         db.prepare("INSERT INTO packs (id, account_id, cost, pack_type) VALUES (?, ?, ?, ?)").run(packId, ACCOUNT_ID, cost, pack.id);
         const packCard = db.prepare("INSERT INTO pack_cards (pack_id, card_id, slot) VALUES (?, ?, ?)");
@@ -607,8 +608,7 @@ function createApiHandler(db) {
         source,
         pack: pack.id,
         cost,
-        dailyPacksRemaining: getDailyPacksRemaining(db, dayKey),
-        dailyPacksLimit: DAILY_PACK_LIMIT,
+        ...getFreePackStatus(db),
         cards: pullRows.map(presentCard)
       });
     }
