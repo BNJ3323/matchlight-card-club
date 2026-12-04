@@ -1315,3 +1315,31 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .free-pack-timer.is-full strong { font-size: 22px; color: #9be7b4; }
 
 .team-auto:not(:disabled) { border-color: var(--accent, var(--rose)); }
+
+/* Player sheet beside a team, in the league dialog */
+.team-slot.is-clickable { cursor: pointer; }
+.team-slot.is-clickable:hover .team-slot-face, .team-slot.is-selected .team-slot-face { box-shadow: 0 0 0 3px rgba(255, 255, 255, .55); }
+.team-slot.is-clickable:focus-visible { outline: 2px solid var(--white); outline-offset: 3px; border-radius: var(--radius-sm); }
+.league-dialog.has-card-panel[open] { width: min(94vw, 880px); display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: start; }
+.league-dialog.has-card-panel > #leagueMatchBody { grid-column: 1; }
+.league-card-panel { position: relative; grid-column: 2; margin-top: 28px; display: grid; gap: 8px; padding: 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: rgba(235, 239, 255, .05); }
+.league-card-panel > .team-picker-close { position: absolute; top: 8px; right: 8px; }
+.league-card-panel[data-rarity="ELITE"] { border-color: var(--rose); }
+.league-card-panel[data-rarity="RARE"] { border-color: var(--dawn); }
+.league-card-panel[data-rarity="ICONIC"] { border-color: #bff6ff; }
+.league-card-head { display: flex; align-items: baseline; gap: 8px; padding-right: 36px; }
+.league-card-head b { font-size: 34px; line-height: 1; }
+.league-card-head span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.league-card-head em { margin-left: auto; font-size: 10px; font-style: normal; letter-spacing: .08em; color: #c7cbda; }
+.league-card-portrait { display: grid; place-items: center; height: 120px; border-radius: var(--radius-md); background: rgba(0, 0, 0, .25); overflow: hidden; font-size: 34px; font-weight: 800; color: #8f96ad; }
+.league-card-portrait img { width: 100%; height: 100%; object-fit: cover; object-position: center 12%; }
+.league-card-panel h3 { margin: 0; font-size: 18px; }
+.league-card-meta { margin: 0; color: #c7cbda; font-size: 12px; line-height: 1.4; }
+.league-card-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 4px 0 0; }
+.league-card-stats div { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.league-card-stats dt { color: var(--muted); }
+.league-card-stats dd { margin: 0; font-weight: 700; }
+@media (max-width: 700px) {
+  .league-dialog.has-card-panel[open] { grid-template-columns: 1fr; }
+  .league-card-panel { grid-column: 1; }
+}

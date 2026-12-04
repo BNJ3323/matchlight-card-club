@@ -416,6 +416,16 @@ export function createSupabaseApiHandler({
       });
     }
 
+    const cardRoute = url.pathname.match(/^\/api\/cards\/([a-z0-9][a-z0-9-]{0,63})$/i);
+    if (request.method === "GET" && cardRoute) {
+      const [rows, images] = await Promise.all([
+        rpc("matchlight_card", { p_id: cardRoute[1] }, { accessToken }),
+        marketImages(accessToken)
+      ]);
+      if (!rows.length) throw Object.assign(new Error("Carte introuvable."), { status: 404 });
+      return sendJson(response, 200, attachImages(rows.map(presentCard), images)[0]);
+    }
+
     if (request.method === "GET" && url.pathname === "/api/catalog/search") {
       const query = parseCatalogSearch(url.searchParams);
       const [rows, images] = await Promise.all([
