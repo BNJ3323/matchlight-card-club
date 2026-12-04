@@ -8,6 +8,9 @@ const FILES = [
   join(ROOT, "data", "ligue-1-rosters-2016-2027.json"),
   join(ROOT, "data", "la-liga-rosters-2016-2027.json")
 ];
+// KEEP_RARITY=1 refreshes goalkeeper attributes only and leaves every card's rarity as it is
+// (used after a rating boost, so no one loses a rarity tier they already own).
+const KEEP_RARITY = process.env.KEEP_RARITY === "1";
 const RARITY_CUTOFFS = { elite: 0.01, rare: 0.08 };
 const GOALKEEPER_BIASES = {
   diving: 6,
@@ -68,7 +71,7 @@ const rarityByPlayer = new Map(rankedPlayers.map(({ playerId }, index) => {
 const totals = { cards: 0, goalkeepers: 0, COMMON: 0, RARE: 0, ELITE: 0 };
 for (const { path, data } of catalogs) {
   for (const card of data.cards) {
-    card.rarity = rarityByPlayer.get(card.playerId);
+    if (!KEEP_RARITY) card.rarity = rarityByPlayer.get(card.playerId);
     if (card.position === "GK") {
       card.stats = goalkeeperStats(card);
       totals.goalkeepers += 1;
