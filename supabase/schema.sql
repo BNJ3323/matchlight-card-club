@@ -196,6 +196,90 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.matchlight_free_packs(uuid, boolean) FROM PUBLIC, anon, authenticated;
 
+-- Human check: after 10 packs, the next one is refused until a small question is answered.
+-- The answer lives in the database only; clients can ask for a question and submit an answer, nothing else.
+CREATE TABLE IF NOT EXISTS public.human_checks (
+  account_id uuid PRIMARY KEY REFERENCES public.accounts(id) ON DELETE CASCADE,
+  packs_since_check integer NOT NULL DEFAULT 0 CHECK (packs_since_check >= 0),
+  a integer,
+  b integer
+);
+ALTER TABLE public.human_checks ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION public.matchlight_human_challenge()
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_a integer := 2 + floor(random() * 8)::integer;
+  v_b integer := 2 + floor(random() * 8)::integer;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Connexion requise.' USING ERRCODE = '28000';
+  END IF;
+  INSERT INTO public.human_checks (account_id, a, b) VALUES (v_user_id, v_a, v_b)
+  ON CONFLICT (account_id) DO UPDATE SET a = excluded.a, b = excluded.b;
+  RETURN jsonb_build_object('question', format('Combien font %s + %s ?', v_a, v_b));
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_human_check(p_answer integer)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_row public.human_checks%ROWTYPE;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Connexion requise.' USING ERRCODE = '28000';
+  END IF;
+  SELECT * INTO v_row FROM public.human_checks WHERE account_id = v_user_id FOR UPDATE;
+  IF v_row.account_id IS NOT NULL AND v_row.a IS NOT NULL AND p_answer = v_row.a + v_row.b THEN
+    UPDATE public.human_checks SET packs_since_check = 0, a = NULL, b = NULL WHERE account_id = v_user_id;
+    RETURN jsonb_build_object('ok', true);
+  END IF;
+  -- Wrong answer (or no question yet): a fresh question each time.
+  RETURN jsonb_build_object('ok', false) || public.matchlight_human_challenge();
+END;
+$function$;
+
+-- Internal: raises when the check is due, otherwise counts this pack. Returns how many packs remain before the next check.
+CREATE OR REPLACE FUNCTION public.matchlight_human_count(p_account uuid, p_consume boolean)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_count integer;
+BEGIN
+  INSERT INTO public.human_checks (account_id) VALUES (p_account) ON CONFLICT (account_id) DO NOTHING;
+  SELECT packs_since_check INTO v_count FROM public.human_checks WHERE account_id = p_account FOR UPDATE;
+  IF p_consume THEN
+    IF v_count >= 10 THEN
+      RAISE EXCEPTION 'HUMAN_CHECK_REQUIRED : vérifie que tu es un humain pour continuer à ouvrir des packs.' USING ERRCODE = 'P0001';
+    END IF;
+    v_count := v_count + 1;
+    UPDATE public.human_checks SET packs_since_check = v_count WHERE account_id = p_account;
+  END IF;
+  RETURN jsonb_build_object('humanCheckRequired', v_count >= 10, 'packsUntilHumanCheck', greatest(0, 10 - v_count));
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_human_count(uuid, boolean) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_human_challenge() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_human_check(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_human_challenge() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_human_check(integer) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.matchlight_state(p_day_key date DEFAULT current_date)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -228,7 +312,7 @@ BEGIN
     'credits', v_credits,
     'collectionCount', v_collection_count,
     'catalogCount', v_catalog_count
-  ) || v_free;
+  ) || v_free || public.matchlight_human_count(v_user_id, false);
 END;
 $function$;
 
@@ -400,6 +484,7 @@ BEGIN
   END IF;
 
   v_user_id := public.matchlight_ensure_account();
+  PERFORM public.matchlight_human_count(v_user_id, true);
   v_cost := CASE
     WHEN p_source = 'daily' THEN 0
     ELSE CASE p_pack
@@ -536,7 +621,7 @@ BEGIN
     'pack', p_pack,
     'cost', v_cost,
     'cards', v_cards
-  ) || v_free;
+  ) || v_free || public.matchlight_human_count(v_user_id, false);
 END;
 $function$;
 

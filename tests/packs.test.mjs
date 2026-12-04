@@ -7,12 +7,14 @@ import { createAppServer } from "../server.mjs";
 import { PACK_TYPES, findPackType, ULTIMATE_ODDS, pickUltimateBracket } from "../public/pack-types.js";
 
 const running = [];
+let currentDb = null;
 
 async function startTestServer() {
   const directory = mkdtempSync(join(tmpdir(), "matchlight-packs-"));
   const app = createAppServer({ dbPath: join(directory, "test.sqlite") });
   await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
   const baseUrl = `http://127.0.0.1:${app.server.address().port}`;
+  currentDb = app.db;
   running.push({ ...app, directory });
   return { ...app, baseUrl };
 }
@@ -25,7 +27,12 @@ afterEach(async () => {
   }
 });
 
-const open = (baseUrl, body) => fetch(`${baseUrl}/api/packs/open`, {
+// These tests open dozens of packs in a row: reset the human-check counter so it does not get in the way.
+const open = (baseUrl, body) => {
+  currentDb.prepare("UPDATE human_checks SET packs_since_check = 0").run();
+  return openRaw(baseUrl, body);
+};
+const openRaw = (baseUrl, body) => fetch(`${baseUrl}/api/packs/open`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body)

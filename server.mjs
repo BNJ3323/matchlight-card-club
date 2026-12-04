@@ -65,6 +65,36 @@ function writeFreePackState(db, state) {
   `).run(ACCOUNT_ID, state.stock, state.refilledAt);
 }
 
+const HUMAN_CHECK_EVERY = 10;
+function readHumanCheck(db) {
+  return db.prepare("SELECT packs_since_check, a, b FROM human_checks WHERE account_id = ?").get(ACCOUNT_ID)
+    ?? { packs_since_check: 0, a: null, b: null };
+}
+function humanCheckStatus(db) {
+  const { packs_since_check: count } = readHumanCheck(db);
+  return { humanCheckRequired: count >= HUMAN_CHECK_EVERY, packsUntilHumanCheck: Math.max(0, HUMAN_CHECK_EVERY - count) };
+}
+function newHumanChallenge(db) {
+  const a = 2 + Math.floor(Math.random() * 8);
+  const b = 2 + Math.floor(Math.random() * 8);
+  db.prepare(`
+    INSERT INTO human_checks (account_id, a, b) VALUES (?, ?, ?)
+    ON CONFLICT(account_id) DO UPDATE SET a = excluded.a, b = excluded.b
+  `).run(ACCOUNT_ID, a, b);
+  return { question: `Combien font ${a} + ${b} ?` };
+}
+function answerHumanChallenge(db, answer) {
+  const row = readHumanCheck(db);
+  if (row.a !== null && Number(answer) === row.a + row.b) {
+    db.prepare(`
+      INSERT INTO human_checks (account_id, packs_since_check) VALUES (?, 0)
+      ON CONFLICT(account_id) DO UPDATE SET packs_since_check = 0, a = NULL, b = NULL
+    `).run(ACCOUNT_ID);
+    return { ok: true };
+  }
+  return { ok: false, ...newHumanChallenge(db) };
+}
+
 function getFreePackStatus(db) {
   return freePackStatus(readFreePackState(db));
 }
@@ -179,6 +209,12 @@ export function createDatabase(dbPath) {
       day_key TEXT NOT NULL,
       packs_opened INTEGER NOT NULL CHECK (packs_opened BETWEEN 0 AND 5),
       PRIMARY KEY (account_id, day_key)
+    );
+    CREATE TABLE IF NOT EXISTS human_checks (
+      account_id TEXT PRIMARY KEY REFERENCES accounts(id),
+      packs_since_check INTEGER NOT NULL DEFAULT 0,
+      a INTEGER,
+      b INTEGER
     );
     CREATE TABLE IF NOT EXISTS free_pack_stock (
       account_id TEXT PRIMARY KEY REFERENCES accounts(id),
@@ -512,6 +548,10 @@ export function localDailyClaim(db, now = new Date()) {
 
 function createApiHandler(db) {
   return async (request, response, url) => {
+    if (url.pathname === "/api/human-check") {
+      if (request.method === "GET") return sendJson(response, 200, newHumanChallenge(db));
+      if (request.method === "POST") return sendJson(response, 200, answerHumanChallenge(db, (await readJson(request)).answer));
+    }
     if (request.method === "GET" && url.pathname === "/api/daily") {
       const { today, ...status } = localDailyStatus(db);
       return sendJson(response, 200, status);
@@ -527,7 +567,8 @@ function createApiHandler(db) {
         credits: wallet.credits,
         collectionCount: collection.count,
         catalogCount: catalog.count,
-        ...getFreePackStatus(db)
+        ...getFreePackStatus(db),
+        ...humanCheckStatus(db)
       });
     }
     if (request.method === "GET" && url.pathname === "/api/catalog/search") {
@@ -577,6 +618,13 @@ function createApiHandler(db) {
       const cost = source === "daily" ? 0 : pack.cost;
       db.exec("BEGIN IMMEDIATE");
       try {
+        if (readHumanCheck(db).packs_since_check >= HUMAN_CHECK_EVERY) {
+          throw Object.assign(new Error("HUMAN_CHECK_REQUIRED : vérifie que tu es un humain pour continuer à ouvrir des packs."), { status: 409 });
+        }
+        db.prepare(`
+          INSERT INTO human_checks (account_id, packs_since_check) VALUES (?, 1)
+          ON CONFLICT(account_id) DO UPDATE SET packs_since_check = packs_since_check + 1
+        `).run(ACCOUNT_ID);
         const wallet = db.prepare("SELECT credits FROM wallets WHERE account_id = ?").get(ACCOUNT_ID);
         if (source === "paid") {
           if (wallet.credits < pack.cost) throw Object.assign(new Error("Crédits insuffisants pour ouvrir ce pack."), { status: 409 });
@@ -609,6 +657,7 @@ function createApiHandler(db) {
         pack: pack.id,
         cost,
         ...getFreePackStatus(db),
+        ...humanCheckStatus(db),
         cards: pullRows.map(presentCard)
       });
     }

@@ -464,6 +464,20 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
         <button type="button" class="primary-button" id="dailyClaim">Récupérer</button>
       </div>
     </dialog>
+    <dialog class="league-dialog profile-dialog" id="humanDialog" aria-labelledby="humanTitle">
+      <button type="button" class="team-picker-close" data-close aria-label="Fermer">✕</button>
+      <form id="humanForm" novalidate>
+        <p class="league-kicker">VÉRIFICATION</p>
+        <h2 id="humanTitle">Tu es bien un humain ?</h2>
+        <p class="league-copy">Une petite vérification toutes les 10 ouvertures de pack. Réponds pour continuer.</p>
+        <label for="humanAnswer" id="humanQuestion">…</label>
+        <input id="humanAnswer" name="answer" type="text" inputmode="numeric" autocomplete="off" maxlength="4" spellcheck="false" aria-describedby="humanFeedback">
+        <p class="profile-feedback" id="humanFeedback" role="alert" hidden></p>
+        <div class="profile-actions">
+          <button type="submit" class="primary-button" id="humanSubmit">Valider</button>
+        </div>
+      </form>
+    </dialog>
     <dialog class="league-dialog profile-dialog" id="profileDialog" aria-labelledby="profileTitle">
       <button type="button" class="team-picker-close" data-close aria-label="Fermer">✕</button>
       <form id="profileForm" novalidate>
