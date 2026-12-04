@@ -56,7 +56,7 @@ test("pack opening debits credits and persists the three pulls", async () => {
   assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 3);
 });
 
-test("five free packs reset daily and do not replace credit packs", async () => {
+test("five free packs refill one per ten minutes and do not replace credit packs", async () => {
   const { baseUrl, db } = await startTestServer();
   db.prepare("INSERT INTO daily_pack_usage (account_id, day_key, packs_opened) VALUES (?, ?, ?)")
     .run("demo-club", "2000-01-01", 5);
@@ -74,7 +74,7 @@ test("five free packs reset daily and do not replace credit packs", async () => 
   const rejectedFreePack = freeResponses.find((response) => response.status === 409);
   assert.equal(successfulFreePacks.length, 5);
   assert.ok(rejectedFreePack);
-  assert.match((await rejectedFreePack.json()).error, /cinq packs gratuits/);
+  assert.match((await rejectedFreePack.json()).error, /Plus de pack gratuit/);
 
   const openedFreePacks = await Promise.all(successfulFreePacks.map((response) => response.json()));
   assert.equal(openedFreePacks.every((pack) => pack.source === "daily" && pack.cost === 0 && pack.credits === 1200), true);
@@ -84,6 +84,12 @@ test("five free packs reset daily and do not replace credit packs", async () => 
   assert.equal(dailyState.dailyPacksRemaining, 0);
   assert.equal(dailyState.credits, 1200);
   assert.equal(dailyState.collectionCount, 15);
+  assert.ok(dailyState.nextFreePackInSeconds > 0 && dailyState.nextFreePackInSeconds <= 600);
+
+  db.prepare("UPDATE free_pack_stock SET refilled_at = refilled_at - ? WHERE account_id = 'demo-club'").run(25 * 60_000);
+  const refilled = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
+  assert.equal(refilled.dailyPacksRemaining, 2);
+  db.prepare("UPDATE free_pack_stock SET stock = 0, refilled_at = ? WHERE account_id = 'demo-club'").run(Date.now());
 
   const paidResponse = await fetch(`${baseUrl}/api/packs/open`, {
     method: "POST",
