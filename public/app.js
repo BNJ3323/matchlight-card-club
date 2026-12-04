@@ -239,7 +239,7 @@ function formatWait(readyAt) {
 function renderFreePackNote() {
   const note = document.querySelector("#packEconomyNote");
   if (!note) return;
-  const base = "1 pack gratuit toutes les 10 minutes, 5 en réserve au maximum ; les packs supplémentaires coûtent 350 crédits.";
+  const base = "1 pack gratuit toutes les 10 minutes, 5 en réserve au maximum ; les packs supplémentaires coûtent 350 crédits minimum.";
   const timer = document.querySelector("#freePackTimer");
   if (timer) {
     timer.classList.toggle("is-full", !freePackReadyAt);
