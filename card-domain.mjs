@@ -104,3 +104,40 @@ export function presentCard(row) {
   }
   return card;
 }
+
+export const LEAGUES = new Set(["Premier League", "Ligue 1", "La Liga", "Icônes"]);
+export const CATALOG_SORTS = new Set(["rating-desc", "rating-asc", "name"]);
+export const CATALOG_PAGE_MAX = 100;
+
+// Reads and validates the catalogue search query string. Anything unknown is dropped rather than rejected,
+// so a stale link or a typo still returns a page.
+export function parseCatalogSearch(searchParams) {
+  const number = (name) => {
+    const raw = searchParams.get(name);
+    if (raw === null || raw.trim() === "") return null;
+    const value = Number.parseInt(raw, 10);
+    return Number.isFinite(value) ? Math.min(Math.max(value, 0), 99) : null;
+  };
+  const position = searchParams.get("position");
+  const rarity = searchParams.get("rarity");
+  const league = searchParams.get("league");
+  const sort = searchParams.get("sort");
+  const limit = Number.parseInt(searchParams.get("limit"), 10);
+  const offset = Number.parseInt(searchParams.get("offset"), 10);
+  return {
+    search: String(searchParams.get("q") ?? "").trim().slice(0, 80),
+    position: POSITIONS.has(position) ? position : null,
+    rarity: RARITIES.has(rarity) ? rarity : null,
+    league: LEAGUES.has(league) ? league : null,
+    minRating: number("min"),
+    maxRating: number("max"),
+    sort: CATALOG_SORTS.has(sort) ? sort : "rating-desc",
+    limit: Math.min(Math.max(Number.isFinite(limit) ? limit : 50, 1), CATALOG_PAGE_MAX),
+    offset: Math.max(Number.isFinite(offset) ? offset : 0, 0)
+  };
+}
+
+// Lower-case and strip accents so "mbappe" finds "Mbappé" (the Supabase side does the same with unaccent).
+export function normalizeSearchText(value) {
+  return String(value ?? "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+}

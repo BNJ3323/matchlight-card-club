@@ -1831,3 +1831,133 @@ DROP TRIGGER IF EXISTS matchlight_block_suspicious_signup ON auth.users;
 CREATE TRIGGER matchlight_block_suspicious_signup
   BEFORE INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.matchlight_block_suspicious_signup();
+
+-- Catalogue search -----------------------------------------------------------------
+-- The catalogue holds ~20 000 cards, far more than a browser should download. The search runs here:
+-- accent- and case-insensitive, every word must match (player, club, league, season or nationality),
+-- filters on position, rarity, league and rating, and results come one page at a time.
+CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA extensions;
+
+CREATE OR REPLACE FUNCTION public.matchlight_norm(p_text text)
+RETURNS text
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog, public, extensions
+AS $function$
+  SELECT lower(extensions.unaccent('extensions.unaccent'::regdictionary, coalesce(p_text, '')));
+$function$;
+
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS search_text text;
+
+CREATE OR REPLACE FUNCTION public.matchlight_cards_search_text()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, extensions
+AS $function$
+BEGIN
+  SELECT public.matchlight_norm(p.name || ' ' || cl.name || ' ' || cl.league || ' ' || NEW.edition || ' ' || coalesce(p.nationality, ''))
+  INTO NEW.search_text
+  FROM public.players AS p, public.clubs AS cl
+  WHERE p.id = NEW.player_id AND cl.id = NEW.club_id;
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS cards_search_text ON cards;
+CREATE TRIGGER cards_search_text
+  BEFORE INSERT OR UPDATE OF player_id, club_id, edition ON cards
+  FOR EACH ROW EXECUTE FUNCTION public.matchlight_cards_search_text();
+
+UPDATE cards AS c
+SET search_text = public.matchlight_norm(p.name || ' ' || cl.name || ' ' || cl.league || ' ' || c.edition || ' ' || coalesce(p.nationality, ''))
+FROM players AS p, clubs AS cl
+WHERE p.id = c.player_id AND cl.id = c.club_id AND c.search_text IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_cards_rating ON cards (rating DESC, id);
+
+CREATE OR REPLACE FUNCTION public.matchlight_catalog_search(
+  p_search text DEFAULT NULL,
+  p_position text DEFAULT NULL,
+  p_rarity text DEFAULT NULL,
+  p_league text DEFAULT NULL,
+  p_min_rating integer DEFAULT NULL,
+  p_max_rating integer DEFAULT NULL,
+  p_sort text DEFAULT 'rating-desc',
+  p_limit integer DEFAULT 50,
+  p_offset integer DEFAULT 0
+)
+RETURNS TABLE (
+  id text, "playerId" text, name text, nationality text, "position" text, rating integer, rarity text,
+  "clubId" text, club text, league text, edition text,
+  pace integer, shooting integer, passing integer, dribbling integer, defending integer, physical integer,
+  "sourceTitle" text, "sourceRevision" integer, "sourceUrl" text, "sourceLanguage" text, confidence text,
+  total bigint
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, extensions, auth
+SET plan_cache_mode = force_custom_plan
+AS $function$
+DECLARE
+  v_pats text[];
+  v_order text;
+  v_ids text[];
+  v_total bigint;
+BEGIN
+  IF (SELECT auth.uid()) IS NULL THEN
+    RETURN;
+  END IF;
+
+  SELECT coalesce(array(
+    SELECT '%' || regexp_replace(t, '([\\%_])', '\\\1', 'g') || '%'
+    FROM unnest(string_to_array(public.matchlight_norm(btrim(coalesce(p_search, ''))), ' ')) AS t
+    WHERE t <> ''
+    LIMIT 6
+  ), ARRAY[]::text[]) INTO v_pats;
+
+  -- Whitelisted ORDER BY: the default (rating, id) follows idx_cards_rating, so the top page is cheap.
+  v_order := CASE p_sort
+    WHEN 'rating-asc' THEN 'c.rating ASC, c.id'
+    WHEN 'name' THEN 'p.name, c.rating DESC, c.id'
+    ELSE 'c.rating DESC, c.id'
+  END;
+
+  EXECUTE format($q$
+    SELECT coalesce(array_agg(page.id ORDER BY page.rn), ARRAY[]::text[]), coalesce(max(page.total), 0)
+    FROM (
+      SELECT c.id, row_number() OVER (ORDER BY %1$s) AS rn, count(*) OVER () AS total
+      FROM public.cards AS c
+      JOIN public.players AS p ON p.id = c.player_id
+      JOIN public.clubs AS cl ON cl.id = c.club_id
+      WHERE (cardinality($1) = 0 OR c.search_text LIKE ALL ($1))
+        AND ($2 IS NULL OR c.position = $2)
+        AND ($3 IS NULL OR c.rarity = $3)
+        AND ($4 IS NULL OR cl.league = $4)
+        AND ($5 IS NULL OR c.rating >= $5)
+        AND ($6 IS NULL OR c.rating <= $6)
+      ORDER BY %1$s
+      LIMIT $7 OFFSET $8
+    ) AS page
+  $q$, v_order)
+  INTO v_ids, v_total
+  USING v_pats, nullif(p_position, ''), nullif(p_rarity, ''), nullif(p_league, ''), p_min_rating, p_max_rating,
+        least(greatest(coalesce(p_limit, 50), 1), 500), greatest(coalesce(p_offset, 0), 0);
+
+  RETURN QUERY
+  SELECT
+    c.id, p.id, p.name, p.nationality, c.position, c.rating, c.rarity,
+    cl.id, cl.name, cl.league, c.edition,
+    c.pace, c.shooting, c.passing, c.dribbling, c.defending, c.physical,
+    c.source_title, c.source_revision, c.source_url, c.source_language, c.source_confidence,
+    v_total
+  FROM unnest(v_ids) WITH ORDINALITY AS ids(card_id, ord)
+  JOIN public.cards AS c ON c.id = ids.card_id
+  JOIN public.players AS p ON p.id = c.player_id
+  JOIN public.clubs AS cl ON cl.id = c.club_id
+  ORDER BY ids.ord;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_catalog_search(text, text, text, text, integer, integer, text, integer, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_catalog_search(text, text, text, text, integer, integer, text, integer, integer) TO authenticated;

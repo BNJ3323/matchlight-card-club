@@ -665,6 +665,9 @@ code { color: var(--dawn); font-family: Consolas, monospace; font-size: .95em; }
 .catalogue-search { flex: 0 1 360px; min-width: min(100%, 240px); }
 .catalogue-provenance { max-width: 1000px; margin: 17px clamp(28px, 5vw, 78px) 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
 .catalogue-provenance a { color: var(--dawn); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.catalogue-filters { padding-top: 14px; padding-bottom: 14px; border-bottom: 0; flex-wrap: wrap; }
+.rating-field input { width: 104px; height: 40px; padding: 0 10px; border: 0; background: #0b0f19; color: var(--white); font-size: 11px; }
+.catalogue-list.is-loading { opacity: .45; transition: opacity .15s; }
 .catalogue-result-note { min-height: 16px; margin: 9px clamp(28px, 5vw, 78px) 0; color: var(--muted); font-size: 10px; }
 .catalogue-list { padding-top: 0; }
 .catalogue-row { display: grid; grid-template-columns: 50px minmax(120px, 1fr) 56px minmax(100px, 130px) 112px 78px; gap: 10px; align-items: center; min-height: 62px; border-bottom: 1px solid var(--line); }

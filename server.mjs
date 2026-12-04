@@ -4,7 +4,7 @@ import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { POSITIONS, RARITIES, STAT_KEYS, normalizeCard, presentCard } from "./card-domain.mjs";
+import { POSITIONS, RARITIES, STAT_KEYS, normalizeCard, normalizeSearchText, parseCatalogSearch, presentCard } from "./card-domain.mjs";
 import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
 import { createSupabaseApiHandler } from "./supabase-backend.mjs";
 import { createSupabaseAuthHandler } from "./supabase-auth.mjs";
@@ -355,6 +355,38 @@ async function readJson(request, maxBytes = MAX_JSON_BYTES) {
   }
 }
 
+function searchCatalog(db, url) {
+  const query = parseCatalogSearch(url.searchParams);
+  const clauses = [];
+  const params = [];
+  if (query.position) { clauses.push("c.position = ?"); params.push(query.position); }
+  if (query.rarity) { clauses.push("c.rarity = ?"); params.push(query.rarity); }
+  if (query.league) { clauses.push("cl.league = ?"); params.push(query.league); }
+  if (query.minRating !== null) { clauses.push("c.rating >= ?"); params.push(query.minRating); }
+  if (query.maxRating !== null) { clauses.push("c.rating <= ?"); params.push(query.maxRating); }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  const order = query.sort === "rating-asc" ? "c.rating ASC, c.id"
+    : query.sort === "name" ? "p.name, c.rating DESC, c.id"
+      : "c.rating DESC, c.id";
+  const words = normalizeSearchText(query.search).split(/\s+/).filter(Boolean).slice(0, 6);
+  if (!words.length) {
+    const from = "FROM cards c JOIN players p ON p.id = c.player_id JOIN clubs cl ON cl.id = c.club_id";
+    const total = db.prepare(`SELECT COUNT(*) AS total ${from} ${where}`).get(...params).total;
+    const rows = db.prepare(`${CARD_SELECT} ${where} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...params, query.limit, query.offset);
+    return { cards: rows.map(presentCard), total, offset: query.offset };
+  }
+  // SQLite has no unaccent, so the words are matched in JS (this local mode is a single-player demo).
+  const matches = db.prepare(`${CARD_SELECT} ${where} ORDER BY ${order}`).all(...params).filter((row) => {
+    const haystack = normalizeSearchText(`${row.name} ${row.club} ${row.league} ${row.edition} ${row.nationality ?? ""}`);
+    return words.every((word) => haystack.includes(word));
+  });
+  return {
+    cards: matches.slice(query.offset, query.offset + query.limit).map(presentCard),
+    total: matches.length,
+    offset: query.offset
+  };
+}
+
 function getCatalog(db, url) {
   const clauses = [];
   const params = [];
@@ -440,6 +472,12 @@ function createApiHandler(db) {
         catalogCount: catalog.count,
         dailyPacksRemaining: getDailyPacksRemaining(db),
         dailyPacksLimit: DAILY_PACK_LIMIT
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/api/catalog/search") {
+      return sendJson(response, 200, {
+        ...searchCatalog(db, url),
+        sources: ROSTER_CATALOGS.filter(({ prefix }) => prefix !== "ic").map(({ catalog }) => catalog.source)
       });
     }
     if (request.method === "GET" && url.pathname === "/api/catalog") {

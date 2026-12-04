@@ -375,7 +375,7 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
                 <h1 id="catalogueHeading">Trois ligues, onze saisons.</h1>
                 <p class="subpage-copy">Effectifs de 2016/17 à 2026/27, dernière saison en cours. Notes fictives ; rareté estimée selon la présence en saisons et la meilleure note. Chaque ligne ouvre une fiche.</p>
               </div>
-              <button class="secondary-button" id="exportCatalogButton">Exporter le catalogue <span aria-hidden="true">↓</span></button>
+              <button class="secondary-button" id="exportCatalogButton">Exporter ces résultats <span aria-hidden="true">↓</span></button>
             </div>
             <div class="catalogue-workbench">
               <div class="import-console">
@@ -409,11 +409,39 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
             <div class="catalogue-list-header">
               <h2>Cartes disponibles</h2>
               <label class="search-field catalogue-search">
-                <span class="sr-only">Rechercher un joueur, un club ou une saison</span>
+                <span class="sr-only">Rechercher un joueur, un club, une ligue ou une saison</span>
                 <span aria-hidden="true">⌕</span>
-                <input id="catalogueSearch" type="search" placeholder="Joueur, club ou saison" autocomplete="off">
+                <input id="catalogueSearch" type="search" placeholder="Joueur, club ou saison" autocomplete="off" maxlength="80">
               </label>
               <span id="catalogueCount">—</span>
+            </div>
+            <div class="filters catalogue-filters">
+              <label class="filter-label"><span class="sr-only">Filtrer par poste</span>
+                <select id="cataloguePosition">
+                  <option value="">Tous les postes</option><option>GK</option><option>DF</option><option>MF</option><option>FW</option>
+                </select>
+              </label>
+              <label class="filter-label"><span class="sr-only">Filtrer par rareté</span>
+                <select id="catalogueRarity">
+                  <option value="">Toutes raretés</option><option value="COMMON">Fondation</option><option value="RARE">Rare</option><option value="ELITE">Projecteur</option><option value="ICONIC">Iconique</option>
+                </select>
+              </label>
+              <label class="filter-label"><span class="sr-only">Filtrer par ligue</span>
+                <select id="catalogueLeague">
+                  <option value="">Toutes les ligues</option><option>Premier League</option><option>Ligue 1</option><option>La Liga</option><option value="Icônes">Icônes</option>
+                </select>
+              </label>
+              <label class="filter-label rating-field"><span class="sr-only">Note minimale</span>
+                <input id="catalogueMin" type="number" inputmode="numeric" min="0" max="99" placeholder="Note min">
+              </label>
+              <label class="filter-label rating-field"><span class="sr-only">Note maximale</span>
+                <input id="catalogueMax" type="number" inputmode="numeric" min="0" max="99" placeholder="Note max">
+              </label>
+              <label class="filter-label"><span class="sr-only">Trier les cartes</span>
+                <select id="catalogueSort">
+                  <option value="rating-desc">Tri : note décroissante</option><option value="rating-asc">Tri : note croissante</option><option value="name">Tri : nom</option>
+                </select>
+              </label>
             </div>
             <p class="catalogue-result-note" id="catalogueResultNote" aria-live="polite"></p>
             <div class="catalogue-list" id="catalogueList"></div>
