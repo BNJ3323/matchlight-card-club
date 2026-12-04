@@ -240,6 +240,12 @@ function renderFreePackNote() {
   const note = document.querySelector("#packEconomyNote");
   if (!note) return;
   const base = "1 pack gratuit toutes les 10 minutes, 5 en réserve au maximum ; les packs supplémentaires coûtent 350 crédits.";
+  const timer = document.querySelector("#freePackTimer");
+  if (timer) {
+    timer.classList.toggle("is-full", !freePackReadyAt);
+    timer.querySelector("small").textContent = freePackReadyAt ? "Prochain pack gratuit dans" : "Réserve pleine";
+    timer.querySelector("strong").textContent = freePackReadyAt ? formatWait(freePackReadyAt) : "5 / 5";
+  }
   note.textContent = freePackReadyAt ? `${base} Prochain pack gratuit dans ${formatWait(freePackReadyAt)}.` : base;
   if (freePackReadyAt && Date.now() >= freePackReadyAt && !isOpeningPack) {
     freePackReadyAt = null;
@@ -251,6 +257,7 @@ function renderFreePackNote() {
 }
 
 function renderState() {
+  renderFreePackNote();
   elements.creditCount.textContent = clubState.credits.toLocaleString("fr-FR");
   elements.collectionCount.textContent = String(clubState.collectionCount).padStart(2, "0");
   elements.collectionNavCount.textContent = String(clubState.collectionCount).padStart(2, "0");
@@ -295,6 +302,7 @@ function renderPackShop() {
       <div>
         <h3>${title}</h3>
         <p>${blurb}</p>
+        ${source === "daily" ? `<div class="free-pack-timer" id="freePackTimer" role="timer" aria-live="off"><small>Prochain pack gratuit</small><strong>—</strong></div>` : ""}
       </div>
       <button class="secondary-button" type="button" data-pack="${pack.id}" data-source="${source}"${source === "paid" ? ` aria-label="Acheter le pack ${title} pour ${pack.cost} crédits"` : ""}>
         <span>${action}</span><span class="button-cost">${price}</span>
