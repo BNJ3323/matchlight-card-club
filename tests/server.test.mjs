@@ -200,7 +200,7 @@ test("goalkeeper imports and catalog cards use FIFA-style attribute names", asyn
   assert.deepEqual(result.cards[0].stats, keeper.stats);
 });
 
-test("roster rarity follows the shared player popularity tier and goalkeeper stats are semantic", async () => {
+test("roster rarity follows each card's rating and goalkeeper stats are semantic", async () => {
   const paths = [
     "../data/premier-league-rosters-2016-2027.json",
     "../data/ligue-1-rosters-2016-2027.json",
@@ -209,12 +209,9 @@ test("roster rarity follows the shared player popularity tier and goalkeeper sta
   const cards = paths.flatMap((path) =>
     JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")).cards
   );
-  const rarityByPlayer = new Map();
   const rarityCounts = { COMMON: 0, RARE: 0, ELITE: 0 };
   for (const card of cards) {
-    const previousRarity = rarityByPlayer.get(card.playerId);
-    if (previousRarity) assert.equal(card.rarity, previousRarity);
-    rarityByPlayer.set(card.playerId, card.rarity);
+    assert.equal(card.rarity, card.rating >= 86 ? "ELITE" : card.rating >= 76 ? "RARE" : "COMMON");
     rarityCounts[card.rarity] += 1;
     if (card.position === "GK") {
       assert.deepEqual(Object.keys(card.stats), ["diving", "handling", "kicking", "reflexes", "speed", "positioning"]);
