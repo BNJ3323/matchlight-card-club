@@ -170,12 +170,28 @@ async function showGame() {
   await dailyReward.promptIfNeeded();
   if (authEnabled) profileDialog.promptIfNeeded();
   if (marketWatch && authEnabled) marketView.watchSales();
+  if (authEnabled && leagueEnabled) startPresence();
 }
 
+// Tells the server we are here (about once a minute, only while the tab is visible) so the league shows who is online.
+let presenceTimer = null;
+function startPresence() {
+  if (presenceTimer) return;
+  const ping = () => {
+    if (document.hidden) return;
+    fetch("/api/presence", { method: "POST", credentials: "same-origin" }).catch(() => {});
+  };
+  ping();
+  presenceTimer = setInterval(ping, 60_000);
+  document.addEventListener("visibilitychange", ping);
+}
+
+let leagueEnabled = false;
 async function startApp() {
   try {
     const config = await requestJson("/api/auth/config");
     authEnabled = Boolean(config.enabled);
+    leagueEnabled = Boolean(config.championship);
     if (config.championship) {
       document.querySelector("#leagueNav").hidden = false;
       document.querySelector(".main-nav").classList.add("has-league");

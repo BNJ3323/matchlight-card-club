@@ -21,6 +21,7 @@ async function start({ email }) {
     if (url.endsWith("/auth/v1/user")) return json(user);
     if (url.endsWith("/rpc/matchlight_player_images") || url.endsWith("/rpc/matchlight_card_images")) return json([]);
     if (url.endsWith("/rpc/matchlight_league_overview")) return json({ now: new Date().toISOString(), required: 20, league: null, queue: { joined: false, size: 1 }, canJoin: true });
+    if (url.endsWith("/rpc/matchlight_heartbeat")) return new Response(null, { status: 204 });
     if (url.endsWith("/rpc/matchlight_league_queue_admin")) return json(MEMBERS);
     if (url.endsWith("/rpc/matchlight_league_queue_team")) {
       return json(JSON.parse(options.body).p_account === ACCOUNT ? TEAM : null);
@@ -60,4 +61,11 @@ test("the waiting list needs a session", async () => {
   const { baseUrl } = await start({ email: "joueur@example.test" });
   assert.equal((await fetch(`${baseUrl}/api/league/queue`)).status, 401);
   assert.equal((await fetch(`${baseUrl}/api/league/queue/${ACCOUNT}`)).status, 401);
+});
+
+test("presence heartbeat needs a session and calls the database", async () => {
+  const { baseUrl, headers, calls } = await start({ email: "joueur@example.test" });
+  assert.equal((await fetch(`${baseUrl}/api/presence`, { method: "POST" })).status, 401);
+  assert.equal((await fetch(`${baseUrl}/api/presence`, { method: "POST", headers })).status, 204);
+  assert.ok(calls.some((call) => call.url.endsWith("/rpc/matchlight_heartbeat")));
 });

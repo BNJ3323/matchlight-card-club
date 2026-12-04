@@ -484,6 +484,12 @@ export function createSupabaseApiHandler({
       return sendJson(response, 200, await rpc("matchlight_daily_claim", {}, { accessToken }));
     }
 
+    if (request.method === "POST" && url.pathname === "/api/presence") {
+      await rpc("matchlight_heartbeat", {}, { accessToken });
+      response.writeHead(204, { "Cache-Control": "no-store" });
+      return response.end();
+    }
+
     if (url.pathname === "/api/profile") {
       if (request.method === "GET") {
         return sendJson(response, 200, await rpc("matchlight_profile", {}, { accessToken }));
