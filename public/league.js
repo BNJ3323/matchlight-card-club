@@ -33,6 +33,11 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
   function initials(name) {
     return name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   }
+  function onlineDot(online) {
+    return online
+      ? `<span class="online-dot is-online" role="img" aria-label="En ligne" title="En ligne"></span>`
+      : `<span class="online-dot" role="img" aria-label="Hors ligne" title="Hors ligne"></span>`;
+  }
   function shortName(name) {
     const parts = name.split(/\s+/);
     return parts.length > 1 ? parts.slice(1).join(" ") : name;
@@ -105,7 +110,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
             : `Incomplète · ${member.startersCount}/11 titulaires`;
         return `<li class="league-queue-row">
           <span class="league-queue-rank">${member.position}</span>
-          <span class="league-queue-name">${esc(member.name)}${member.isMe ? ` <em class="league-queue-me">toi</em>` : ""}<small>inscrit ${esc(shortFormat.format(Date.parse(member.joinedAt)))}</small></span>
+          <span class="league-queue-name"><span class="league-queue-title">${onlineDot(member.online)}${esc(member.name)}${member.isMe ? ` <em class="league-queue-me">toi</em>` : ""}</span><small>inscrit ${esc(shortFormat.format(Date.parse(member.joinedAt)))}</small></span>
           <span class="league-queue-status ${member.complete ? "is-ok" : ""}">${esc(status)}</span>
           ${member.hasLineup ? `<button type="button" class="text-button" data-queue-team="${esc(member.accountId)}" aria-label="Voir l’équipe de ${esc(member.name)}">Voir l’équipe</button>` : "<span></span>"}
         </li>`;
@@ -177,7 +182,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, safeImageU
 
   function standingsMarkup() {
     const rows = data.standings.map((row, index) => `
-      <tr class="${row.isMe ? "is-me" : ""}"><td>${index + 1}</td><th scope="row">${esc(row.name)}</th>
+      <tr class="${row.isMe ? "is-me" : ""}"><td>${index + 1}</td><th scope="row">${onlineDot(row.online)}${esc(row.name)}</th>
         <td>${row.played}</td><td>${row.won}</td><td>${row.drawn}</td><td>${row.lost}</td>
         <td>${row.goalDifference > 0 ? "+" : ""}${row.goalDifference}</td><td><strong>${row.points}</strong></td></tr>`).join("");
     return `<article class="league-card">

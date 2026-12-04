@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   name text NOT NULL
 );
+-- Presence: refreshed by matchlight_heartbeat(); "online" means seen in the last 2 minutes.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS last_seen_at timestamptz;
 
 CREATE TABLE IF NOT EXISTS wallets (
   account_id uuid PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
@@ -1330,6 +1332,7 @@ BEGIN
   FROM (
     SELECT
       a.name, a.id = v_user_id AS "isMe",
+      coalesce(a.last_seen_at > now() - interval '2 minutes', false) AS online,
       count(m.id)::integer AS played,
       (count(m.id) FILTER (WHERE (m.home_id = a.id AND m.home_score > m.away_score) OR (m.away_id = a.id AND m.away_score > m.home_score)))::integer AS won,
       (count(m.id) FILTER (WHERE m.home_score = m.away_score))::integer AS drawn,
@@ -1434,6 +1437,7 @@ AS $function$
     'accountId', q.account_id,
     'name', q.name,
     'isMe', q.account_id = auth.uid(),
+    'online', q.online,
     'joinedAt', q.joined_at,
     'hasLineup', q.has_lineup,
     'startersCount', (q.snap->>'startersCount')::integer,
@@ -1445,6 +1449,7 @@ AS $function$
     SELECT
       row_number() OVER (ORDER BY lq.joined_at, lq.account_id)::integer AS pos,
       lq.account_id, a.name, lq.joined_at,
+      coalesce(a.last_seen_at > now() - interval '2 minutes', false) AS online,
       EXISTS (SELECT 1 FROM public.lineups AS l WHERE l.account_id = lq.account_id) AS has_lineup,
       public.matchlight_league_snapshot(lq.account_id) AS snap
     FROM public.league_queue AS lq
@@ -2067,3 +2072,26 @@ REVOKE ALL ON FUNCTION public.matchlight_daily_status() FROM PUBLIC, anon, authe
 REVOKE ALL ON FUNCTION public.matchlight_daily_claim() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_daily_status() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_daily_claim() TO authenticated;
+
+-- Presence ----------------------------------------------------------------------
+-- The page calls this about once a minute while it is open and visible.
+CREATE OR REPLACE FUNCTION public.matchlight_heartbeat()
+RETURNS void
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Connexion requise.' USING ERRCODE = '28000';
+  END IF;
+  UPDATE public.accounts
+  SET last_seen_at = now()
+  WHERE id = auth.uid() AND (last_seen_at IS NULL OR last_seen_at < now() - interval '20 seconds');
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_heartbeat() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_heartbeat() TO authenticated;
+NOTIFY pgrst, 'reload schema';

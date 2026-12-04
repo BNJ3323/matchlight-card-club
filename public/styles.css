@@ -1303,3 +1303,7 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 /* Dialogs and the mobile menu */
 .league-dialog, .team-picker, dialog { border-radius: var(--radius-lg); }
 @media (max-width: 860px) { .main-rail, #mainRail { border-radius: var(--radius-lg); } }
+
+/* Presence dot next to pseudos in the league */
+.online-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #4a5068; vertical-align: middle; flex: none; }
+.online-dot.is-online { background: #3ddc84; box-shadow: 0 0 0 3px rgba(61, 220, 132, .18); }
