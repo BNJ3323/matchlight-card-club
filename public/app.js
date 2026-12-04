@@ -246,7 +246,7 @@ function renderFreePackNote() {
     timer.querySelector("small").textContent = freePackReadyAt ? "Prochain pack gratuit dans" : "Réserve pleine";
     timer.querySelector("strong").textContent = freePackReadyAt ? formatWait(freePackReadyAt) : "5 / 5";
   }
-  note.textContent = freePackReadyAt ? `${base} Prochain pack gratuit dans ${formatWait(freePackReadyAt)}.` : base;
+  note.textContent = base;
   if (freePackReadyAt && Date.now() >= freePackReadyAt && !isOpeningPack) {
     freePackReadyAt = null;
     refreshClub({ includeCatalog: false }).catch(() => {});
