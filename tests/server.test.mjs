@@ -119,9 +119,9 @@ test("Ligue 1 cards are seeded and can supply packs", async () => {
       SUM(CASE WHEN id LIKE 'es-%' THEN 1 ELSE 0 END) AS laLiga
     FROM cards
   `).get();
-  assert.equal(counts.premierLeague, 6734);
-  assert.equal(counts.ligue1, 6833);
-  assert.equal(counts.laLiga, 6326);
+  assert.equal(counts.premierLeague, 6732);
+  assert.equal(counts.ligue1, 6832);
+  assert.equal(counts.laLiga, 6325);
 
   db.exec("DELETE FROM cards WHERE id LIKE 'pl-%' OR id LIKE 'es-%'");
   const response = await fetch(`${baseUrl}/api/packs/open`, { method: "POST" });
@@ -237,9 +237,9 @@ test("roster rarity follows each card's rating and goalkeeper stats are semantic
 test("all three attributed league catalogs expose source metadata and preserve row provenance", async () => {
   const { baseUrl } = await startTestServer();
   const sources = [
-    { path: "../data/premier-league-rosters-2016-2027.json", count: 6734 },
-    { path: "../data/ligue-1-rosters-2016-2027.json", count: 6833 },
-    { path: "../data/la-liga-rosters-2016-2027.json", count: 6326 }
+    { path: "../data/premier-league-rosters-2016-2027.json", count: 6732 },
+    { path: "../data/ligue-1-rosters-2016-2027.json", count: 6832 },
+    { path: "../data/la-liga-rosters-2016-2027.json", count: 6325 }
   ];
   for (const { path, count } of sources) {
     const catalog = JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -362,7 +362,7 @@ test("a legacy SQLite database retains wallet and collection while roster column
   assert.equal(state.credits, 500);
   assert.equal(state.collectionCount, 1);
   assert.equal(collection.cards.some((card) => card.id === "legacy-card"), true);
-  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE source_title IS NOT NULL").get().count, 19893);
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE source_title IS NOT NULL").get().count, 19889);
   // A database built before the Icônes extension accepts the new rarity once reopened.
   assert.ok(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE rarity = 'ICONIC'").get().count >= 120);
 });

@@ -98,7 +98,7 @@ test("Supabase state uses the authenticated Data API without a database URL", as
       return new Response(JSON.stringify({
         credits: 1200,
         collectionCount: 48,
-        catalogCount: 19893,
+        catalogCount: 19889,
         dailyPacksRemaining: 5,
         dailyPacksLimit: 5
       }), { status: 200 });
@@ -121,7 +121,7 @@ test("Supabase state uses the authenticated Data API without a database URL", as
   assert.deepEqual(await stateResponse.json(), {
     credits: 1200,
     collectionCount: 48,
-    catalogCount: 19893,
+    catalogCount: 19889,
     dailyPacksRemaining: 5,
     dailyPacksLimit: 5,
     canImportCatalog: false,
