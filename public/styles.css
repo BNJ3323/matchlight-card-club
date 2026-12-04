@@ -1350,7 +1350,7 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .kit .kit-shirt { fill: var(--kit-primary); }
 .kit .kit-trim { fill: var(--kit-secondary); }
 .kit .kit-number { fill: var(--kit-number); font-family: Impact, "Arial Narrow", sans-serif; font-size: 30px; letter-spacing: .02em; }
-.portrait .kit { position: relative; z-index: 2; align-self: end; width: auto; height: 112px; }
+.portrait .kit { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; }
 .portrait:not(.has-photo)::before, .portrait:not(.has-photo)::after,
 .detail-portrait::before, .detail-portrait::after { display: none; }
 .detail-portrait .kit { position: relative; z-index: 1; width: 100%; height: 100%; }
