@@ -1335,3 +1335,37 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .detail-portrait .kit { position: relative; z-index: 1; width: 100%; height: 100%; }
 .team-slot-face .kit { width: 100%; height: 100%; border-radius: 50%; background: rgba(8, 12, 24, .55); }
 .league-card-portrait .kit { width: auto; height: 100%; align-self: end; }
+
+/* Défis de création */
+@media (max-width: 860px) { .main-nav.has-league.has-market.has-challenges { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.cue-rail .main-nav.has-league.has-market.has-challenges { grid-template-columns: minmax(0, 1fr); }
+#challengesView { padding-bottom: 48px; }
+.challenge-list, .challenge-panel { padding-inline: 64px; }
+.challenge-list { list-style: none; margin: 0 0 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.challenge-card { --accent: #6aa9ff; display: grid; align-content: start; gap: 8px; padding: 18px; border: 1px solid var(--line); border-top: 3px solid var(--accent); background: rgba(255,255,255,.025); }
+.challenge-card[data-to="ELITE"] { --accent: var(--rose); }
+.challenge-card.is-active { background: rgba(49,86,255,.12); }
+.challenge-card h2 { margin: 0; font-family: Impact, "Arial Narrow", sans-serif; font-weight: 400; font-size: 26px; color: var(--accent); text-transform: uppercase; }
+.challenge-card p { margin: 0; color: var(--muted); }
+.challenge-card strong { color: var(--white); }
+.challenge-have.is-ready { color: #7be0a4; }
+.challenge-card button { margin-top: 6px; }
+.challenge-head { display: grid; gap: 10px; margin-bottom: 16px; }
+.challenge-head h2, .challenge-head p { margin: 0; }
+.challenge-dots { display: flex; flex-wrap: wrap; gap: 4px; }
+.challenge-dots i { width: 18px; height: 18px; border: 1px solid var(--line-strong); transform: rotate(45deg) scale(.7); }
+.challenge-dots i.is-on { background: var(--cobalt); border-color: var(--cobalt); }
+.challenge-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#challengeSearch { width: 100%; min-height: 44px; margin-bottom: 12px; padding: 0 12px; border: 1px solid var(--line-strong); background: rgba(255,255,255,.04); color: var(--white); font: inherit; }
+.challenge-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line-strong); border-left: 4px solid var(--line-strong); background: rgba(255,255,255,.03); }
+.challenge-row[data-rarity="RARE"] { border-left-color: #6aa9ff; }
+.challenge-row.is-picked { background: rgba(49,86,255,.16); border-color: var(--cobalt); }
+.challenge-step { display: flex; align-items: center; gap: 6px; }
+.challenge-step button { width: 36px; height: 36px; border: 1px solid var(--line-strong); background: transparent; color: var(--white); font: inherit; font-size: 20px; cursor: pointer; }
+.challenge-step button:disabled { opacity: .35; cursor: default; }
+.challenge-step output { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) {
+  .challenge-list, .challenge-panel { padding-inline: 16px; }
+  .challenge-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .challenge-row .market-face { display: none; }
+}

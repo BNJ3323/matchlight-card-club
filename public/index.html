@@ -108,6 +108,10 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Marché</span>
             </button>
+            <button class="nav-button" data-view="challenges" id="challengesNav" hidden>
+              <span class="nav-indicator" aria-hidden="true"></span>
+              <span>Défis</span>
+            </button>
             <button class="nav-button" data-view="catalogue">
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Catalogue</span>
@@ -346,6 +350,18 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               <button type="button" class="secondary-button" id="marketMore" hidden>Voir plus d’annonces</button>
             </div>
             <div id="marketMine" hidden></div>
+          </section>
+
+          <section class="view" id="challengesView" data-view-panel="challenges" aria-labelledby="challengesHeading" hidden>
+            <div class="subpage-header">
+              <div class="subpage-title">
+                <p class="phase-label"><span class="live-dot"></span> DÉFIS DE CRÉATION</p>
+                <h1 id="challengesHeading">Compose une équipe, gagne un joueur.</h1>
+                <p class="subpage-copy">Rends des joueurs de ta collection et reçois en échange un pack avec un joueur plus rare. Les joueurs rendus ne reviennent pas.</p>
+              </div>
+            </div>
+            <ul class="challenge-list" id="challengeList"></ul>
+            <div class="challenge-panel" id="challengePanel" hidden></div>
           </section>
 
           <section class="view" id="catalogueView" data-view-panel="catalogue" aria-labelledby="catalogueHeading" hidden>
