@@ -2,6 +2,7 @@ import { createTeamView } from "/team.js";
 import { createLeagueView } from "/league.js";
 import { createHumanCheck } from "/human-check.js";
 import { createMarketView } from "/market.js";
+import { createChallengesView } from "/challenges-view.js";
 import { createPackRitual } from "/ritual.js";
 import { PACK_TYPES, findPackType } from "/pack-types.js";
 import { createProfileDialog } from "/profile.js";
@@ -196,6 +197,8 @@ async function startApp() {
       document.querySelector("#marketNav").hidden = false;
       marketWatch = true;
       document.querySelector(".main-nav").classList.add("has-market");
+      document.querySelector("#challengesNav").hidden = false;
+      document.querySelector(".main-nav").classList.add("has-challenges");
     }
     if (!authEnabled) {
       await showGame();
@@ -611,6 +614,7 @@ function showView(name) {
   else leagueView.hide();
   if (name === "market") marketView.show();
   else marketView.hide();
+  if (name === "challenges") challengesView.show();
   if (name === "pack") setCue(0);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -776,6 +780,45 @@ const marketView = createMarketView({
   getCredits: () => clubState.credits,
   onTrade: () => refreshClub({ includeCatalog: false })
 });
+
+const challengesView = createChallengesView({
+  requestJson,
+  setToast,
+  escapeHtml,
+  getCollection: () => collectionCards,
+  onSubmitted: async (result, challenge) => {
+    const reward = result.cards[0];
+    await refreshClub({ includeCatalog: false }).catch(() => {});
+    showView("pack");
+    // The reward pack is already opened on the server; the ritual just reveals it.
+    await playChallengeReward(result, challenge, reward);
+  }
+});
+
+async function playChallengeReward(result, challenge, reward) {
+  if (isOpeningPack) return;
+  isOpeningPack = true;
+  renderState();
+  elements.packScene.classList.remove("has-reveal", "is-opening");
+  elements.revealedCards.innerHTML = "";
+  elements.revealSection.hidden = true;
+  setCue(0);
+  try {
+    const pack = { ...findPackType("ultimate"), name: "Récompense de défi", size: 1 };
+    const played = await packRitual.play({ pack, open: async () => ({ ...result, cards: [reward] }) });
+    if (!played) return;
+    elements.packScene.dataset.packRarity = reward.rarity;
+    elements.packIdLabel.textContent = result.packId.slice(0, 8).toUpperCase();
+    elements.revealedCards.innerHTML = cardMarkup(reward, 0, true);
+    elements.packScene.classList.add("has-reveal");
+    elements.revealSection.hidden = false;
+    setCue(4);
+    setToast(`${challenge.name} réussi : ${reward.name} rejoint ta collection.`);
+  } finally {
+    isOpeningPack = false;
+    renderState();
+  }
+}
 
 function renderSellForm(card, ownedCount) {
   const form = document.querySelector("#detailSell");

@@ -1,3 +1,4 @@
+import { CHALLENGES } from "./public/challenges.js";
 import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
 import { findPackType } from "./public/pack-types.js";
 import { describeRequest } from "./alerts.mjs";
@@ -155,6 +156,16 @@ export function createSupabaseApiHandler({
       }
       const name = action[1] === "buy" ? "matchlight_market_buy" : "matchlight_market_cancel";
       return sendJson(response, 200, await rpc(name, { p_listing: payload.listingId }, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/challenges/submit") {
+      const payload = await readJson(request);
+      const cards = payload?.cards;
+      if (typeof payload?.challenge !== "string" || !CHALLENGES.some((item) => item.id === payload.challenge)
+        || !Array.isArray(cards) || cards.length > 22
+        || cards.some((id) => typeof id !== "string" || !id || id.length > 200)) {
+        throw Object.assign(new Error("Défi invalide."), { status: 400 });
+      }
+      return sendJson(response, 200, await rpc("matchlight_challenge_submit", { p_challenge: payload.challenge, p_cards: cards }, { accessToken }));
     }
     return sendJson(response, 404, { error: "Route API introuvable." });
   }
@@ -378,7 +389,7 @@ export function createSupabaseApiHandler({
       return sendJson(response, 201, { imported, catalogCount: Number(state.catalogCount) });
     }
 
-    if (url.pathname === "/api/market" || url.pathname.startsWith("/api/market/")) {
+    if (url.pathname === "/api/market" || url.pathname.startsWith("/api/market/") || url.pathname === "/api/challenges/submit") {
       return handleMarket(request, response, url, accessToken);
     }
 

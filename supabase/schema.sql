@@ -2090,3 +2090,122 @@ $function$;
 REVOKE ALL ON FUNCTION public.matchlight_card(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_card(text) TO authenticated;
 NOTIFY pgrst, 'reload schema';
+
+-- "Défi de création": hand in a squad of cards you own and get a one-card reward pack in return.
+-- The cards leave the collection for good. Definitions mirror public/challenges.js
+-- (tests/challenges.test.mjs checks they agree).
+ALTER TABLE public.packs DROP CONSTRAINT IF EXISTS packs_source_check;
+ALTER TABLE public.packs ADD CONSTRAINT packs_source_check CHECK (source IN ('daily', 'paid', 'challenge'));
+
+CREATE OR REPLACE FUNCTION public.matchlight_challenge_submit(p_challenge text, p_cards text[])
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_need integer;
+  v_from text;
+  v_to text;
+  v_min integer;
+  v_max integer;
+  v_pack_id uuid := gen_random_uuid();
+  v_reward text;
+  v_bad integer;
+  v_short integer;
+  v_locked integer;
+  v_row record;
+  v_card jsonb;
+BEGIN
+  SELECT d.need, d.from_rarity, d.to_rarity, d.min_rating, d.max_rating
+  INTO v_need, v_from, v_to, v_min, v_max
+  FROM (VALUES
+    ('foundation',      11, 'COMMON', 'RARE',  75, 80),
+    ('foundation-plus', 22, 'COMMON', 'RARE',  0,  99),
+    ('rare',            11, 'RARE',   'ELITE', 86, 90),
+    ('rare-plus',       22, 'RARE',   'ELITE', 0,  99)
+  ) AS d(id, need, from_rarity, to_rarity, min_rating, max_rating)
+  WHERE d.id = p_challenge;
+  IF v_need IS NULL THEN
+    RAISE EXCEPTION 'Ce défi n''existe pas.' USING ERRCODE = '22023';
+  END IF;
+  IF p_cards IS NULL OR coalesce(cardinality(p_cards), 0) <> v_need THEN
+    RAISE EXCEPTION 'Ce défi demande exactement % joueurs.', v_need USING ERRCODE = '22023';
+  END IF;
+
+  v_user_id := public.matchlight_ensure_account();
+  -- One challenge at a time per player, so two clicks can never hand in the same copies twice.
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_user_id::text, 7));
+
+  SELECT count(*) INTO v_bad
+  FROM unnest(p_cards) AS picked(card_id)
+  LEFT JOIN public.cards AS c ON c.id = picked.card_id
+  WHERE c.id IS NULL OR c.rarity <> v_from;
+  IF v_bad > 0 THEN
+    RAISE EXCEPTION 'Toutes les cartes doivent être de rareté %.', CASE v_from WHEN 'COMMON' THEN 'Fondation' ELSE 'Rare' END USING ERRCODE = '22023';
+  END IF;
+
+  -- Enough copies of every card handed in (the same card can only be used as often as you own it).
+  SELECT count(*) INTO v_short
+  FROM (SELECT card_id, count(*) AS n FROM unnest(p_cards) AS picked(card_id) GROUP BY card_id) AS want
+  WHERE want.n > (SELECT count(*) FROM public.collection_cards AS cc WHERE cc.account_id = v_user_id AND cc.card_id = want.card_id);
+  IF v_short > 0 THEN
+    RAISE EXCEPTION 'Tu ne possèdes pas toutes ces cartes.' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- The last copy of a card that plays in your team stays in the club.
+  SELECT count(*) INTO v_locked
+  FROM (SELECT card_id, count(*) AS n FROM unnest(p_cards) AS picked(card_id) GROUP BY card_id) AS want
+  WHERE EXISTS (SELECT 1 FROM public.lineups AS l WHERE l.account_id = v_user_id AND want.card_id = ANY (l.starters || l.bench))
+    AND want.n >= (SELECT count(*) FROM public.collection_cards AS cc WHERE cc.account_id = v_user_id AND cc.card_id = want.card_id);
+  IF v_locked > 0 THEN
+    RAISE EXCEPTION 'Une de ces cartes est dans ton équipe. Remplace-la avant de la donner.' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT c.id INTO v_reward
+  FROM public.cards AS c
+  WHERE c.rarity = v_to AND c.rating BETWEEN v_min AND v_max AND c.id NOT LIKE 'ic-%'
+  ORDER BY random()
+  LIMIT 1;
+  IF v_reward IS NULL THEN
+    RAISE EXCEPTION 'Aucune récompense disponible pour ce défi.' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Hand in the most recent copies and keep the oldest.
+  FOR v_row IN SELECT picked.card_id, count(*) AS n FROM unnest(p_cards) AS picked(card_id) GROUP BY picked.card_id LOOP
+    DELETE FROM public.collection_cards
+    WHERE id IN (
+      SELECT cc.id FROM public.collection_cards AS cc
+      WHERE cc.account_id = v_user_id AND cc.card_id = v_row.card_id
+      ORDER BY cc.acquired_at DESC, cc.id DESC
+      LIMIT v_row.n
+    );
+  END LOOP;
+
+  INSERT INTO public.packs (id, account_id, cost, source, pack_type) VALUES (v_pack_id, v_user_id, 0, 'challenge', 'challenge');
+  INSERT INTO public.pack_cards (pack_id, card_id, slot) VALUES (v_pack_id, v_reward, 1);
+  INSERT INTO public.collection_cards (account_id, card_id, pack_id) VALUES (v_user_id, v_reward, v_pack_id);
+
+  SELECT jsonb_strip_nulls(jsonb_build_object(
+    'id', c.id, 'playerId', p.id, 'name', p.name, 'nationality', p.nationality,
+    'position', c.position, 'rating', c.rating, 'rarity', c.rarity,
+    'clubId', cl.id, 'club', cl.name, 'league', cl.league, 'edition', c.edition,
+    'stats', CASE WHEN c.position = 'GK'
+      THEN jsonb_build_object('diving', c.dribbling, 'handling', c.passing, 'kicking', c.shooting,
+                              'reflexes', c.defending, 'speed', c.pace, 'positioning', c.physical)
+      ELSE jsonb_build_object('pace', c.pace, 'shooting', c.shooting, 'passing', c.passing,
+                              'dribbling', c.dribbling, 'defending', c.defending, 'physical', c.physical)
+    END))
+  INTO v_card
+  FROM public.cards AS c
+  JOIN public.players AS p ON p.id = c.player_id
+  JOIN public.clubs AS cl ON cl.id = c.club_id
+  WHERE c.id = v_reward;
+
+  RETURN jsonb_build_object('packId', v_pack_id, 'challenge', p_challenge, 'given', v_need, 'cards', jsonb_build_array(v_card));
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_challenge_submit(text, text[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_challenge_submit(text, text[]) TO authenticated;
