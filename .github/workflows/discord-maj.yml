@@ -1,0 +1,35 @@
+name: Annonce Discord des mises à jour
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]   # la branche déployée par Render (mettez master si c'est elle)
+
+jobs:
+  annonce:
+    # Uniquement les PR fusionnées (pas celles fermées sans être acceptées)
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Attendre que Render ait mis la mise à jour en ligne
+        run: sleep 240   # 4 minutes ; augmentez si vos déploiements Render sont plus longs
+
+      - name: Publier dans Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_MAJ }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "Le secret DISCORD_WEBHOOK_MAJ n'est pas configuré." >&2
+            exit 1
+          fi
+          curl -sS --fail -X POST "$WEBHOOK" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "username": "Mises à jour",
+              "allowed_mentions": {"parse": []},
+              "embeds": [{
+                "title": "🚀 Nouvelle mise à jour !",
+                "description": "Une nouvelle mise à jour du jeu est en ligne. Rafraîchissez la page pour en profiter !",
+                "color": 5793266
+              }]
+            }'
