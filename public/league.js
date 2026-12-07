@@ -296,7 +296,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       <tr class="${row.isMe ? "is-me" : ""}"><td>${index + 1}</td><th scope="row">${onlineDot(row.online)}${esc(row.name)}</th>
         <td>${row.played}</td><td>${row.won}</td><td>${row.drawn}</td><td>${row.lost}</td>
         <td>${row.goalDifference > 0 ? "+" : ""}${row.goalDifference}</td><td><strong>${row.points}</strong></td></tr>`).join("");
-    return `<article class="league-card">
+    return `<article class="league-card league-half">
       <p class="league-kicker">CLASSEMENT · ${data.league.roundsPlayed} / ${data.league.rounds} JOURNÉES JOUÉES</p>
       <div class="league-table-wrap"><table class="league-table">
         <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col">J</th><th scope="col">G</th><th scope="col">N</th><th scope="col">P</th><th scope="col">Diff</th><th scope="col">Pts</th></tr></thead>
@@ -320,7 +320,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
         <span class="league-fixture-main"><strong>${esc(fixture.opponent)}</strong><small>${esc(when)} · ${fixture.isHome ? "domicile" : "extérieur"}</small></span>
         ${result}</${clickable ? "button" : "div"}></li>`;
     }).join("");
-    return `<article class="league-card"><p class="league-kicker">MON CALENDRIER</p><ul class="league-fixtures">${rows}</ul></article>`;
+    return `<article class="league-card league-half"><p class="league-kicker">MON CALENDRIER</p><ul class="league-fixtures">${rows}</ul></article>`;
   }
 
   function render() {
