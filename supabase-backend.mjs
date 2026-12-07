@@ -159,6 +159,37 @@ export function createSupabaseApiHandler({
     return sendJson(response, 404, { error: "Route API introuvable." });
   }
 
+  // Trades between friends: propose cards for cards, accept or decline, read a friend's collection.
+  async function handleTrades(request, response, url, accessToken) {
+    if (request.method === "GET" && url.pathname === "/api/trades") {
+      return sendJson(response, 200, await rpc("matchlight_trades", {}, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/trades") {
+      const payload = await readJson(request);
+      if (!UUID.test(payload?.friendId ?? "") || !Array.isArray(payload?.offer) || !Array.isArray(payload?.ask)) {
+        throw Object.assign(new Error("Choisis un ami et les cartes de chaque côté."), { status: 400 });
+      }
+      return sendJson(response, 201, await rpc("matchlight_trade_propose", {
+        p_friendship: payload.friendId, p_offer: payload.offer, p_ask: payload.ask
+      }, { accessToken }));
+    }
+    const cards = url.pathname.match(/^\/api\/trades\/friend\/([^/]+)\/cards$/);
+    if (cards) {
+      if (request.method !== "GET" || !UUID.test(cards[1])) return sendJson(response, 404, { error: "Route API introuvable." });
+      return sendJson(response, 200, await rpc("matchlight_friend_cards", { p_friendship: cards[1] }, { accessToken }));
+    }
+    const match = url.pathname.match(/^\/api\/trades\/(\d{1,15})(?:\/(accept|decline))?$/);
+    if (!match) return sendJson(response, 404, { error: "Route API introuvable." });
+    const id = Number(match[1]);
+    if (request.method === "POST" && match[2]) {
+      return sendJson(response, 200, await rpc("matchlight_trade_respond", { p_id: id, p_accept: match[2] === "accept" }, { accessToken }));
+    }
+    if (request.method === "DELETE" && !match[2]) {
+      return sendJson(response, 200, await rpc("matchlight_trade_cancel", { p_id: id }, { accessToken }));
+    }
+    return sendJson(response, 404, { error: "Route API introuvable." });
+  }
+
   // Several named teams per club; the one flagged for the league is what the championship plays.
   async function handleTeams(request, response, url, accessToken) {
     if (request.method === "GET" && url.pathname === "/api/teams") {
@@ -475,6 +506,10 @@ export function createSupabaseApiHandler({
     if (request.method === "GET" && url.pathname === "/api/ranking") {
       const scope = url.searchParams.get("scope") === "friends" ? "friends" : "all";
       return sendJson(response, 200, await rpc("matchlight_ranking", { p_scope: scope }, { accessToken }));
+    }
+
+    if (url.pathname === "/api/trades" || url.pathname.startsWith("/api/trades/")) {
+      return handleTrades(request, response, url, accessToken);
     }
 
     if (url.pathname === "/api/friendly" || url.pathname.startsWith("/api/friendly/")) {

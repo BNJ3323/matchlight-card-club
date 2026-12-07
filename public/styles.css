@@ -1354,3 +1354,45 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .market-tabs { margin-top: 24px; }
 .market-tabs button, .market-filters input, .market-filters select, .market-sell input { font-size: 13px; }
 .challenge-list { margin-top: 24px; }
+
+/* Trades */
+@media (max-width: 860px) { .main-nav.has-league.has-market.has-challenges.has-trades { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.cue-rail .main-nav.has-league.has-market.has-challenges.has-trades { grid-template-columns: minmax(0, 1fr); }
+.nav-badge { display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 6px; padding: 0 4px; border-radius: 999px; background: var(--rose); color: #fff; font-size: 10px; font-weight: 800; }
+.nav-badge[hidden] { display: none; }
+.trades-body { display: grid; gap: 28px; padding: 28px var(--page-x) 56px; }
+.trade-section { display: grid; gap: 12px; }
+.trade-section h3 { margin: 0; font-size: 18px; }
+.trade-friend { display: grid; gap: 6px; max-width: 360px; font-size: 13px; opacity: .9; }
+.trade-friend select { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); background: #0b0f19; color: var(--white); font: inherit; font-size: 13px; border-radius: var(--radius-sm); }
+.trade-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.trade-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line-strong); background: rgba(255,255,255,.03); }
+.trade-card.is-done { opacity: .8; }
+.trade-who { margin: 0; }
+.trade-who small { margin-left: 8px; opacity: .6; }
+.trade-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.trade-sides h4, .trade-picker h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
+.trade-picker h4 small { margin-left: 6px; opacity: .8; }
+.trade-chips { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.trade-chip { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-left: 3px solid var(--line-strong); background: rgba(255,255,255,.03); }
+.trade-chip[data-rarity="RARE"] { border-left-color: #6aa9ff; }
+.trade-chip[data-rarity="ELITE"] { border-left-color: #c58bff; }
+.trade-chip[data-rarity="ICONIC"] { border-left-color: #9fefff; }
+.trade-chip b { font-size: 18px; font-variant-numeric: tabular-nums; min-width: 26px; }
+.trade-chip-name { display: grid; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.trade-chip-name small { font-size: 11px; opacity: .65; }
+.trade-chip em { font-style: normal; font-weight: 800; color: var(--dawn); }
+.trade-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.trade-actions .primary-button { min-width: 0; }
+.trade-builder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.trade-picker { display: grid; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.02); }
+.trade-picker input[type="search"] { width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); background: #0b0f19; color: var(--white); font: inherit; font-size: 13px; border-radius: var(--radius-sm); box-sizing: border-box; }
+.trade-picker .market-list { max-height: 520px; overflow-y: auto; margin: 0; }
+.trade-submit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.trade-submit .league-copy { margin: 0; }
+.trade-submit .primary-button { min-width: 0; }
+@media (max-width: 900px) { .trade-builder { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .trade-sides { grid-template-columns: minmax(0, 1fr); } }
+/* Rows that reuse the market classes outside a market row must not inherit its grid areas on phones. */
+.challenge-row .market-rating, .challenge-row .market-info { grid-area: auto; }
+.challenge-row .market-info span { overflow: hidden; text-overflow: ellipsis; }

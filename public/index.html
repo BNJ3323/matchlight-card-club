@@ -112,6 +112,10 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Marché</span>
             </button>
+            <button class="nav-button" data-view="trades" id="tradesNav" hidden>
+              <span class="nav-indicator" aria-hidden="true"></span>
+              <span>Échanges <b class="nav-badge" id="tradesBadge" hidden></b></span>
+            </button>
             <button class="nav-button" data-view="challenges" id="challengesNav" hidden>
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Défis</span>
@@ -367,6 +371,17 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               <button type="button" class="secondary-button" id="marketMore" hidden>Voir plus d’annonces</button>
             </div>
             <div id="marketMine" hidden></div>
+          </section>
+
+          <section class="view" id="tradesView" data-view-panel="trades" aria-labelledby="tradesHeading" hidden>
+            <div class="subpage-header">
+              <div class="subpage-title">
+                <p class="phase-label"><span class="live-dot"></span> ÉCHANGES</p>
+                <h1 id="tradesHeading">Échange des cartes avec tes amis.</h1>
+                <p class="subpage-copy">Propose jusqu’à 5 de tes cartes contre jusqu’à 5 des siennes. L’échange n’a lieu que si ton ami accepte.</p>
+              </div>
+            </div>
+            <div class="trades-body" id="tradesBody"></div>
           </section>
 
           <section class="view" id="challengesView" data-view-panel="challenges" aria-labelledby="challengesHeading" hidden>

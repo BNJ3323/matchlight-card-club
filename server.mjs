@@ -794,7 +794,8 @@ export function createAppServer({
             market: Boolean(supabaseConfig),
             teams: Boolean(supabaseConfig),
             friends: Boolean(supabaseConfig),
-            ranking: Boolean(supabaseConfig)
+            ranking: Boolean(supabaseConfig),
+            trades: Boolean(supabaseConfig)
           });
         }
         if (auth) {

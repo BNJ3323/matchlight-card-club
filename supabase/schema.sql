@@ -3219,3 +3219,307 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.matchlight_ranking(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_ranking(text) TO authenticated;
+
+-- Trades between friends -------------------------------------------------------------
+-- A player offers up to 5 cards of theirs for up to 5 cards of a friend ("offer" / "ask" sides).
+-- The friend accepts or declines; accepting swaps the copies in one transaction. Declined and
+-- cancelled trades are deleted, accepted ones stay as history. A pending trade expires after 7 days.
+-- The same protection as the market applies: the last copy of a card that plays in the league
+-- team cannot be given away.
+CREATE TABLE IF NOT EXISTS trades (
+  id bigserial PRIMARY KEY,
+  proposer_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  recipient_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz,
+  CHECK (proposer_id <> recipient_id)
+);
+CREATE INDEX IF NOT EXISTS trades_proposer_idx ON trades (proposer_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS trades_recipient_idx ON trades (recipient_id, status, created_at DESC);
+CREATE TABLE IF NOT EXISTS trade_cards (
+  trade_id bigint NOT NULL REFERENCES trades(id) ON DELETE CASCADE,
+  side text NOT NULL CHECK (side IN ('offer', 'ask')),
+  card_id text NOT NULL REFERENCES cards(id),
+  quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 5),
+  PRIMARY KEY (trade_id, side, card_id)
+);
+CREATE INDEX IF NOT EXISTS trade_cards_card_idx ON trade_cards (card_id);
+ALTER TABLE trades ENABLE ROW LEVEL SECURITY;
+ALTER TABLE trade_cards ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE trades, trade_cards FROM anon, authenticated;
+
+-- [{"cardId": "...", "quantity": 1}, ...] -> one row per card; 1 to 5 cards in total.
+CREATE OR REPLACE FUNCTION public.matchlight_trade_normalize(p_items jsonb)
+RETURNS TABLE (card_id text, quantity integer)
+LANGUAGE plpgsql
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+BEGIN
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 OR jsonb_array_length(p_items) > 5 THEN
+    RAISE EXCEPTION 'Choisis de 1 à 5 cartes de chaque côté.' USING ERRCODE = '22023';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_items) AS e
+    WHERE jsonb_typeof(e) <> 'object' OR jsonb_typeof(e -> 'cardId') IS DISTINCT FROM 'string'
+       OR jsonb_typeof(e -> 'quantity') IS DISTINCT FROM 'number' OR (e ->> 'quantity') !~ '^[1-5]$'
+  ) THEN
+    RAISE EXCEPTION 'Échange invalide.' USING ERRCODE = '22023';
+  END IF;
+  IF (SELECT sum((e ->> 'quantity')::integer) FROM jsonb_array_elements(p_items) AS e) > 5 THEN
+    RAISE EXCEPTION 'Maximum 5 cartes de chaque côté.' USING ERRCODE = '22023';
+  END IF;
+  RETURN QUERY
+    SELECT e ->> 'cardId', sum((e ->> 'quantity')::integer)::integer
+    FROM jsonb_array_elements(p_items) AS e
+    GROUP BY e ->> 'cardId';
+END;
+$function$;
+
+-- The cards of one side of a trade, with what the pages need to draw them.
+CREATE OR REPLACE FUNCTION public.matchlight_trade_side(p_trade bigint, p_side text)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id', c.id, 'playerId', p.id, 'name', p.name, 'position', c.position, 'rating', c.rating,
+    'rarity', c.rarity, 'clubId', cl.id, 'club', cl.name, 'edition', c.edition, 'quantity', t.quantity
+  ) ORDER BY c.rating DESC, c.id), '[]'::jsonb)
+  FROM public.trade_cards AS t
+  JOIN public.cards AS c ON c.id = t.card_id
+  JOIN public.players AS p ON p.id = c.player_id
+  JOIN public.clubs AS cl ON cl.id = c.club_id
+  WHERE t.trade_id = p_trade AND t.side = p_side;
+$function$;
+
+-- A friend's collection, to choose what to ask for. Only friends can read it.
+CREATE OR REPLACE FUNCTION public.matchlight_friend_cards(p_friendship uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_friend uuid;
+BEGIN
+  SELECT CASE WHEN f.requester_id = v_user_id THEN f.addressee_id ELSE f.requester_id END INTO v_friend
+  FROM public.friendships AS f
+  WHERE f.id = p_friendship AND f.status = 'accepted' AND v_user_id IN (f.requester_id, f.addressee_id);
+  IF v_friend IS NULL THEN
+    RAISE EXCEPTION 'Cette personne n''est pas dans tes amis.' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN jsonb_build_object(
+    'name', (SELECT name FROM public.accounts WHERE id = v_friend),
+    'cards', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', x.id, 'playerId', x.player_id, 'name', x.name, 'position', x.position, 'rating', x.rating,
+        'rarity', x.rarity, 'clubId', x.club_id, 'club', x.club, 'edition', x.edition, 'ownedCount', x.owned
+      ) ORDER BY x.rating DESC, x.id)
+      FROM (
+        SELECT c.id, p.id AS player_id, p.name, c.position, c.rating, c.rarity, cl.id AS club_id, cl.name AS club, c.edition, count(*) AS owned
+        FROM public.collection_cards AS cc
+        JOIN public.cards AS c ON c.id = cc.card_id
+        JOIN public.players AS p ON p.id = c.player_id
+        JOIN public.clubs AS cl ON cl.id = c.club_id
+        WHERE cc.account_id = v_friend
+        GROUP BY c.id, p.id, cl.id
+      ) AS x
+    ), '[]'::jsonb)
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_trade_propose(p_friendship uuid, p_offer jsonb, p_ask jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_friend uuid;
+  v_id bigint;
+  v_row record;
+BEGIN
+  SELECT CASE WHEN f.requester_id = v_user_id THEN f.addressee_id ELSE f.requester_id END INTO v_friend
+  FROM public.friendships AS f
+  WHERE f.id = p_friendship AND f.status = 'accepted' AND v_user_id IN (f.requester_id, f.addressee_id);
+  IF v_friend IS NULL THEN
+    RAISE EXCEPTION 'Cette personne n''est pas dans tes amis.' USING ERRCODE = 'P0001';
+  END IF;
+
+  DELETE FROM public.trades WHERE status = 'pending' AND created_at < now() - interval '7 days';
+  IF (SELECT count(*) FROM public.trades WHERE proposer_id = v_user_id AND status = 'pending') >= 10 THEN
+    RAISE EXCEPTION 'Tu as déjà 10 échanges en attente.' USING ERRCODE = 'P0001';
+  END IF;
+
+  FOR v_row IN SELECT * FROM public.matchlight_trade_normalize(p_offer) LOOP
+    IF (SELECT count(*) FROM public.collection_cards WHERE account_id = v_user_id AND card_id = v_row.card_id) < v_row.quantity THEN
+      RAISE EXCEPTION 'Tu ne possèdes pas toutes les cartes que tu proposes.' USING ERRCODE = 'P0001';
+    END IF;
+  END LOOP;
+  FOR v_row IN SELECT * FROM public.matchlight_trade_normalize(p_ask) LOOP
+    IF (SELECT count(*) FROM public.collection_cards WHERE account_id = v_friend AND card_id = v_row.card_id) < v_row.quantity THEN
+      RAISE EXCEPTION 'Ton ami ne possède pas toutes les cartes que tu demandes.' USING ERRCODE = 'P0001';
+    END IF;
+  END LOOP;
+
+  INSERT INTO public.trades (proposer_id, recipient_id) VALUES (v_user_id, v_friend) RETURNING id INTO v_id;
+  INSERT INTO public.trade_cards (trade_id, side, card_id, quantity)
+    SELECT v_id, 'offer', n.card_id, n.quantity FROM public.matchlight_trade_normalize(p_offer) AS n;
+  INSERT INTO public.trade_cards (trade_id, side, card_id, quantity)
+    SELECT v_id, 'ask', n.card_id, n.quantity FROM public.matchlight_trade_normalize(p_ask) AS n;
+  RETURN jsonb_build_object('id', v_id, 'status', 'pending');
+END;
+$function$;
+
+-- Pending trades to answer, trades I sent, and the last accepted ones.
+CREATE OR REPLACE FUNCTION public.matchlight_trades()
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+BEGIN
+  DELETE FROM public.trades WHERE status = 'pending' AND created_at < now() - interval '7 days';
+  RETURN jsonb_build_object(
+    'incoming', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', t.id, 'name', a.name, 'at', t.created_at,
+        'offer', public.matchlight_trade_side(t.id, 'offer'), 'ask', public.matchlight_trade_side(t.id, 'ask')
+      ) ORDER BY t.created_at)
+      FROM public.trades AS t JOIN public.accounts AS a ON a.id = t.proposer_id
+      WHERE t.status = 'pending' AND t.recipient_id = v_user_id
+    ), '[]'::jsonb),
+    'outgoing', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', t.id, 'name', a.name, 'at', t.created_at,
+        'offer', public.matchlight_trade_side(t.id, 'offer'), 'ask', public.matchlight_trade_side(t.id, 'ask')
+      ) ORDER BY t.created_at)
+      FROM public.trades AS t JOIN public.accounts AS a ON a.id = t.recipient_id
+      WHERE t.status = 'pending' AND t.proposer_id = v_user_id
+    ), '[]'::jsonb),
+    'history', coalesce((
+      SELECT jsonb_agg(h ORDER BY (h ->> 'at') DESC) FROM (
+        SELECT jsonb_build_object(
+          'id', t.id, 'name', a.name, 'at', t.resolved_at,
+          'gave', public.matchlight_trade_side(t.id, CASE WHEN t.proposer_id = v_user_id THEN 'offer' ELSE 'ask' END),
+          'got', public.matchlight_trade_side(t.id, CASE WHEN t.proposer_id = v_user_id THEN 'ask' ELSE 'offer' END)
+        ) AS h
+        FROM public.trades AS t
+        JOIN public.accounts AS a ON a.id = CASE WHEN t.proposer_id = v_user_id THEN t.recipient_id ELSE t.proposer_id END
+        WHERE t.status = 'accepted' AND v_user_id IN (t.proposer_id, t.recipient_id)
+        ORDER BY t.resolved_at DESC LIMIT 10
+      ) AS x
+    ), '[]'::jsonb)
+  );
+END;
+$function$;
+
+-- Accept (swap the cards) or decline a trade I received.
+CREATE OR REPLACE FUNCTION public.matchlight_trade_respond(p_id bigint, p_accept boolean)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_trade public.trades%ROWTYPE;
+  v_row record;
+  v_owned integer;
+BEGIN
+  SELECT * INTO v_trade FROM public.trades WHERE id = p_id AND recipient_id = v_user_id AND status = 'pending' FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Cet échange n''existe plus.' USING ERRCODE = 'P0001';
+  END IF;
+  IF NOT p_accept THEN
+    DELETE FROM public.trades WHERE id = v_trade.id;
+    RETURN jsonb_build_object('status', 'declined');
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.friendships AS f
+    WHERE f.status = 'accepted' AND v_trade.proposer_id IN (f.requester_id, f.addressee_id) AND v_user_id IN (f.requester_id, f.addressee_id)
+  ) THEN
+    DELETE FROM public.trades WHERE id = v_trade.id;
+    RAISE EXCEPTION 'Vous n''êtes plus amis : l''échange est annulé.' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Both players are locked in a fixed order, so two trades can never wait on each other.
+  PERFORM pg_advisory_xact_lock(hashtextextended(least(v_trade.proposer_id, v_user_id)::text, 7));
+  PERFORM pg_advisory_xact_lock(hashtextextended(greatest(v_trade.proposer_id, v_user_id)::text, 7));
+
+  FOR v_row IN SELECT t.card_id, t.quantity, t.side FROM public.trade_cards AS t WHERE t.trade_id = v_trade.id LOOP
+    SELECT count(*) INTO v_owned FROM public.collection_cards
+    WHERE account_id = CASE WHEN v_row.side = 'offer' THEN v_trade.proposer_id ELSE v_user_id END AND card_id = v_row.card_id;
+    IF v_owned < v_row.quantity THEN
+      RAISE EXCEPTION '%', CASE WHEN v_row.side = 'offer'
+        THEN 'Ton ami ne possède plus toutes les cartes de cet échange.'
+        ELSE 'Tu ne possèdes plus toutes les cartes demandées.' END USING ERRCODE = 'P0001';
+    END IF;
+    IF v_owned <= v_row.quantity AND EXISTS (
+      SELECT 1 FROM public.lineups AS l
+      WHERE l.account_id = CASE WHEN v_row.side = 'offer' THEN v_trade.proposer_id ELSE v_user_id END
+        AND v_row.card_id = ANY (l.starters || l.bench)
+    ) THEN
+      RAISE EXCEPTION '%', CASE WHEN v_row.side = 'offer'
+        THEN 'Une des cartes proposées joue dans l''équipe de ton ami : il doit la remplacer avant l''échange.'
+        ELSE 'Une des cartes demandées est dans ton équipe de ligue. Remplace-la avant d''accepter.' END USING ERRCODE = 'P0001';
+    END IF;
+  END LOOP;
+
+  -- Move the most recent copies; the receiver gets them as new copies (not tied to the other's pack).
+  FOR v_row IN SELECT t.card_id, t.quantity, t.side FROM public.trade_cards AS t WHERE t.trade_id = v_trade.id LOOP
+    UPDATE public.collection_cards
+    SET account_id = CASE WHEN v_row.side = 'offer' THEN v_user_id ELSE v_trade.proposer_id END,
+        acquired_at = now(), pack_id = NULL
+    WHERE id IN (
+      SELECT cc.id FROM public.collection_cards AS cc
+      WHERE cc.account_id = CASE WHEN v_row.side = 'offer' THEN v_trade.proposer_id ELSE v_user_id END
+        AND cc.card_id = v_row.card_id
+      ORDER BY cc.acquired_at DESC, cc.id DESC
+      LIMIT v_row.quantity
+    );
+  END LOOP;
+  UPDATE public.trades SET status = 'accepted', resolved_at = now() WHERE id = v_trade.id;
+  RETURN jsonb_build_object('status', 'accepted', 'id', v_trade.id);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_trade_cancel(p_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+BEGIN
+  DELETE FROM public.trades WHERE id = p_id AND proposer_id = v_user_id AND status = 'pending';
+  RETURN jsonb_build_object('ok', true);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_trade_normalize(jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_trade_side(bigint, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_friend_cards(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_trade_propose(uuid, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_trades() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_trade_respond(bigint, boolean) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_trade_cancel(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_friend_cards(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_trade_propose(uuid, jsonb, jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_trades() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_trade_respond(bigint, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_trade_cancel(bigint) TO authenticated;
