@@ -2660,3 +2660,160 @@ REVOKE ALL ON FUNCTION public.matchlight_league_u(text) FROM PUBLIC, anon, authe
 REVOKE ALL ON FUNCTION public.matchlight_league_events(bigint, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_league_live() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_league_live() TO authenticated;
+
+-- Friends ---------------------------------------------------------------------------
+-- A request is sent by pseudo; the other player accepts or declines. One row per pair
+-- (whoever asked first), 'pending' until accepted. Declining or removing deletes the row.
+CREATE TABLE IF NOT EXISTS friendships (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  requester_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  addressee_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  accepted_at timestamptz,
+  CHECK (requester_id <> addressee_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS friendships_pair_key ON friendships (least(requester_id, addressee_id), greatest(requester_id, addressee_id));
+CREATE INDEX IF NOT EXISTS friendships_requester_idx ON friendships (requester_id);
+CREATE INDEX IF NOT EXISTS friendships_addressee_idx ON friendships (addressee_id);
+ALTER TABLE friendships ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE friendships FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_friends()
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+BEGIN
+  RETURN jsonb_build_object(
+    'friends', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', f.id, 'name', a.name,
+        'online', coalesce(a.last_seen_at > now() - interval '2 minutes', false),
+        'since', f.accepted_at
+      ) ORDER BY lower(a.name))
+      FROM public.friendships AS f
+      JOIN public.accounts AS a ON a.id = CASE WHEN f.requester_id = v_user_id THEN f.addressee_id ELSE f.requester_id END
+      WHERE f.status = 'accepted' AND v_user_id IN (f.requester_id, f.addressee_id)
+    ), '[]'::jsonb),
+    'incoming', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('id', f.id, 'name', a.name, 'at', f.created_at) ORDER BY f.created_at)
+      FROM public.friendships AS f JOIN public.accounts AS a ON a.id = f.requester_id
+      WHERE f.status = 'pending' AND f.addressee_id = v_user_id
+    ), '[]'::jsonb),
+    'outgoing', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('id', f.id, 'name', a.name, 'at', f.created_at) ORDER BY f.created_at)
+      FROM public.friendships AS f JOIN public.accounts AS a ON a.id = f.addressee_id
+      WHERE f.status = 'pending' AND f.requester_id = v_user_id
+    ), '[]'::jsonb)
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_friend_request(p_name text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_name text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+  v_target public.accounts%ROWTYPE;
+  v_existing public.friendships%ROWTYPE;
+BEGIN
+  IF char_length(v_name) NOT BETWEEN 3 AND 20 THEN
+    RAISE EXCEPTION 'Entre le pseudo complet du joueur (3 à 20 caractères).' USING ERRCODE = '22023';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_user_id::text, 13));
+  SELECT * INTO v_target FROM public.accounts WHERE lower(name) = lower(v_name) AND name_confirmed;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Aucun joueur ne s''appelle « % ».', v_name USING ERRCODE = 'P0001';
+  END IF;
+  IF v_target.id = v_user_id THEN
+    RAISE EXCEPTION 'Tu ne peux pas t''ajouter toi-même.' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT * INTO v_existing FROM public.friendships
+  WHERE least(requester_id, addressee_id) = least(v_user_id, v_target.id)
+    AND greatest(requester_id, addressee_id) = greatest(v_user_id, v_target.id);
+  IF FOUND THEN
+    IF v_existing.status = 'accepted' THEN
+      RAISE EXCEPTION '% est déjà dans tes amis.', v_target.name USING ERRCODE = 'P0001';
+    ELSIF v_existing.requester_id = v_user_id THEN
+      RAISE EXCEPTION 'Tu as déjà envoyé une demande à %.', v_target.name USING ERRCODE = 'P0001';
+    END IF;
+    -- They already asked me: asking back simply accepts.
+    UPDATE public.friendships SET status = 'accepted', accepted_at = now() WHERE id = v_existing.id;
+    RETURN jsonb_build_object('status', 'accepted', 'name', v_target.name);
+  END IF;
+  IF (SELECT count(*) FROM public.friendships WHERE requester_id = v_user_id AND status = 'pending') >= 30 THEN
+    RAISE EXCEPTION 'Tu as trop de demandes en attente (30 maximum).' USING ERRCODE = 'P0001';
+  END IF;
+  IF (SELECT count(*) FROM public.friendships WHERE status = 'accepted' AND v_user_id IN (requester_id, addressee_id)) >= 100 THEN
+    RAISE EXCEPTION 'Tu as atteint la limite de 100 amis.' USING ERRCODE = 'P0001';
+  END IF;
+  INSERT INTO public.friendships (requester_id, addressee_id) VALUES (v_user_id, v_target.id);
+  RETURN jsonb_build_object('status', 'pending', 'name', v_target.name);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_friend_respond(p_id uuid, p_accept boolean)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_row public.friendships%ROWTYPE;
+BEGIN
+  SELECT * INTO v_row FROM public.friendships WHERE id = p_id AND addressee_id = v_user_id AND status = 'pending';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Demande introuvable.' USING ERRCODE = 'P0001';
+  END IF;
+  IF coalesce(p_accept, false) THEN
+    IF (SELECT count(*) FROM public.friendships WHERE status = 'accepted' AND v_user_id IN (requester_id, addressee_id)) >= 100 THEN
+      RAISE EXCEPTION 'Tu as atteint la limite de 100 amis.' USING ERRCODE = 'P0001';
+    END IF;
+    UPDATE public.friendships SET status = 'accepted', accepted_at = now() WHERE id = p_id;
+  ELSE
+    DELETE FROM public.friendships WHERE id = p_id;
+  END IF;
+  RETURN jsonb_build_object('id', p_id, 'accepted', coalesce(p_accept, false));
+END;
+$function$;
+
+-- Remove a friend, or withdraw a request I sent.
+CREATE OR REPLACE FUNCTION public.matchlight_friend_remove(p_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+BEGIN
+  DELETE FROM public.friendships
+  WHERE id = p_id AND (
+    (status = 'accepted' AND v_user_id IN (requester_id, addressee_id))
+    OR (status = 'pending' AND requester_id = v_user_id)
+  );
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Ami ou demande introuvable.' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN jsonb_build_object('removed', p_id);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_friends() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_friend_request(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_friend_respond(uuid, boolean) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_friend_remove(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_friends() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_friend_request(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_friend_respond(uuid, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_friend_remove(uuid) TO authenticated;

@@ -787,7 +787,8 @@ export function createAppServer({
             enabled: Boolean(supabaseConfig),
             championship: Boolean(supabaseConfig),
             market: Boolean(supabaseConfig),
-            teams: Boolean(supabaseConfig)
+            teams: Boolean(supabaseConfig),
+            friends: Boolean(supabaseConfig)
           });
         }
         if (auth) {
