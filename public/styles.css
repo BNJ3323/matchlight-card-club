@@ -1425,3 +1425,24 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .friends-add { grid-template-columns: minmax(0, 1fr); }
 .friends-add-row input { width: 0; }
 .friends-dialog > * { max-width: 100%; box-sizing: border-box; }
+
+/* Friendly matches */
+.friendly-score { font-variant-numeric: tabular-nums; margin-left: 6px; }
+.friendly-score.is-win { color: #7ddc9a; }
+.friendly-score.is-loss { color: var(--rose); }
+.friendly-teams { display: grid; gap: 8px; margin-top: 12px; }
+.friendly-team { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); cursor: pointer; }
+.friendly-team span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.friendly-team small { color: var(--muted, rgba(255,255,255,.6)); }
+.friendly-team.is-disabled { opacity: .5; cursor: not-allowed; }
+.friendly-team:has(input:checked) { border-color: var(--cobalt); }
+.friendly-teams .primary-button { width: 100%; margin-top: 6px; }
+.friendly-lineups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.friendly-lineup { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12px; }
+.friendly-lineup li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px; }
+.friendly-lineup li span { opacity: .6; }
+.friendly-lineup li b { font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .friendly-lineups { grid-template-columns: 1fr; } }
+.friends-list li { flex-wrap: wrap; }
+.friends-list .friends-name { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.friends-actions { flex-wrap: wrap; }

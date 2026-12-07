@@ -2817,3 +2817,321 @@ GRANT EXECUTE ON FUNCTION public.matchlight_friends() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_friend_request(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_friend_respond(uuid, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_friend_remove(uuid) TO authenticated;
+
+-- Friendly matches ------------------------------------------------------------------
+-- A player challenges a friend with one of their saved teams; the friend accepts with one of
+-- theirs. At that moment both teams are snapshotted and the match kicks off: it is played live
+-- (one second = one minute, same goals draw as the league) and does not touch the championship,
+-- the credits or the cards. The challenger is the home side. Open challenges expire after a day.
+CREATE TABLE IF NOT EXISTS friendly_matches (
+  id bigserial PRIMARY KEY,
+  challenger_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  opponent_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  challenger_team_id uuid REFERENCES lineup_teams(id) ON DELETE SET NULL,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'playing', 'played')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  kickoff_at timestamptz,
+  challenger_lineup jsonb,
+  opponent_lineup jsonb,
+  events jsonb,
+  challenger_goals integer,
+  opponent_goals integer,
+  CHECK (challenger_id <> opponent_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS friendly_matches_open_pair_key ON friendly_matches
+  (least(challenger_id, opponent_id), greatest(challenger_id, opponent_id)) WHERE status IN ('pending', 'playing');
+CREATE INDEX IF NOT EXISTS friendly_matches_challenger_idx ON friendly_matches (challenger_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS friendly_matches_opponent_idx ON friendly_matches (opponent_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS friendly_matches_team_idx ON friendly_matches (challenger_team_id);
+ALTER TABLE friendly_matches ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE friendly_matches FROM anon, authenticated;
+
+-- Same snapshot as the league one, but from a saved team instead of the league lineup.
+CREATE OR REPLACE FUNCTION public.matchlight_team_snapshot(p_account uuid, p_name text, p_formation text, p_starters text[], p_bench text[])
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_starters jsonb;
+  v_bench jsonb;
+  v_starter_count integer;
+  v_bench_count integer;
+  v_start_avg numeric;
+  v_bench_avg numeric;
+BEGIN
+  WITH slots AS (
+    SELECT 'starters'::text AS zone, s.ord, s.card_id
+    FROM unnest(p_starters) WITH ORDINALITY AS s(card_id, ord)
+    UNION ALL
+    SELECT 'bench', b.ord, b.card_id
+    FROM unnest(p_bench) WITH ORDINALITY AS b(card_id, ord)
+  ), resolved AS (
+    SELECT
+      s.zone, s.ord, c.rating,
+      CASE WHEN c.id IS NULL THEN 'null'::jsonb ELSE jsonb_build_object(
+        'id', c.id, 'playerId', p.id, 'name', p.name, 'position', c.position,
+        'rating', c.rating, 'rarity', c.rarity, 'clubId', cl.id, 'club', cl.name,
+        'edition', c.edition
+      ) END AS card
+    FROM slots AS s
+    LEFT JOIN public.cards AS c
+      ON c.id = s.card_id
+     AND EXISTS (SELECT 1 FROM public.collection_cards AS cc WHERE cc.card_id = c.id AND cc.account_id = p_account)
+    LEFT JOIN public.players AS p ON p.id = c.player_id
+    LEFT JOIN public.clubs AS cl ON cl.id = c.club_id
+  )
+  SELECT
+    jsonb_agg(card ORDER BY ord) FILTER (WHERE zone = 'starters'),
+    jsonb_agg(card ORDER BY ord) FILTER (WHERE zone = 'bench'),
+    (count(rating) FILTER (WHERE zone = 'starters'))::integer,
+    (count(rating) FILTER (WHERE zone = 'bench'))::integer,
+    avg(rating) FILTER (WHERE zone = 'starters'),
+    sum(coalesce(rating, 55)) FILTER (WHERE zone = 'bench') / 7.0
+  INTO v_starters, v_bench, v_starter_count, v_bench_count, v_start_avg, v_bench_avg
+  FROM resolved;
+
+  RETURN jsonb_build_object(
+    'teamName', p_name, 'formation', p_formation, 'starters', v_starters, 'bench', v_bench,
+    'startersCount', v_starter_count, 'benchCount', v_bench_count,
+    'strength', CASE WHEN v_starter_count = 0 THEN 0 ELSE round(0.88 * v_start_avg + 0.12 * v_bench_avg, 2) END,
+    'complete', v_starter_count = 11 AND (v_starters -> 0 ->> 'position') = 'GK'
+  );
+END;
+$function$;
+
+-- Records the result of every friendly whose 95 seconds are over, and drops stale challenges.
+CREATE OR REPLACE FUNCTION public.matchlight_friendly_finish()
+RETURNS void
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+BEGIN
+  DELETE FROM public.friendly_matches WHERE status = 'pending' AND created_at < now() - interval '24 hours';
+  UPDATE public.friendly_matches AS m
+  SET status = 'played',
+      challenger_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'home'),
+      opponent_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'away')
+  WHERE m.status = 'playing' AND m.kickoff_at + interval '95 seconds' <= now();
+END;
+$function$;
+
+-- One match as seen by one of its two players. While it is playing only the goals reached so
+-- far are revealed; the lineups are public to both sides, as in the league.
+CREATE OR REPLACE FUNCTION public.matchlight_friendly_get(p_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_match public.friendly_matches%ROWTYPE;
+  v_elapsed double precision;
+  v_minute integer;
+  v_events jsonb := '[]'::jsonb;
+BEGIN
+  PERFORM public.matchlight_friendly_finish();
+  SELECT * INTO v_match FROM public.friendly_matches WHERE id = p_id AND v_user_id IN (challenger_id, opponent_id);
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Match introuvable.' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_match.status <> 'pending' THEN
+    v_elapsed := extract(epoch FROM now() - v_match.kickoff_at);
+    v_minute := CASE WHEN v_match.status = 'played' THEN 90 ELSE least(90, greatest(0, floor(v_elapsed)::integer)) END;
+    v_events := coalesce((
+      SELECT jsonb_agg(e) FROM jsonb_array_elements(v_match.events) AS e WHERE (e ->> 'minute')::integer <= v_minute
+    ), '[]'::jsonb);
+  END IF;
+  RETURN jsonb_build_object(
+    'now', now(), 'id', v_match.id, 'status', v_match.status, 'createdAt', v_match.created_at,
+    'kickoffAt', v_match.kickoff_at, 'minute', v_minute,
+    'iAmChallenger', v_match.challenger_id = v_user_id,
+    'homeName', (SELECT name FROM public.accounts WHERE id = v_match.challenger_id),
+    'awayName', (SELECT name FROM public.accounts WHERE id = v_match.opponent_id),
+    'homeGoals', (SELECT count(*) FROM jsonb_array_elements(v_events) AS e WHERE e ->> 'side' = 'home'),
+    'awayGoals', (SELECT count(*) FROM jsonb_array_elements(v_events) AS e WHERE e ->> 'side' = 'away'),
+    'events', v_events,
+    'home', v_match.challenger_lineup, 'away', v_match.opponent_lineup
+  );
+END;
+$function$;
+
+-- Challenges to answer, challenges I sent, matches being played and the latest results.
+CREATE OR REPLACE FUNCTION public.matchlight_friendly_list()
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+BEGIN
+  PERFORM public.matchlight_friendly_finish();
+  RETURN jsonb_build_object(
+    'now', now(),
+    'incoming', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('id', m.id, 'name', a.name, 'at', m.created_at) ORDER BY m.created_at)
+      FROM public.friendly_matches AS m JOIN public.accounts AS a ON a.id = m.challenger_id
+      WHERE m.status = 'pending' AND m.opponent_id = v_user_id
+    ), '[]'::jsonb),
+    'outgoing', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('id', m.id, 'name', a.name, 'at', m.created_at) ORDER BY m.created_at)
+      FROM public.friendly_matches AS m JOIN public.accounts AS a ON a.id = m.opponent_id
+      WHERE m.status = 'pending' AND m.challenger_id = v_user_id
+    ), '[]'::jsonb),
+    'live', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', m.id, 'kickoffAt', m.kickoff_at,
+        'name', a.name) ORDER BY m.kickoff_at)
+      FROM public.friendly_matches AS m
+      JOIN public.accounts AS a ON a.id = CASE WHEN m.challenger_id = v_user_id THEN m.opponent_id ELSE m.challenger_id END
+      WHERE m.status = 'playing' AND v_user_id IN (m.challenger_id, m.opponent_id)
+    ), '[]'::jsonb),
+    'recent', coalesce((
+      SELECT jsonb_agg(r ORDER BY (r ->> 'kickoffAt') DESC) FROM (
+        SELECT jsonb_build_object(
+          'id', m.id, 'kickoffAt', m.kickoff_at, 'name', a.name,
+          'mine', CASE WHEN m.challenger_id = v_user_id THEN m.challenger_goals ELSE m.opponent_goals END,
+          'theirs', CASE WHEN m.challenger_id = v_user_id THEN m.opponent_goals ELSE m.challenger_goals END) AS r
+        FROM public.friendly_matches AS m
+        JOIN public.accounts AS a ON a.id = CASE WHEN m.challenger_id = v_user_id THEN m.opponent_id ELSE m.challenger_id END
+        WHERE m.status = 'played' AND v_user_id IN (m.challenger_id, m.opponent_id)
+        ORDER BY m.kickoff_at DESC LIMIT 10
+      ) AS x
+    ), '[]'::jsonb)
+  );
+END;
+$function$;
+
+-- Challenge a friend (p_friendship is the friendship id from the friends list) with one of my teams.
+CREATE OR REPLACE FUNCTION public.matchlight_friendly_challenge(p_friendship uuid, p_team uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_friend uuid;
+  v_team public.lineup_teams%ROWTYPE;
+  v_id bigint;
+BEGIN
+  SELECT CASE WHEN f.requester_id = v_user_id THEN f.addressee_id ELSE f.requester_id END INTO v_friend
+  FROM public.friendships AS f
+  WHERE f.id = p_friendship AND f.status = 'accepted' AND v_user_id IN (f.requester_id, f.addressee_id);
+  IF v_friend IS NULL THEN
+    RAISE EXCEPTION 'Cette personne n''est pas dans tes amis.' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT * INTO v_team FROM public.lineup_teams WHERE id = p_team AND account_id = v_user_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Équipe introuvable.' USING ERRCODE = 'P0001';
+  END IF;
+  IF NOT coalesce((public.matchlight_team_snapshot(v_user_id, v_team.name, v_team.formation, v_team.starters, v_team.bench) ->> 'complete')::boolean, false) THEN
+    RAISE EXCEPTION 'Cette équipe n''est pas complète : il faut 11 titulaires, gardien en premier.' USING ERRCODE = 'P0001';
+  END IF;
+  PERFORM public.matchlight_friendly_finish();
+  IF (SELECT count(*) FROM public.friendly_matches WHERE challenger_id = v_user_id AND status = 'pending') >= 5 THEN
+    RAISE EXCEPTION 'Tu as déjà 5 défis en attente.' USING ERRCODE = 'P0001';
+  END IF;
+  BEGIN
+    INSERT INTO public.friendly_matches (challenger_id, opponent_id, challenger_team_id)
+    VALUES (v_user_id, v_friend, v_team.id) RETURNING id INTO v_id;
+  EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'Un match amical est déjà proposé ou en cours avec cet ami.' USING ERRCODE = 'P0001';
+  END;
+  RETURN jsonb_build_object('id', v_id, 'status', 'pending');
+END;
+$function$;
+
+-- Accept (with one of my teams) or decline a challenge. Accepting kicks the match off right away.
+CREATE OR REPLACE FUNCTION public.matchlight_friendly_respond(p_id bigint, p_accept boolean, p_team uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_match public.friendly_matches%ROWTYPE;
+  v_mine public.lineup_teams%ROWTYPE;
+  v_theirs public.lineup_teams%ROWTYPE;
+  v_home jsonb;
+  v_away jsonb;
+BEGIN
+  PERFORM public.matchlight_friendly_finish();
+  SELECT * INTO v_match FROM public.friendly_matches
+  WHERE id = p_id AND opponent_id = v_user_id AND status = 'pending' FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Ce défi n''existe plus.' USING ERRCODE = 'P0001';
+  END IF;
+  IF NOT p_accept THEN
+    DELETE FROM public.friendly_matches WHERE id = v_match.id;
+    RETURN jsonb_build_object('status', 'declined');
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.friendships AS f
+    WHERE f.status = 'accepted' AND v_user_id IN (f.requester_id, f.addressee_id) AND v_match.challenger_id IN (f.requester_id, f.addressee_id)
+  ) THEN
+    DELETE FROM public.friendly_matches WHERE id = v_match.id;
+    RETURN jsonb_build_object('status', 'unavailable');
+  END IF;
+  SELECT * INTO v_mine FROM public.lineup_teams WHERE id = p_team AND account_id = v_user_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Choisis une de tes équipes.' USING ERRCODE = 'P0001';
+  END IF;
+  v_away := public.matchlight_team_snapshot(v_user_id, v_mine.name, v_mine.formation, v_mine.starters, v_mine.bench);
+  IF NOT coalesce((v_away ->> 'complete')::boolean, false) THEN
+    RAISE EXCEPTION 'Cette équipe n''est pas complète : il faut 11 titulaires, gardien en premier.' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT * INTO v_theirs FROM public.lineup_teams WHERE id = v_match.challenger_team_id;
+  IF FOUND THEN
+    v_home := public.matchlight_team_snapshot(v_match.challenger_id, v_theirs.name, v_theirs.formation, v_theirs.starters, v_theirs.bench);
+  END IF;
+  IF v_home IS NULL OR NOT coalesce((v_home ->> 'complete')::boolean, false) THEN
+    DELETE FROM public.friendly_matches WHERE id = v_match.id;
+    RETURN jsonb_build_object('status', 'unavailable');
+  END IF;
+  UPDATE public.friendly_matches
+  SET status = 'playing', kickoff_at = now(), challenger_lineup = v_home, opponent_lineup = v_away,
+      events = public.matchlight_league_events(v_match.id, v_home, v_away)
+  WHERE id = v_match.id;
+  RETURN public.matchlight_friendly_get(v_match.id);
+END;
+$function$;
+
+-- Take back a challenge I sent that has not been answered yet.
+CREATE OR REPLACE FUNCTION public.matchlight_friendly_cancel(p_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+BEGIN
+  DELETE FROM public.friendly_matches WHERE id = p_id AND challenger_id = v_user_id AND status = 'pending';
+  RETURN jsonb_build_object('ok', true);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_team_snapshot(uuid, text, text, text[], text[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_friendly_finish() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_friendly_get(bigint) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_friendly_list() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_friendly_challenge(uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_friendly_respond(bigint, boolean, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_friendly_cancel(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_friendly_get(bigint) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_friendly_list() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_friendly_challenge(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_friendly_respond(bigint, boolean, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_friendly_cancel(bigint) TO authenticated;

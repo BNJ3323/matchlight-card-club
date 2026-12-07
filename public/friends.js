@@ -11,15 +11,24 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
   const input = dialog.querySelector("#friendsName");
   const feedback = dialog.querySelector("#friendsFeedback");
   const esc = escapeHtml;
+  const friendly = document.querySelector("#friendlyDialog");
+  const friendlyBody = friendly.querySelector("#friendlyBody");
   let data = { friends: [], incoming: [], outgoing: [] };
+  let games = { incoming: [], outgoing: [], live: [], recent: [] };
   let timer = null;
   let busy = false;
+  let clockOffset = 0;
+  let match = null; // the friendly match being watched
+  let matchTimer = null;
+  let matchPoll = null;
+  let matchBusy = false;
+  const now = () => Date.now() + clockOffset;
 
   function setBadge() {
-    const count = data.incoming.length;
+    const count = data.incoming.length + games.incoming.length;
     badge.hidden = count === 0;
     badge.textContent = String(count);
-    button.setAttribute("aria-label", count ? `Amis, ${count} demande${count > 1 ? "s" : ""} en attente` : "Amis");
+    button.setAttribute("aria-label", count ? `Amis, ${count} demande${count > 1 ? "s" : ""} ou défi${count > 1 ? "s" : ""} en attente` : "Amis");
   }
 
   function dot(online) {
@@ -32,10 +41,22 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       <span class="friends-actions"><button type="button" class="primary-button" data-accept="${esc(row.id)}">Accepter</button>
       <button type="button" class="team-clear" data-decline="${esc(row.id)}">Refuser</button></span></li>`);
     const friends = data.friends.map((row) => `<li><span class="friends-name">${dot(row.online)}${esc(row.name)}</span>
-      <span class="friends-actions"><button type="button" class="team-clear" data-remove="${esc(row.id)}" aria-label="Retirer ${esc(row.name)} de mes amis">Retirer</button></span></li>`);
+      <span class="friends-actions"><button type="button" class="primary-button" data-challenge="${esc(row.id)}" data-name="${esc(row.name)}">Défier</button><button type="button" class="team-clear" data-remove="${esc(row.id)}" aria-label="Retirer ${esc(row.name)} de mes amis">Retirer</button></span></li>`);
     const outgoing = data.outgoing.map((row) => `<li><span class="friends-name">${esc(row.name)}</span>
       <span class="friends-actions"><button type="button" class="team-clear" data-remove="${esc(row.id)}" aria-label="Annuler la demande à ${esc(row.name)}">Annuler</button></span></li>`);
-    body.innerHTML = (data.incoming.length ? section(`Demandes reçues (${data.incoming.length})`, incoming, "") : "")
+    const challenges = games.incoming.map((row) => `<li><span class="friends-name">${esc(row.name)} te défie</span>
+      <span class="friends-actions"><button type="button" class="primary-button" data-game-accept="${esc(row.id)}" data-name="${esc(row.name)}">Accepter</button>
+      <button type="button" class="team-clear" data-game-decline="${esc(row.id)}">Refuser</button></span></li>`);
+    const sent = games.outgoing.map((row) => `<li><span class="friends-name">Défi envoyé à ${esc(row.name)}</span>
+      <span class="friends-actions"><button type="button" class="team-clear" data-game-cancel="${esc(row.id)}">Annuler</button></span></li>`);
+    const live = games.live.map((row) => `<li><span class="friends-name"><span class="live-dot"></span>Match contre ${esc(row.name)}</span>
+      <span class="friends-actions"><button type="button" class="primary-button" data-game-open="${esc(row.id)}">Regarder</button></span></li>`);
+    const recent = games.recent.map((row) => `<li><span class="friends-name">${esc(row.name)} <b class="friendly-score is-${row.mine > row.theirs ? "win" : row.mine < row.theirs ? "loss" : "draw"}">${row.mine} - ${row.theirs}</b></span>
+      <span class="friends-actions"><button type="button" class="team-clear" data-game-open="${esc(row.id)}">Voir</button></span></li>`);
+    const rowsGames = [...challenges, ...live, ...sent];
+    body.innerHTML = (rowsGames.length ? section("Matchs amicaux", rowsGames, "") : "")
+      + (games.recent.length ? section("Derniers matchs amicaux", recent, "") : "")
+      + (data.incoming.length ? section(`Demandes reçues (${data.incoming.length})`, incoming, "") : "")
       + section(`Mes amis (${data.friends.length})`, friends, "Pas encore d’ami. Envoie une demande avec son pseudo.")
       + (data.outgoing.length ? section("Demandes envoyées", outgoing, "") : "");
   }
@@ -48,7 +69,13 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
 
   async function refresh({ quiet = false } = {}) {
     try {
-      data = await requestJson("/api/friends");
+      const [friendsData, gamesData] = await Promise.all([
+        requestJson("/api/friends"),
+        requestJson("/api/friendly").catch(() => games)
+      ]);
+      data = friendsData;
+      games = gamesData;
+      if (gamesData.now) clockOffset = Date.parse(gamesData.now) - Date.now();
       setBadge();
       if (dialog.open) render();
     } catch (error) {
@@ -69,6 +96,127 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     }
   }
 
+  // ---- Friendly matches: team picker and live match -------------------------------------
+  function stopMatch() {
+    clearInterval(matchTimer);
+    clearInterval(matchPoll);
+    matchTimer = matchPoll = null;
+    match = null;
+  }
+
+  async function pickTeam(title, confirmLabel, onConfirm) {
+    friendlyBody.innerHTML = `<p class="league-kicker">CHOIX DE L’ÉQUIPE</p><h2>${esc(title)}</h2><p class="league-copy">Chargement…</p>`;
+    if (!friendly.open) friendly.showModal();
+    let teams;
+    try {
+      teams = (await requestJson("/api/teams")).teams;
+    } catch (error) {
+      friendly.close();
+      return setToast(error.message, true);
+    }
+    const ready = (team) => team.starters.filter(Boolean).length === 11;
+    const firstReady = teams.find(ready);
+    friendlyBody.innerHTML = `<p class="league-kicker">CHOIX DE L’ÉQUIPE</p><h2>${esc(title)}</h2>
+      <p class="league-copy">Avec quelle équipe veux-tu jouer ? Ce match amical ne change rien à ta ligue ni à tes cartes.</p>
+      <form id="friendlyTeamForm" class="friendly-teams">
+        ${teams.map((team) => `<label class="friendly-team${ready(team) ? "" : " is-disabled"}">
+          <input type="radio" name="team" value="${esc(team.id)}" ${ready(team) ? "" : "disabled"} ${team === firstReady ? "checked" : ""}>
+          <span>${esc(team.name)}${team.isLeague ? " <small>(ligue)</small>" : ""}</span>
+          <small>${ready(team) ? team.formation : "incomplète"}</small></label>`).join("")}
+        <button type="submit" class="primary-button" ${firstReady ? "" : "disabled"}>${esc(confirmLabel)}</button>
+      </form>`;
+    friendlyBody.querySelector("#friendlyTeamForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const teamId = new FormData(event.target).get("team");
+      if (!teamId || busy) return;
+      busy = true;
+      event.target.querySelector("button").disabled = true;
+      try {
+        await onConfirm(teamId);
+        if (!match) friendly.close();
+        await refresh({ quiet: true });
+      } catch (error) {
+        setToast(error.message, true);
+        event.target.querySelector("button").disabled = false;
+      } finally {
+        busy = false;
+      }
+    });
+  }
+
+  const matchMinute = () => {
+    if (!match?.kickoffAt) return 0;
+    return Math.max(0, Math.min(90, Math.floor((now() - Date.parse(match.kickoffAt)) / 1000)));
+  };
+
+  function lineupList(side) {
+    if (!side?.starters) return "";
+    return `<div><p class="league-kicker">${esc(side.teamName)} · ${esc(side.formation)}</p><ol class="friendly-lineup">${side.starters.filter(Boolean).map((card) =>
+      `<li><span>${esc(card.position)}</span>${esc(card.name)}<b>${card.rating}</b></li>`).join("")}</ol></div>`;
+  }
+
+  function renderMatch() {
+    if (!match) return;
+    const playing = match.status === "playing";
+    const minute = playing ? matchMinute() : 90;
+    const shown = match.events.filter((goal) => goal.minute <= minute);
+    const goals = (side) => shown.filter((goal) => goal.side === side).length;
+    const over = !playing || minute >= 90;
+    const events = shown.length ? `<ol class="league-events" aria-label="Buts du match">${shown.map((goal) => `
+      <li class="league-event is-${esc(goal.side)}"><b>${goal.minute}’</b><span>⚽ ${esc(goal.name)}</span><small>${esc(goal.side === "home" ? match.homeName : match.awayName)}</small></li>`).join("")}</ol>`
+      : `<p class="league-copy">Aucun but pour l’instant.</p>`;
+    friendlyBody.innerHTML = `<article class="league-card league-live" aria-live="polite">
+      <p class="league-kicker">${over ? "MATCH AMICAL · FIN DU MATCH" : `<span class="live-dot"></span> MATCH AMICAL · EN DIRECT`}</p>
+      <p class="league-scoreline league-live-score"><span>${esc(match.homeName)}</span><strong>${goals("home")} - ${goals("away")}</strong><span>${esc(match.awayName)}</span></p>
+      <p class="league-live-clock"><b>${over ? "90’" : `${minute}’`}</b></p>
+      <div class="league-live-bar" role="progressbar" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${minute}"><i style="width:${(minute / 90) * 100}%"></i></div>
+      ${events}
+    </article>
+    <div class="friendly-lineups">${lineupList(match.home)}${lineupList(match.away)}</div>`;
+  }
+
+  async function pollMatch() {
+    if (matchBusy || !match) return;
+    matchBusy = true;
+    try {
+      const result = await requestJson(`/api/friendly/${match.id}`);
+      clockOffset = Date.parse(result.now) - Date.now();
+      match = result;
+      if (result.status !== "playing") {
+        clearInterval(matchTimer);
+        clearInterval(matchPoll);
+        matchTimer = matchPoll = null;
+        refresh({ quiet: true });
+      }
+    } catch {
+      // The next poll tries again.
+    } finally {
+      matchBusy = false;
+    }
+    renderMatch();
+  }
+
+  async function openMatch(id, first) {
+    stopMatch();
+    try {
+      match = first ?? await requestJson(`/api/friendly/${id}`);
+    } catch (error) {
+      return setToast(error.message, true);
+    }
+    clockOffset = Date.parse(match.now) - Date.now();
+    renderMatch();
+    if (!friendly.open) friendly.showModal();
+    if (match.status === "playing") {
+      matchTimer = setInterval(renderMatch, 1000);
+      matchPoll = setInterval(pollMatch, 1500);
+    }
+  }
+
+  friendly.addEventListener("click", (event) => {
+    if (event.target === friendly || event.target.closest("[data-close]")) friendly.close();
+  });
+  friendly.addEventListener("close", stopMatch);
+
   button.addEventListener("click", async () => {
     showFeedback("");
     input.value = "";
@@ -88,6 +236,29 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       await requestJson(`/api/friends/${decline.dataset.decline}/decline`, { method: "POST", body: "{}" });
       setToast("Demande refusée.");
     });
+    const challenge = event.target.closest("[data-challenge]");
+    if (challenge) return pickTeam(`Défier ${challenge.dataset.name}`, "Envoyer le défi", async (teamId) => {
+      await requestJson("/api/friendly/challenge", { method: "POST", body: JSON.stringify({ friendId: challenge.dataset.challenge, teamId }) });
+      setToast(`Défi envoyé à ${challenge.dataset.name}.`);
+    });
+    const gameAccept = event.target.closest("[data-game-accept]");
+    if (gameAccept) return pickTeam(`Match contre ${gameAccept.dataset.name}`, "Accepter et jouer", async (teamId) => {
+      const result = await requestJson(`/api/friendly/${gameAccept.dataset.gameAccept}/accept`, { method: "POST", body: JSON.stringify({ teamId }) });
+      if (result.status === "unavailable") {
+        setToast("Ce défi n’est plus possible : l’équipe de ton ami n’est plus valide.", true);
+      } else {
+        await openMatch(result.id, result);
+      }
+    });
+    const gameDecline = event.target.closest("[data-game-decline]");
+    if (gameDecline) return act(async () => {
+      await requestJson(`/api/friendly/${gameDecline.dataset.gameDecline}/decline`, { method: "POST", body: "{}" });
+      setToast("Défi refusé.");
+    });
+    const gameCancel = event.target.closest("[data-game-cancel]");
+    if (gameCancel) return act(async () => { await requestJson(`/api/friendly/${gameCancel.dataset.gameCancel}`, { method: "DELETE" }); });
+    const gameOpen = event.target.closest("[data-game-open]");
+    if (gameOpen) return openMatch(gameOpen.dataset.gameOpen);
     const remove = event.target.closest("[data-remove]");
     if (remove && window.confirm("Retirer cette personne ?")) {
       act(async () => { await requestJson(`/api/friends/${remove.dataset.remove}`, { method: "DELETE" }); });
@@ -125,7 +296,10 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       clearInterval(timer);
       timer = null;
       data = { friends: [], incoming: [], outgoing: [] };
+      games = { incoming: [], outgoing: [], live: [], recent: [] };
+      stopMatch();
       setBadge();
+      if (friendly.open) friendly.close();
       if (dialog.open) dialog.close();
     }
   };
