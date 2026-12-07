@@ -926,8 +926,9 @@ GRANT EXECUTE ON FUNCTION public.matchlight_save_lineup(text, text[], text[]) TO
 -- Championship ------------------------------------------------------------------
 -- Every new account joins an unlimited waiting queue. As soon as 20 clubs are
 -- waiting, a league is formed: 19 rounds, everyone plays everyone once, 10 matches
--- per round on Saturday and Sunday (Europe/Paris). The first round starts on the
--- Monday after the 20th club arrives. Teams are frozen on Friday 20:00 of each round
+-- per round, two rounds a week: odd rounds on Wednesday, even rounds on Sunday (Europe/Paris).
+-- The first week starts on the Monday after the 20th club arrives. Teams are frozen at 20:00
+-- the evening before each round (Tuesday or Saturday)
 -- (a snapshot of the club's lineup) and the match is simulated at kick-off from the
 -- snapshots. A club without 11 starters (goalkeeper first) forfeits: 0-3.
 -- Everything is lazy: matchlight_league_tick() runs before any league read and before
@@ -1138,7 +1139,7 @@ BEGIN
 
     -- Circle method: 19 rounds, player 1 stays, the others rotate.
     FOR v_round IN 1..19 LOOP
-      v_week := ((v_starts AT TIME ZONE v_tz) + (v_round - 1) * interval '7 days')::date;
+      v_week := ((v_starts AT TIME ZONE v_tz) + ((v_round - 1) / 2) * interval '7 days')::date;
       FOR v_pair IN 1..10 LOOP
         v_a := v_players[v_pair];
         v_b := v_players[21 - v_pair];
@@ -1146,8 +1147,8 @@ BEGIN
         INSERT INTO public.league_matches (league_id, round, home_id, away_id, lock_at, kickoff_at)
         VALUES (
           v_league_id, v_round, v_home, CASE WHEN v_home = v_a THEN v_b ELSE v_a END,
-          ((v_week + 4) + time '20:00') AT TIME ZONE v_tz,
-          ((v_week + CASE WHEN v_pair <= 5 THEN 5 ELSE 6 END) + v_slots[((v_pair - 1) % 5) + 1]) AT TIME ZONE v_tz
+          ((v_week + CASE WHEN v_round % 2 = 1 THEN 1 ELSE 5 END) + time '20:00') AT TIME ZONE v_tz,
+          ((v_week + CASE WHEN v_round % 2 = 1 THEN 2 ELSE 6 END) + v_slots[((v_pair - 1) % 5) + 1]) AT TIME ZONE v_tz
         );
       END LOOP;
       v_players := ARRAY[v_players[1], v_players[20]] || v_players[2:19];

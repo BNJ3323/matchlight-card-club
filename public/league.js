@@ -1,5 +1,5 @@
 // "Ligue" tab: waiting queue, the next match with the opposing team, standings and fixtures.
-// All rules (schedule, freeze on Friday 20:00, simulation) live in the database; this file only displays them.
+// All rules (schedule, freeze the evening before, simulation) live in the database; this file only displays them.
 import { formationSlots } from "/team.js";
 import { kitMarkup } from "./kit.js";
 import { capitalize, formatCountdown, readinessMessage } from "/league-domain.js";
@@ -124,7 +124,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
         <p class="league-kicker">FILE D’ATTENTE</p>
         <p class="league-big"><strong>${queue.size}</strong> / ${required} clubs</p>
         <div class="league-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${required}" aria-valuenow="${Math.min(queue.size, required)}"><span style="width:${percent}%"></span></div>
-        <p class="league-copy">${esc(note)} Dès que ${required} clubs attendent, le championnat est créé : 19 journées, un match par semaine, le samedi ou le dimanche. Il démarre le lundi suivant.</p>
+        <p class="league-copy">${esc(note)} Dès que ${required} clubs attendent, le championnat est créé : 19 journées, deux matchs par semaine, le mercredi et le dimanche. Il démarre le lundi suivant.</p>
         ${data.canJoin ? `<button type="button" class="primary-button" data-action="join">Rejoindre la file <span aria-hidden="true">↗</span></button>` : ""}
       </article>
       <article class="league-card">
@@ -342,7 +342,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     const starts = Date.parse(data.league.startsAt);
     heading.textContent = data.league.status === "finished" ? "Saison terminée." : "Ton championnat.";
     const banner = data.league.status === "active" && starts > now()
-      ? `<p class="league-banner">Le championnat commence le ${esc(dayFormat.format(starts))}. La première journée se joue le week-end suivant ce lundi.</p>`
+      ? `<p class="league-banner">Le championnat commence le ${esc(dayFormat.format(starts))}. La première journée se joue le mercredi suivant ce lundi.</p>`
       : "";
     body.innerHTML = pseudoMarkup() + banner + nextMatchMarkup() + standingsMarkup() + fixturesMarkup() + queueAdminMarkup();
   }
