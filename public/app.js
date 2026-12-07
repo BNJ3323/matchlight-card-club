@@ -8,6 +8,7 @@ import { PACK_TYPES, findPackType } from "/pack-types.js";
 import { createProfileDialog } from "/profile.js";
 import { createFriendsView } from "/friends.js";
 import { createRankingView } from "/ranking.js";
+import { createTradesView } from "/trades-view.js";
 import { createDailyReward } from "/daily.js";
 import { kitMarkup, loadKits } from "/kit.js";
 
@@ -151,6 +152,7 @@ function showAuth(feedback = "", isError = false) {
   elements.logoutButton.hidden = true;
   if (typeof friendsView !== "undefined") friendsView.disable();
   if (typeof rankingView !== "undefined") rankingView.disable();
+  if (typeof tradesView !== "undefined") tradesView.disable();
   elements.authFeedback.textContent = feedback;
   elements.authFeedback.classList.toggle("is-error", isError);
   renderAuthMode();
@@ -170,6 +172,7 @@ async function showGame() {
   if (authEnabled) profileDialog.promptIfNeeded();
   if (authEnabled && friendsEnabled) friendsView.enable();
   if (authEnabled && rankingEnabled) rankingView.enable();
+  if (authEnabled && tradesEnabled) tradesView.enable();
   if (marketWatch && authEnabled) marketView.watchSales();
   if (authEnabled && leagueEnabled) startPresence();
 }
@@ -190,6 +193,7 @@ function startPresence() {
 let teamsEnabled = false;
 let friendsEnabled = false;
 let rankingEnabled = false;
+let tradesEnabled = false;
 let leagueEnabled = false;
 async function startApp() {
   try {
@@ -203,6 +207,11 @@ async function startApp() {
     teamsEnabled = Boolean(config.teams);
     friendsEnabled = Boolean(config.friends);
     rankingEnabled = Boolean(config.ranking);
+    tradesEnabled = Boolean(config.trades);
+    if (tradesEnabled) {
+      document.querySelector("#tradesNav").hidden = false;
+      document.querySelector(".main-nav").classList.add("has-trades");
+    }
     if (config.market) {
       document.querySelector("#marketNav").hidden = false;
       marketWatch = true;
@@ -623,6 +632,7 @@ function showView(name) {
   if (name === "market") marketView.show();
   else marketView.hide();
   if (name === "challenges") challengesView.show();
+  if (name === "trades") tradesView.show();
   if (name === "pack") setCue(0);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -790,6 +800,14 @@ const marketView = createMarketView({
   escapeHtml,
   getCredits: () => clubState.credits,
   onTrade: () => refreshClub({ includeCatalog: false })
+});
+
+const tradesView = createTradesView({
+  requestJson,
+  setToast,
+  escapeHtml,
+  getCollection: () => collectionCards,
+  onTraded: () => refreshClub({ includeCatalog: false })
 });
 
 const challengesView = createChallengesView({
