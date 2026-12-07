@@ -1369,3 +1369,19 @@ button.league-fixture:hover { border-color: var(--line-strong); }
   .challenge-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .challenge-row .market-face { display: none; }
 }
+
+/* Plusieurs équipes */
+.team-roster { display: grid; gap: 12px; padding: 20px clamp(28px, 5vw, 78px) 0; }
+.team-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.team-tab { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px; border: 1px solid var(--line-strong); background: transparent; color: var(--white); font: inherit; cursor: pointer; }
+.team-tab.is-active { background: var(--white); color: #07101f; }
+.team-tab-league { padding: 2px 6px; background: var(--cobalt); color: #fff; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.team-roster-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.team-league { border-color: var(--cobalt); background: var(--cobalt); }
+.team-name-dialog { padding: 24px; border: 1px solid var(--line-strong); background: #0a1020; color: var(--white); width: min(92vw, 380px); }
+.team-name-dialog::backdrop { background: rgba(0, 0, 0, .6); }
+.team-name-dialog form { display: grid; gap: 14px; }
+.team-name-dialog h2 { margin: 0; }
+.team-name-dialog input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); background: rgba(255,255,255,.04); color: var(--white); font: inherit; }
+.team-name-actions { display: flex; gap: 8px; justify-content: flex-end; }
+@media (max-width: 860px) { .team-roster { padding: 14px 20px 0; } }
