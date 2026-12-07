@@ -472,6 +472,11 @@ export function createSupabaseApiHandler({
       return handleFriends(request, response, url, accessToken);
     }
 
+    if (request.method === "GET" && url.pathname === "/api/ranking") {
+      const scope = url.searchParams.get("scope") === "friends" ? "friends" : "all";
+      return sendJson(response, 200, await rpc("matchlight_ranking", { p_scope: scope }, { accessToken }));
+    }
+
     if (url.pathname === "/api/friendly" || url.pathname.startsWith("/api/friendly/")) {
       return handleFriendly(request, response, url, accessToken);
     }
