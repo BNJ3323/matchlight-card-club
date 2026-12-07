@@ -53,11 +53,9 @@ const elements = {
   authSwitch: document.querySelector("#authSwitch"),
   logoutButton: document.querySelector("#logoutButton"),
   creditCount: document.querySelector("#creditCount"),
-  collectionCount: document.querySelector("#collectionCount"),
   collectionNavCount: document.querySelector("#collectionNavCount"),
   packShop: document.querySelector("#packShop"),
   packScene: document.querySelector(".stage-scene"),
-  packObject: document.querySelector("#packObject"),
   currentCue: document.querySelector("#currentCue"),
   cueProgress: document.querySelector("#cueProgress"),
   cueStops: [...document.querySelectorAll(".cue-stops li")],
@@ -268,7 +266,6 @@ function renderFreePackNote() {
 function renderState() {
   renderFreePackNote();
   elements.creditCount.textContent = clubState.credits.toLocaleString("fr-FR");
-  elements.collectionCount.textContent = String(clubState.collectionCount).padStart(2, "0");
   elements.collectionNavCount.textContent = `${clubState.collectionCount.toLocaleString("fr-FR")} ${clubState.collectionCount > 1 ? "joueurs" : "joueur"}`;
   elements.collectionTotal.textContent = clubState.collectionCount.toLocaleString("fr-FR");
   const dailyPacksLimit = clubState.dailyPacksLimit ?? DAILY_PACK_LIMIT;
@@ -558,7 +555,6 @@ async function openPack(source, packId = "standard") {
     const revealedCards = result.cards;
     const bestRarity = revealedCards[revealedCards.length - 1]?.rarity || "COMMON";
     elements.packScene.dataset.packRarity = bestRarity;
-    elements.packObject.setAttribute("aria-label", `Pack ouvert, meilleure rareté : ${RARITY_LABELS[bestRarity] || bestRarity}`);
     elements.packIdLabel.textContent = result.packId.slice(0, 8).toUpperCase();
     elements.revealedCards.innerHTML = revealedCards.map((card, index) => cardMarkup(card, index, true)).join("");
     let refreshError;
@@ -590,7 +586,6 @@ async function openPack(source, packId = "standard") {
   } catch (error) {
     elements.packScene.classList.remove("has-reveal");
     elements.packScene.dataset.packRarity = "COMMON";
-    elements.packObject.setAttribute("aria-label", "Pack de cartes encore fermé");
     elements.revealSection.hidden = true;
     elements.revealedCards.innerHTML = "";
     setCue(0);
