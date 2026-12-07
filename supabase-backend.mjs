@@ -97,6 +97,33 @@ export function createSupabaseApiHandler({
     return name;
   };
 
+  // Friends: ask by pseudo, accept or decline, remove.
+  async function handleFriends(request, response, url, accessToken) {
+    if (request.method === "GET" && url.pathname === "/api/friends") {
+      return sendJson(response, 200, await rpc("matchlight_friends", {}, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/friends/request") {
+      const payload = await readJson(request);
+      const name = typeof payload?.name === "string" ? payload.name.trim() : "";
+      if (name.length < 3 || name.length > 20) {
+        throw Object.assign(new Error("Entre le pseudo complet du joueur (3 à 20 caractères)."), { status: 400 });
+      }
+      return sendJson(response, 201, await rpc("matchlight_friend_request", { p_name: name }, { accessToken }));
+    }
+    const match = url.pathname.match(/^\/api\/friends\/([^/]+)(?:\/(accept|decline))?$/);
+    if (!match || !UUID.test(match[1])) {
+      return sendJson(response, 404, { error: "Route API introuvable." });
+    }
+    const [, id, action] = match;
+    if (request.method === "POST" && action) {
+      return sendJson(response, 200, await rpc("matchlight_friend_respond", { p_id: id, p_accept: action === "accept" }, { accessToken }));
+    }
+    if (request.method === "DELETE" && !action) {
+      return sendJson(response, 200, await rpc("matchlight_friend_remove", { p_id: id }, { accessToken }));
+    }
+    return sendJson(response, 404, { error: "Route API introuvable." });
+  }
+
   // Several named teams per club; the one flagged for the league is what the championship plays.
   async function handleTeams(request, response, url, accessToken) {
     if (request.method === "GET" && url.pathname === "/api/teams") {
@@ -404,6 +431,10 @@ export function createSupabaseApiHandler({
         p_bench: lineup.bench
       }, { accessToken });
       return sendJson(response, 200, saved);
+    }
+
+    if (url.pathname === "/api/friends" || url.pathname.startsWith("/api/friends/")) {
+      return handleFriends(request, response, url, accessToken);
     }
 
     if (url.pathname === "/api/teams" || url.pathname.startsWith("/api/teams/")) {

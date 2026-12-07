@@ -6,6 +6,7 @@ import { createChallengesView } from "/challenges-view.js";
 import { createPackRitual } from "/ritual.js";
 import { PACK_TYPES, findPackType } from "/pack-types.js";
 import { createProfileDialog } from "/profile.js";
+import { createFriendsView } from "/friends.js";
 import { createDailyReward } from "/daily.js";
 import { kitMarkup, loadKits } from "/kit.js";
 
@@ -149,6 +150,7 @@ function showAuth(feedback = "", isError = false) {
   elements.gameApp.hidden = true;
   elements.authView.hidden = false;
   elements.logoutButton.hidden = true;
+  if (typeof friendsView !== "undefined") friendsView.disable();
   elements.authFeedback.textContent = feedback;
   elements.authFeedback.classList.toggle("is-error", isError);
   renderAuthMode();
@@ -166,6 +168,7 @@ async function showGame() {
   }
   await dailyReward.promptIfNeeded();
   if (authEnabled) profileDialog.promptIfNeeded();
+  if (authEnabled && friendsEnabled) friendsView.enable();
   if (marketWatch && authEnabled) marketView.watchSales();
   if (authEnabled && leagueEnabled) startPresence();
 }
@@ -184,6 +187,7 @@ function startPresence() {
 }
 
 let teamsEnabled = false;
+let friendsEnabled = false;
 let leagueEnabled = false;
 async function startApp() {
   try {
@@ -195,6 +199,7 @@ async function startApp() {
       document.querySelector(".main-nav").classList.add("has-league");
     }
     teamsEnabled = Boolean(config.teams);
+    friendsEnabled = Boolean(config.friends);
     if (config.market) {
       document.querySelector("#marketNav").hidden = false;
       marketWatch = true;
@@ -768,6 +773,7 @@ const profileDialog = createProfileDialog({
   escapeHtml,
   onChange: () => { if (!document.querySelector("#leagueView").hidden) leagueView.show(); }
 });
+const friendsView = createFriendsView({ requestJson, setToast, escapeHtml });
 const leagueView = createLeagueView({
   profile: profileDialog,
   requestJson,
