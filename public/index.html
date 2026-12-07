@@ -178,6 +178,27 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               </div>
             </div>
 
+            <section class="club-board" id="clubBoard" aria-labelledby="clubBoardHeading" hidden>
+              <div class="section-heading">
+                <div>
+                  <p class="section-overline">TON CLUB</p>
+                  <h2 id="clubBoardHeading">Où tu en es.</h2>
+                </div>
+              </div>
+              <div class="club-tiles" id="clubTiles"></div>
+              <div class="club-ranking">
+                <div class="club-ranking-head">
+                  <h3>Classement des clubs</h3>
+                  <div class="club-tabs" role="tablist" aria-label="Portée du classement">
+                    <button type="button" role="tab" id="rankAllTab" aria-selected="true" data-scope="all">Tous</button>
+                    <button type="button" role="tab" id="rankFriendsTab" aria-selected="false" data-scope="friends">Mes amis</button>
+                  </div>
+                </div>
+                <p class="league-copy" id="rankNote">Note de club : total des 18 meilleures cartes, une par joueur.</p>
+                <ol class="club-rows" id="clubRows" aria-live="polite"></ol>
+              </div>
+            </section>
+
             <section class="pack-shop" aria-labelledby="packShopHeading">
               <div class="section-heading">
                 <div>

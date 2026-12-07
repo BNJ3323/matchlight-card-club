@@ -3135,3 +3135,86 @@ GRANT EXECUTE ON FUNCTION public.matchlight_friendly_list() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_friendly_challenge(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_friendly_respond(bigint, boolean, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_friendly_cancel(bigint) TO authenticated;
+
+-- Club ranking ----------------------------------------------------------------------
+-- "Note de club" = sum of the ratings of the 18 best cards, one card per player (a full squad:
+-- 11 starters and 7 substitutes). Only players with a chosen pseudo are listed, plus me. The
+-- scope is every club ('all') or me and my friends ('friends'). The reply also carries my own
+-- collection figures for the stats tiles.
+CREATE OR REPLACE FUNCTION public.matchlight_ranking(p_scope text DEFAULT 'all')
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_rows jsonb;
+  v_me jsonb;
+  v_stats jsonb;
+BEGIN
+  IF p_scope NOT IN ('all', 'friends') THEN
+    RAISE EXCEPTION 'Classement inconnu.' USING ERRCODE = '22023';
+  END IF;
+
+  WITH scope AS (
+    SELECT a.id, a.name, a.last_seen_at
+    FROM public.accounts AS a
+    WHERE (p_scope = 'all' AND (a.id = v_user_id OR (a.name_confirmed AND EXISTS (SELECT 1 FROM public.collection_cards AS k WHERE k.account_id = a.id))))
+       OR (p_scope = 'friends' AND (a.id = v_user_id OR EXISTS (
+         SELECT 1 FROM public.friendships AS f
+         WHERE f.status = 'accepted' AND v_user_id IN (f.requester_id, f.addressee_id) AND a.id IN (f.requester_id, f.addressee_id))))
+  ), best AS (
+    SELECT s.id AS account_id, c.player_id, max(c.rating) AS rating
+    FROM scope AS s
+    JOIN public.collection_cards AS cc ON cc.account_id = s.id
+    JOIN public.cards AS c ON c.id = cc.card_id
+    GROUP BY s.id, c.player_id
+  ), ranked AS (
+    SELECT b.account_id, b.rating, row_number() OVER (PARTITION BY b.account_id ORDER BY b.rating DESC, b.player_id) AS n
+    FROM best AS b
+  ), totals AS (
+    SELECT s.id, s.name, s.last_seen_at,
+      coalesce(sum(r.rating) FILTER (WHERE r.n <= 18), 0)::integer AS score,
+      coalesce(max(r.rating), 0)::integer AS best_rating,
+      (SELECT count(*) FROM public.collection_cards AS x WHERE x.account_id = s.id)::integer AS cards
+    FROM scope AS s
+    LEFT JOIN ranked AS r ON r.account_id = s.id
+    GROUP BY s.id, s.name, s.last_seen_at
+  ), placed AS (
+    SELECT t.*, rank() OVER (ORDER BY t.score DESC, t.cards DESC) AS place
+    FROM totals AS t
+  )
+  SELECT
+    coalesce(jsonb_agg(jsonb_build_object(
+      'rank', p.place, 'name', p.name, 'score', p.score, 'cards', p.cards, 'best', p.best_rating,
+      'isMe', p.id = v_user_id,
+      'online', coalesce(p.last_seen_at > now() - interval '2 minutes', false)
+    ) ORDER BY p.place, lower(p.name)) FILTER (WHERE p.place <= 20 OR p.id = v_user_id), '[]'::jsonb),
+    (SELECT jsonb_build_object('rank', q.place, 'of', (SELECT count(*) FROM placed), 'score', q.score)
+     FROM placed AS q WHERE q.id = v_user_id)
+  INTO v_rows, v_me
+  FROM placed AS p;
+
+  SELECT jsonb_build_object(
+    'cards', (SELECT count(*) FROM public.collection_cards WHERE account_id = v_user_id),
+    'unique', (SELECT count(DISTINCT card_id) FROM public.collection_cards WHERE account_id = v_user_id),
+    'catalogue', (SELECT count(*) FROM public.cards),
+    'players', (SELECT count(DISTINCT c.player_id) FROM public.collection_cards AS cc JOIN public.cards AS c ON c.id = cc.card_id WHERE cc.account_id = v_user_id),
+    'byRarity', coalesce((
+      SELECT jsonb_object_agg(x.rarity, x.n) FROM (
+        SELECT c.rarity, count(*) AS n FROM public.collection_cards AS cc JOIN public.cards AS c ON c.id = cc.card_id
+        WHERE cc.account_id = v_user_id GROUP BY c.rarity) AS x), '{}'::jsonb),
+    'bestCard', (
+      SELECT jsonb_build_object('name', p.name, 'rating', c.rating, 'rarity', c.rarity, 'club', cl.name)
+      FROM public.collection_cards AS cc JOIN public.cards AS c ON c.id = cc.card_id
+      JOIN public.players AS p ON p.id = c.player_id JOIN public.clubs AS cl ON cl.id = c.club_id
+      WHERE cc.account_id = v_user_id ORDER BY c.rating DESC, p.name LIMIT 1)
+  ) INTO v_stats;
+
+  RETURN jsonb_build_object('scope', p_scope, 'rows', v_rows, 'me', v_me, 'stats', v_stats);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_ranking(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_ranking(text) TO authenticated;

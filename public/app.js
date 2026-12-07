@@ -7,6 +7,7 @@ import { createPackRitual } from "/ritual.js";
 import { PACK_TYPES, findPackType } from "/pack-types.js";
 import { createProfileDialog } from "/profile.js";
 import { createFriendsView } from "/friends.js";
+import { createRankingView } from "/ranking.js";
 import { createDailyReward } from "/daily.js";
 import { kitMarkup, loadKits } from "/kit.js";
 
@@ -151,6 +152,7 @@ function showAuth(feedback = "", isError = false) {
   elements.authView.hidden = false;
   elements.logoutButton.hidden = true;
   if (typeof friendsView !== "undefined") friendsView.disable();
+  if (typeof rankingView !== "undefined") rankingView.disable();
   elements.authFeedback.textContent = feedback;
   elements.authFeedback.classList.toggle("is-error", isError);
   renderAuthMode();
@@ -169,6 +171,7 @@ async function showGame() {
   await dailyReward.promptIfNeeded();
   if (authEnabled) profileDialog.promptIfNeeded();
   if (authEnabled && friendsEnabled) friendsView.enable();
+  if (authEnabled && rankingEnabled) rankingView.enable();
   if (marketWatch && authEnabled) marketView.watchSales();
   if (authEnabled && leagueEnabled) startPresence();
 }
@@ -188,6 +191,7 @@ function startPresence() {
 
 let teamsEnabled = false;
 let friendsEnabled = false;
+let rankingEnabled = false;
 let leagueEnabled = false;
 async function startApp() {
   try {
@@ -200,6 +204,7 @@ async function startApp() {
     }
     teamsEnabled = Boolean(config.teams);
     friendsEnabled = Boolean(config.friends);
+    rankingEnabled = Boolean(config.ranking);
     if (config.market) {
       document.querySelector("#marketNav").hidden = false;
       marketWatch = true;
@@ -499,6 +504,7 @@ async function refreshClub({ includeCatalog = true } = {}) {
     const ownedCounts = new Map(collectionCards.map((card) => [card.id, card.ownedCount]));
     for (const card of catalogCards) card.ownedCount = ownedCounts.get(card.id) || 0;
   }
+  if (rankingEnabled) rankingView.refresh();
 }
 
 function setCue(index) {
@@ -774,6 +780,7 @@ const profileDialog = createProfileDialog({
   onChange: () => { if (!document.querySelector("#leagueView").hidden) leagueView.show(); }
 });
 const friendsView = createFriendsView({ requestJson, setToast, escapeHtml });
+const rankingView = createRankingView({ requestJson, escapeHtml });
 const leagueView = createLeagueView({
   profile: profileDialog,
   requestJson,
