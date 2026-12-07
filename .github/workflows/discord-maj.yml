@@ -10,9 +10,35 @@ jobs:
     # Uniquement les PR fusionnées (pas celles fermées sans être acceptées)
     if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Le site expose le commit qu'il sert (/api/version, RENDER_GIT_COMMIT). On attend que ce
+      # commit soit celui de la PR fusionnée ou un commit plus récent : la mise à jour est alors en ligne.
       - name: Attendre que Render ait mis la mise à jour en ligne
-        run: sleep 240   # 4 minutes ; augmentez si vos déploiements Render sont plus longs
+        env:
+          SITE: https://matchlight.onrender.com
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          for i in $(seq 1 90); do   # 90 x 20 s = 30 minutes au maximum
+            live=$(curl -sS --max-time 20 "$SITE/api/version" 2>/dev/null | sed -n 's/.*"commit":"\([0-9a-f]\{7,40\}\)".*/\1/p')
+            if [ -n "$live" ]; then
+              git fetch --quiet origin main || true
+              if [ "$live" = "$MERGE_SHA" ] || git merge-base --is-ancestor "$MERGE_SHA" "$live" 2>/dev/null; then
+                echo "En ligne : $live"
+                exit 0
+              fi
+              echo "Render sert encore $live, on attend $MERGE_SHA…"
+            else
+              echo "Version indisponible pour l'instant, on attend…"
+            fi
+            sleep 20
+          done
+          echo "La mise à jour n'est pas en ligne après 30 minutes : pas d'annonce." >&2
+          exit 1
 
       - name: Publier dans Discord
         env:

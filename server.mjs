@@ -782,6 +782,11 @@ export function createAppServer({
           onAlert("cross-origin-write", url.pathname, { ...describeRequest(request), origine: request.headers.origin });
           return sendJson(response, 403, { error: "Requête refusée : origine inconnue." });
         }
+        // The commit Render is serving: the GitHub workflow polls it to announce an update once it is live.
+        if (request.method === "GET" && url.pathname === "/api/version") {
+          response.setHeader("Cache-Control", "no-store");
+          return sendJson(response, 200, { commit: env.RENDER_GIT_COMMIT || null });
+        }
         if (request.method === "GET" && url.pathname === "/api/auth/config") {
           return sendJson(response, 200, {
             enabled: Boolean(supabaseConfig),
