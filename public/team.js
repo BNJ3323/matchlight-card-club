@@ -109,7 +109,7 @@ export function autoLineup(cards, formation) {
   return { formation, starters, bench };
 }
 
-export function createTeamView({ requestJson, setToast, getCards, escapeHtml }) {
+export function createTeamView({ requestJson, setToast, getCards, escapeHtml, isTeamsEnabled = () => false }) {
   const root = document.querySelector("#teamView");
   const formationSelect = root.querySelector("#teamFormation");
   const pitch = root.querySelector("#teamPitch");
@@ -126,11 +126,26 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml }) 
   const pickerList = root.querySelector("#teamPickerList");
   const pickerRemove = root.querySelector("#teamPickerRemove");
   const pickerClose = root.querySelector("#teamPickerClose");
+  const rosterEl = root.querySelector("#teamRoster");
+  const teamTabs = root.querySelector("#teamTabs");
+  const leagueButton = root.querySelector("#teamLeague");
+  const renameButton = root.querySelector("#teamRename");
+  const copyButton = root.querySelector("#teamCopy");
+  const deleteButton = root.querySelector("#teamDelete");
+  const newButton = root.querySelector("#teamNew");
+  const nameDialog = root.querySelector("#teamNameDialog");
+  const nameForm = root.querySelector("#teamNameForm");
+  const nameInput = root.querySelector("#teamNameInput");
+  const nameTitle = root.querySelector("#teamNameTitle");
+  const heading = root.querySelector("#teamHeading");
 
   let lineup = emptyLineup();
   let target = null;
   let saving = Promise.resolve();
   let loaded = false;
+  let teams = [];
+  let currentId = null;
+  let nameMode = null;
 
   function emptyLineup() {
     return { formation: FORMATION_ORDER[0], starters: Array(STARTERS).fill(null), bench: Array(BENCH).fill(null) };
@@ -161,6 +176,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml }) 
   }
 
   function render() {
+    renderRoster();
     const cards = cardsById();
     const slots = formationSlots(lineup.formation);
     formationSelect.value = lineup.formation;
@@ -190,11 +206,16 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml }) 
 
   // Saves are queued so quick successive edits reach the server in order.
   function persist() {
-    const snapshot = JSON.parse(JSON.stringify(lineup));
+    const snapshot = { id: currentId, lineup: JSON.parse(JSON.stringify(lineup)) };
     setStatus("Enregistrement…");
     saving = saving.then(async () => {
       try {
-        await requestJson("/api/lineup", { method: "PUT", body: JSON.stringify(snapshot) });
+        if (teamsOn()) {
+          const saved = await requestJson(`/api/teams/${snapshot.id}`, { method: "PUT", body: JSON.stringify(snapshot.lineup) });
+          teams = teams.map((team) => (team.id === saved.id ? saved : team));
+        } else {
+          await requestJson("/api/lineup", { method: "PUT", body: JSON.stringify(snapshot.lineup) });
+        }
         setStatus("Équipe enregistrée.");
       } catch (error) {
         setStatus(error.message, true);
@@ -205,12 +226,42 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml }) 
     });
   }
 
+  const teamsOn = () => isTeamsEnabled();
+  const currentTeam = () => teams.find((team) => team.id === currentId) || null;
+
+  function adopt(saved) {
+    const known = new Set(getCards().map((card) => card.id));
+    const clean = (ids) => ids.map((id) => (known.has(id) ? id : null));
+    lineup = { formation: saved.formation, starters: clean(saved.starters), bench: clean(saved.bench) };
+  }
+
+  function renderRoster() {
+    rosterEl.hidden = !teamsOn();
+    if (!teamsOn()) return;
+    const team = currentTeam();
+    teamTabs.innerHTML = teams.map((item) => `<button type="button" class="team-tab${item.id === currentId ? " is-active" : ""}" data-team="${escapeHtml(item.id)}" aria-pressed="${item.id === currentId}">
+      <span>${escapeHtml(item.name)}</span>${item.isLeague ? '<b class="team-tab-league">Ligue</b>' : ""}</button>`).join("");
+    newButton.disabled = teams.length >= 10;
+    leagueButton.hidden = !team || team.isLeague;
+    leagueButton.textContent = "Utiliser pour la ligue";
+    renameButton.disabled = !team;
+    copyButton.disabled = !team || teams.length >= 10;
+    deleteButton.disabled = !team || team.isLeague;
+    deleteButton.title = team?.isLeague ? "Choisis une autre équipe pour la ligue avant de supprimer celle-ci." : "";
+    heading.textContent = team ? `${team.name}.` : "Ton onze de départ.";
+  }
+
   async function loadSaved() {
     try {
-      const saved = await requestJson("/api/lineup");
-      const known = new Set(getCards().map((card) => card.id));
-      const clean = (ids) => ids.map((id) => (known.has(id) ? id : null));
-      lineup = { formation: saved.formation, starters: clean(saved.starters), bench: clean(saved.bench) };
+      if (teamsOn()) {
+        let list = (await requestJson("/api/teams")).teams;
+        if (list.length === 0) list = [await requestJson("/api/teams", { method: "POST", body: JSON.stringify({ name: "Mon équipe" }) })];
+        teams = list;
+        if (!teams.some((team) => team.id === currentId)) currentId = (teams.find((team) => team.isLeague) || teams[0]).id;
+        adopt(currentTeam());
+      } else {
+        adopt(await requestJson("/api/lineup"));
+      }
       loaded = true;
       render();
       return true;
@@ -317,6 +368,75 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml }) 
   });
   clearButton.addEventListener("click", () => update({ ...emptyLineup(), formation: lineup.formation }));
 
+  async function teamAction(task) {
+    try {
+      await saving;
+      await task();
+    } catch (error) {
+      setToast(error.message, true);
+    }
+  }
+
+  teamTabs.addEventListener("click", (event) => {
+    const tab = event.target.closest("[data-team]");
+    if (!tab || tab.dataset.team === currentId) return;
+    teamAction(async () => {
+      currentId = tab.dataset.team;
+      adopt(currentTeam());
+      setStatus("");
+      render();
+    });
+  });
+  leagueButton.addEventListener("click", () => teamAction(async () => {
+    const saved = await requestJson(`/api/teams/${currentId}/league`, { method: "POST" });
+    teams = teams.map((team) => ({ ...team, isLeague: team.id === saved.id }));
+    render();
+    setToast(`« ${saved.name} » jouera ta ligue.`);
+  }));
+  deleteButton.addEventListener("click", () => teamAction(async () => {
+    const team = currentTeam();
+    if (!team || !window.confirm(`Supprimer l’équipe « ${team.name} » ?`)) return;
+    await requestJson(`/api/teams/${team.id}`, { method: "DELETE" });
+    teams = teams.filter((item) => item.id !== team.id);
+    currentId = (teams.find((item) => item.isLeague) || teams[0]).id;
+    adopt(currentTeam());
+    render();
+    setToast("Équipe supprimée.");
+  }));
+
+  function openNameDialog(mode) {
+    nameMode = mode;
+    nameTitle.textContent = mode === "rename" ? "Renommer l’équipe" : mode === "copy" ? "Dupliquer l’équipe" : "Nouvelle équipe";
+    nameInput.value = mode === "rename" ? currentTeam().name : mode === "copy" ? `${currentTeam().name} 2`.slice(0, 30) : `Équipe ${teams.length + 1}`;
+    nameDialog.showModal();
+    nameInput.select();
+  }
+  newButton.addEventListener("click", () => openNameDialog("new"));
+  renameButton.addEventListener("click", () => openNameDialog("rename"));
+  copyButton.addEventListener("click", () => openNameDialog("copy"));
+  root.querySelector("#teamNameCancel").addEventListener("click", () => nameDialog.close());
+  nameForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const name = nameInput.value.trim();
+    if (!name) return;
+    const mode = nameMode;
+    nameDialog.close();
+    teamAction(async () => {
+      if (mode === "rename") {
+        const saved = await requestJson(`/api/teams/${currentId}/rename`, { method: "POST", body: JSON.stringify({ name }) });
+        teams = teams.map((team) => (team.id === saved.id ? saved : team));
+      } else {
+        const body = mode === "copy" ? { name, copyFrom: currentId } : { name };
+        const created = await requestJson("/api/teams", { method: "POST", body: JSON.stringify(body) });
+        teams = [...teams, created];
+        currentId = created.id;
+        adopt(created);
+        setToast(`Équipe « ${created.name} » créée.`);
+      }
+      render();
+    });
+  });
+
   formationSelect.innerHTML = FORMATION_ORDER.map((name) => `<option value="${name}">${name}</option>`).join("");
   pickerGroup.innerHTML = `<option value="">Tous les postes</option>${Object.entries(GROUP_LABELS)
     .map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}`;
@@ -330,6 +450,8 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml }) 
     },
     reset() {
       loaded = false;
+      teams = [];
+      currentId = null;
       lineup = emptyLineup();
     }
   };

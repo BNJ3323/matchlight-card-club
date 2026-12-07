@@ -88,6 +88,53 @@ export function createSupabaseApiHandler({
     adminEmail && user?.email?.toLowerCase() === adminEmail && (user.email_confirmed_at || user.confirmed_at)
   );
 
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const teamName = (value) => {
+    const name = typeof value === "string" ? value.trim() : "";
+    if (name.length < 1 || name.length > 30) {
+      throw Object.assign(new Error("Le nom de l’équipe doit faire de 1 à 30 caractères."), { status: 400 });
+    }
+    return name;
+  };
+
+  // Several named teams per club; the one flagged for the league is what the championship plays.
+  async function handleTeams(request, response, url, accessToken) {
+    if (request.method === "GET" && url.pathname === "/api/teams") {
+      return sendJson(response, 200, { teams: await rpc("matchlight_teams", {}, { accessToken }) });
+    }
+    if (request.method === "POST" && url.pathname === "/api/teams") {
+      const payload = await readJson(request);
+      const copyFrom = payload?.copyFrom ?? null;
+      if (copyFrom !== null && !(typeof copyFrom === "string" && UUID.test(copyFrom))) {
+        throw Object.assign(new Error("Équipe à copier invalide."), { status: 400 });
+      }
+      const team = await rpc("matchlight_team_create", { p_name: teamName(payload?.name), p_copy: copyFrom }, { accessToken });
+      return sendJson(response, 201, team);
+    }
+    const match = url.pathname.match(/^\/api\/teams\/([^/]+)(?:\/(rename|league))?$/);
+    if (!match || !UUID.test(match[1])) {
+      return sendJson(response, 404, { error: "Route API introuvable." });
+    }
+    const [, id, action] = match;
+    if (request.method === "PUT" && !action) {
+      const lineup = normalizeLineup(await readJson(request));
+      return sendJson(response, 200, await rpc("matchlight_team_save", {
+        p_id: id, p_formation: lineup.formation, p_starters: lineup.starters, p_bench: lineup.bench
+      }, { accessToken }));
+    }
+    if (request.method === "DELETE" && !action) {
+      return sendJson(response, 200, await rpc("matchlight_team_delete", { p_id: id }, { accessToken }));
+    }
+    if (request.method === "POST" && action === "rename") {
+      const payload = await readJson(request);
+      return sendJson(response, 200, await rpc("matchlight_team_rename", { p_id: id, p_name: teamName(payload?.name) }, { accessToken }));
+    }
+    if (request.method === "POST" && action === "league") {
+      return sendJson(response, 200, await rpc("matchlight_team_use_league", { p_id: id }, { accessToken }));
+    }
+    return sendJson(response, 404, { error: "Route API introuvable." });
+  }
+
   async function handleLeague(request, response, url, accessToken) {
     if (request.method === "GET" && url.pathname === "/api/league") {
       return sendJson(response, 200, await rpc("matchlight_league_overview", {}, { accessToken }));
@@ -354,6 +401,10 @@ export function createSupabaseApiHandler({
         p_bench: lineup.bench
       }, { accessToken });
       return sendJson(response, 200, saved);
+    }
+
+    if (url.pathname === "/api/teams" || url.pathname.startsWith("/api/teams/")) {
+      return handleTeams(request, response, url, accessToken);
     }
 
     if (url.pathname === "/api/league" || url.pathname.startsWith("/api/league/")) {

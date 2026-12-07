@@ -786,7 +786,8 @@ export function createAppServer({
           return sendJson(response, 200, {
             enabled: Boolean(supabaseConfig),
             championship: Boolean(supabaseConfig),
-            market: Boolean(supabaseConfig)
+            market: Boolean(supabaseConfig),
+            teams: Boolean(supabaseConfig)
           });
         }
         if (auth) {

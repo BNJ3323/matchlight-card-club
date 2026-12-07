@@ -2209,3 +2209,314 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.matchlight_challenge_submit(text, text[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_challenge_submit(text, text[]) TO authenticated;
+
+-- Several named teams per club ------------------------------------------------
+-- lineup_teams stores every saved team sheet. The one flagged is_league is mirrored into
+-- `lineups`, which stays the single source the championship, the market and the challenges read.
+CREATE TABLE IF NOT EXISTS lineup_teams (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 30),
+  formation text NOT NULL CHECK (formation IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2')),
+  starters text[] NOT NULL CHECK (cardinality(starters) = 11),
+  bench text[] NOT NULL CHECK (cardinality(bench) = 7),
+  is_league boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS lineup_teams_account_idx ON lineup_teams (account_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS lineup_teams_one_league_idx ON lineup_teams (account_id) WHERE is_league;
+ALTER TABLE lineup_teams ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE lineup_teams FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_team_json(p_team public.lineup_teams)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT jsonb_build_object(
+    'id', p_team.id, 'name', p_team.name, 'formation', p_team.formation,
+    'starters', to_jsonb(p_team.starters), 'bench', to_jsonb(p_team.bench), 'isLeague', p_team.is_league
+  );
+$function$;
+
+-- Shared checks for a team sheet: shape, ownership, one card per slot, one slot per player.
+CREATE OR REPLACE FUNCTION public.matchlight_validate_team(p_user uuid, p_formation text, p_starters text[], p_bench text[])
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_ids text[];
+  v_distinct integer;
+  v_owned integer;
+  v_players integer;
+BEGIN
+  IF p_formation IS NULL OR p_formation NOT IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2') THEN
+    RAISE EXCEPTION 'Formation inconnue.' USING ERRCODE = '22023';
+  END IF;
+  IF cardinality(p_starters) IS DISTINCT FROM 11 OR cardinality(p_bench) IS DISTINCT FROM 7 THEN
+    RAISE EXCEPTION 'Il faut 11 titulaires et 7 remplaçants.' USING ERRCODE = '22023';
+  END IF;
+  v_ids := ARRAY(SELECT x FROM unnest(p_starters || p_bench) AS x WHERE x IS NOT NULL);
+  SELECT count(DISTINCT x) INTO v_distinct FROM unnest(v_ids) AS x;
+  IF v_distinct <> cardinality(v_ids) THEN
+    RAISE EXCEPTION 'Une carte ne peut occuper qu''un seul emplacement.' USING ERRCODE = '22023';
+  END IF;
+  SELECT count(*), count(DISTINCT c.player_id) INTO v_owned, v_players
+  FROM public.cards AS c
+  WHERE c.id = ANY (v_ids)
+    AND EXISTS (SELECT 1 FROM public.collection_cards AS cc WHERE cc.card_id = c.id AND cc.account_id = p_user);
+  IF v_owned <> cardinality(v_ids) THEN
+    RAISE EXCEPTION 'Tu ne possèdes pas toutes ces cartes.' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_players <> v_owned THEN
+    RAISE EXCEPTION 'Un joueur ne peut apparaître qu''une fois dans l''équipe.' USING ERRCODE = 'P0001';
+  END IF;
+END;
+$function$;
+
+-- The league team cannot change while one of its matches is frozen.
+CREATE OR REPLACE FUNCTION public.matchlight_assert_team_unlocked(p_user uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+BEGIN
+  PERFORM public.matchlight_league_tick();
+  IF EXISTS (
+    SELECT 1 FROM public.league_matches AS m
+    WHERE m.status = 'locked' AND (m.home_id = p_user OR m.away_id = p_user)
+  ) THEN
+    RAISE EXCEPTION 'Ton équipe de ligue est verrouillée jusqu''à ton prochain match.' USING ERRCODE = 'P0001';
+  END IF;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_mirror_league_team(p_team public.lineup_teams)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+  INSERT INTO public.lineups (account_id, formation, starters, bench, updated_at)
+  VALUES (p_team.account_id, p_team.formation, p_team.starters, p_team.bench, now())
+  ON CONFLICT (account_id) DO UPDATE SET
+    formation = EXCLUDED.formation, starters = EXCLUDED.starters,
+    bench = EXCLUDED.bench, updated_at = EXCLUDED.updated_at;
+$function$;
+
+-- Players who already had a team sheet get it as their first team, the one used in the league.
+CREATE OR REPLACE FUNCTION public.matchlight_teams_bootstrap(p_user uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+  INSERT INTO public.lineup_teams (account_id, name, formation, starters, bench, is_league)
+  SELECT l.account_id, 'Mon équipe', l.formation, l.starters, l.bench, true
+  FROM public.lineups AS l
+  WHERE l.account_id = p_user
+    AND NOT EXISTS (SELECT 1 FROM public.lineup_teams AS t WHERE t.account_id = p_user);
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_teams()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+BEGIN
+  PERFORM public.matchlight_teams_bootstrap(v_user_id);
+  RETURN coalesce((
+    SELECT jsonb_agg(public.matchlight_team_json(t) ORDER BY t.created_at, t.id)
+    FROM public.lineup_teams AS t WHERE t.account_id = v_user_id
+  ), '[]'::jsonb);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_team_create(p_name text, p_copy uuid DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_name text := btrim(coalesce(p_name, ''));
+  v_count integer;
+  v_source public.lineup_teams;
+  v_team public.lineup_teams;
+BEGIN
+  IF char_length(v_name) NOT BETWEEN 1 AND 30 THEN
+    RAISE EXCEPTION 'Le nom de l''équipe doit faire de 1 à 30 caractères.' USING ERRCODE = '22023';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_user_id::text, 11));
+  PERFORM public.matchlight_teams_bootstrap(v_user_id);
+  SELECT count(*) INTO v_count FROM public.lineup_teams WHERE account_id = v_user_id;
+  IF v_count >= 10 THEN
+    RAISE EXCEPTION 'Tu peux avoir 10 équipes au maximum.' USING ERRCODE = 'P0001';
+  END IF;
+  IF p_copy IS NOT NULL THEN
+    SELECT * INTO v_source FROM public.lineup_teams WHERE id = p_copy AND account_id = v_user_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Équipe introuvable.' USING ERRCODE = 'P0001';
+    END IF;
+  END IF;
+  INSERT INTO public.lineup_teams (account_id, name, formation, starters, bench, is_league)
+  VALUES (
+    v_user_id, v_name,
+    coalesce(v_source.formation, '4-3-3'),
+    coalesce(v_source.starters, array_fill(NULL::text, ARRAY[11])),
+    coalesce(v_source.bench, array_fill(NULL::text, ARRAY[7])),
+    v_count = 0
+  )
+  RETURNING * INTO v_team;
+  IF v_team.is_league THEN
+    PERFORM public.matchlight_mirror_league_team(v_team);
+  END IF;
+  RETURN public.matchlight_team_json(v_team);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_team_save(p_id uuid, p_formation text, p_starters text[], p_bench text[])
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_team public.lineup_teams;
+BEGIN
+  SELECT * INTO v_team FROM public.lineup_teams WHERE id = p_id AND account_id = v_user_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Équipe introuvable.' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_team.is_league THEN
+    PERFORM public.matchlight_assert_team_unlocked(v_user_id);
+  END IF;
+  PERFORM public.matchlight_validate_team(v_user_id, p_formation, p_starters, p_bench);
+  UPDATE public.lineup_teams
+  SET formation = p_formation, starters = p_starters, bench = p_bench, updated_at = now()
+  WHERE id = p_id
+  RETURNING * INTO v_team;
+  IF v_team.is_league THEN
+    PERFORM public.matchlight_mirror_league_team(v_team);
+  END IF;
+  RETURN public.matchlight_team_json(v_team);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_team_rename(p_id uuid, p_name text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_name text := btrim(coalesce(p_name, ''));
+  v_team public.lineup_teams;
+BEGIN
+  IF char_length(v_name) NOT BETWEEN 1 AND 30 THEN
+    RAISE EXCEPTION 'Le nom de l''équipe doit faire de 1 à 30 caractères.' USING ERRCODE = '22023';
+  END IF;
+  UPDATE public.lineup_teams SET name = v_name WHERE id = p_id AND account_id = v_user_id RETURNING * INTO v_team;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Équipe introuvable.' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN public.matchlight_team_json(v_team);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_team_delete(p_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_team public.lineup_teams;
+BEGIN
+  SELECT * INTO v_team FROM public.lineup_teams WHERE id = p_id AND account_id = v_user_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Équipe introuvable.' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_team.is_league THEN
+    RAISE EXCEPTION 'Choisis d''abord une autre équipe pour la ligue avant de supprimer celle-ci.' USING ERRCODE = 'P0001';
+  END IF;
+  DELETE FROM public.lineup_teams WHERE id = p_id;
+  RETURN jsonb_build_object('deleted', p_id);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_team_use_league(p_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_team public.lineup_teams;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_user_id::text, 11));
+  SELECT * INTO v_team FROM public.lineup_teams WHERE id = p_id AND account_id = v_user_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Équipe introuvable.' USING ERRCODE = 'P0001';
+  END IF;
+  IF NOT v_team.is_league THEN
+    PERFORM public.matchlight_assert_team_unlocked(v_user_id);
+    PERFORM public.matchlight_validate_team(v_user_id, v_team.formation, v_team.starters, v_team.bench);
+    UPDATE public.lineup_teams SET is_league = false WHERE account_id = v_user_id AND is_league;
+    UPDATE public.lineup_teams SET is_league = true, updated_at = now() WHERE id = p_id RETURNING * INTO v_team;
+    PERFORM public.matchlight_mirror_league_team(v_team);
+  END IF;
+  RETURN public.matchlight_team_json(v_team);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_team_json(public.lineup_teams) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_validate_team(uuid, text, text[], text[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_assert_team_unlocked(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_mirror_league_team(public.lineup_teams) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_teams_bootstrap(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_teams() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_team_create(text, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_team_save(uuid, text, text[], text[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_team_rename(uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_team_delete(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_team_use_league(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_teams() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_team_create(text, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_team_save(uuid, text, text[], text[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_team_rename(uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_team_delete(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_team_use_league(uuid) TO authenticated;
+
+-- The older single-team endpoint edits the league team, so keep the saved team in step with it.
+CREATE OR REPLACE FUNCTION public.matchlight_sync_league_team()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+BEGIN
+  UPDATE public.lineup_teams
+  SET formation = NEW.formation, starters = NEW.starters, bench = NEW.bench, updated_at = now()
+  WHERE account_id = NEW.account_id AND is_league
+    AND (formation, starters, bench) IS DISTINCT FROM (NEW.formation, NEW.starters, NEW.bench);
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_sync_league_team() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS lineups_sync_league_team ON public.lineups;
+CREATE TRIGGER lineups_sync_league_team AFTER INSERT OR UPDATE ON public.lineups
+  FOR EACH ROW EXECUTE FUNCTION public.matchlight_sync_league_team();

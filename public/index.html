@@ -271,6 +271,26 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
                 <p class="subpage-copy">Choisis une formation, place tes cartes et prépare ton banc.</p>
               </div>
             </div>
+            <div class="team-roster" id="teamRoster" hidden>
+              <div class="team-tabs" id="teamTabs" role="group" aria-label="Tes équipes"></div>
+              <div class="team-roster-actions">
+                <button class="team-clear" id="teamNew" type="button">+ Nouvelle équipe</button>
+                <button class="team-clear" id="teamRename" type="button">Renommer</button>
+                <button class="team-clear" id="teamCopy" type="button">Dupliquer</button>
+                <button class="team-clear" id="teamDelete" type="button">Supprimer</button>
+                <button class="team-clear team-league" id="teamLeague" type="button" hidden>Utiliser pour la ligue</button>
+              </div>
+            </div>
+            <dialog class="team-name-dialog" id="teamNameDialog" aria-labelledby="teamNameTitle">
+              <form id="teamNameForm" method="dialog">
+                <h2 id="teamNameTitle">Nouvelle équipe</h2>
+                <input id="teamNameInput" type="text" maxlength="30" required autocomplete="off" aria-label="Nom de l’équipe">
+                <div class="team-name-actions">
+                  <button type="button" class="team-clear" id="teamNameCancel">Annuler</button>
+                  <button type="submit" class="team-clear team-league">Valider</button>
+                </div>
+              </form>
+            </dialog>
             <div class="team-toolbar">
               <label class="filter-label"><span class="sr-only">Formation</span>
                 <select id="teamFormation"></select>

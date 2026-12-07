@@ -183,6 +183,7 @@ function startPresence() {
   document.addEventListener("visibilitychange", ping);
 }
 
+let teamsEnabled = false;
 let leagueEnabled = false;
 async function startApp() {
   try {
@@ -193,6 +194,7 @@ async function startApp() {
       document.querySelector("#leagueNav").hidden = false;
       document.querySelector(".main-nav").classList.add("has-league");
     }
+    teamsEnabled = Boolean(config.teams);
     if (config.market) {
       document.querySelector("#marketNav").hidden = false;
       marketWatch = true;
@@ -742,7 +744,8 @@ const teamView = createTeamView({
   requestJson,
   setToast,
   getCards: () => collectionCards,
-  escapeHtml
+  escapeHtml,
+  isTeamsEnabled: () => teamsEnabled
 });
 
 const packRitual = createPackRitual({
