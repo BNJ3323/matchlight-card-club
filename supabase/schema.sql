@@ -1103,11 +1103,12 @@ DECLARE
   v_home_goals integer;
   v_away_goals integer;
   v_forfeit text;
+  v_events jsonb;
 BEGIN
   IF NOT (
     (SELECT count(*) >= 20 FROM public.league_queue)
     OR EXISTS (SELECT 1 FROM public.league_matches WHERE status = 'scheduled' AND lock_at <= now())
-    OR EXISTS (SELECT 1 FROM public.league_matches WHERE status = 'locked' AND kickoff_at <= now())
+    OR EXISTS (SELECT 1 FROM public.league_matches WHERE status = 'locked' AND kickoff_at + interval '95 seconds' <= now())
     OR EXISTS (
       SELECT 1 FROM public.leagues AS l
       WHERE l.status = 'active'
@@ -1169,18 +1170,19 @@ BEGIN
   -- 3. Play the matches whose kick-off has passed, from the frozen teams.
   FOR v_match IN
     SELECT * FROM public.league_matches
-    WHERE status = 'locked' AND kickoff_at <= now()
+    WHERE status = 'locked' AND kickoff_at + interval '95 seconds' <= now()
     ORDER BY kickoff_at, id FOR UPDATE
   LOOP
     v_home_ok := coalesce((v_match.home_lineup ->> 'complete')::boolean, false);
     v_away_ok := coalesce((v_match.away_lineup ->> 'complete')::boolean, false);
-    v_forfeit := NULL;
+    v_forfeit := NULL; v_events := NULL;
     IF v_home_ok AND v_away_ok THEN
       v_diff := least(25, greatest(-25,
         (v_match.home_lineup ->> 'strength')::double precision
         - (v_match.away_lineup ->> 'strength')::double precision));
-      v_home_goals := public.matchlight_league_poisson(1.4 * 1.08 * exp(0.05 * v_diff));
-      v_away_goals := public.matchlight_league_poisson(1.4 * exp(-0.05 * v_diff));
+      v_events := public.matchlight_league_events(v_match.id, v_match.home_lineup, v_match.away_lineup);
+      v_home_goals := (SELECT count(*) FROM jsonb_array_elements(v_events) AS e WHERE e ->> 'side' = 'home');
+      v_away_goals := (SELECT count(*) FROM jsonb_array_elements(v_events) AS e WHERE e ->> 'side' = 'away');
     ELSIF v_home_ok THEN
       v_home_goals := 3; v_away_goals := 0; v_forfeit := 'away';
     ELSIF v_away_ok THEN
@@ -1190,7 +1192,7 @@ BEGIN
     END IF;
     UPDATE public.league_matches SET
       status = 'played', home_score = v_home_goals, away_score = v_away_goals,
-      forfeit = v_forfeit, played_at = now()
+      forfeit = v_forfeit, played_at = now(), events = v_events
     WHERE id = v_match.id;
   END LOOP;
 
@@ -1373,7 +1375,8 @@ BEGIN
     'homeName', h.name, 'awayName', a.name,
     'iAmHome', v_match.home_id = v_user_id,
     'homeScore', v_match.home_score, 'awayScore', v_match.away_score, 'forfeit', v_match.forfeit,
-    'homeLineup', v_match.home_lineup, 'awayLineup', v_match.away_lineup
+    'homeLineup', v_match.home_lineup, 'awayLineup', v_match.away_lineup,
+    'events', CASE WHEN v_match.status = 'played' THEN v_match.events END
   ) INTO v_result
   FROM public.accounts AS h, public.accounts AS a
   WHERE h.id = v_match.home_id AND a.id = v_match.away_id;
@@ -2520,3 +2523,140 @@ REVOKE ALL ON FUNCTION public.matchlight_sync_league_team() FROM PUBLIC, anon, a
 DROP TRIGGER IF EXISTS lineups_sync_league_team ON public.lineups;
 CREATE TRIGGER lineups_sync_league_team AFTER INSERT OR UPDATE ON public.lineups
   FOR EACH ROW EXECUTE FUNCTION public.matchlight_sync_league_team();
+
+-- Live matches ("minutes are seconds") -----------------------------------------------
+-- A match is still kicked off at kick-off time but now lasts 90 real seconds (one second = one
+-- minute). The goals and their scorers come from a seeded draw (match id), so the live view and
+-- the final result always agree. The result is only recorded once the 95 seconds are over, and
+-- until then the live function only reveals the goals whose minute has been reached.
+ALTER TABLE public.league_matches ADD COLUMN IF NOT EXISTS events jsonb;
+
+CREATE OR REPLACE FUNCTION public.matchlight_league_u(p_seed text)
+RETURNS double precision
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog
+AS $function$
+  SELECT (hashtextextended(p_seed, 0) & 9007199254740991)::double precision / 9007199254740992.0;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_league_events(p_id bigint, p_home jsonb, p_away jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_diff double precision;
+  v_side text;
+  v_lineup jsonb;
+  v_lambda double precision;
+  v_goals integer;
+  v_product double precision;
+  v_events jsonb := '[]'::jsonb;
+  v_i integer;
+  v_minute integer;
+  v_total double precision;
+  v_roll double precision;
+  v_card jsonb;
+  v_chosen jsonb;
+  v_weight double precision;
+BEGIN
+  v_diff := least(25, greatest(-25,
+    (p_home ->> 'strength')::double precision - (p_away ->> 'strength')::double precision));
+  FOREACH v_side IN ARRAY ARRAY['home', 'away'] LOOP
+    v_lineup := CASE WHEN v_side = 'home' THEN p_home -> 'starters' ELSE p_away -> 'starters' END;
+    v_lambda := CASE WHEN v_side = 'home' THEN 1.4 * 1.08 * exp(0.05 * v_diff) ELSE 1.4 * exp(-0.05 * v_diff) END;
+    v_goals := 0;
+    v_product := public.matchlight_league_u(p_id || ':' || v_side || ':p0');
+    WHILE v_product > exp(-v_lambda) AND v_goals < 9 LOOP
+      v_goals := v_goals + 1;
+      v_product := v_product * public.matchlight_league_u(p_id || ':' || v_side || ':p' || v_goals);
+    END LOOP;
+    FOR v_i IN 1..v_goals LOOP
+      v_minute := 1 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':m' || v_i) * 90)::integer;
+      -- Scorer: strikers score most, then midfielders, then defenders; better players score more.
+      v_total := 0;
+      FOR v_card IN SELECT * FROM jsonb_array_elements(v_lineup) LOOP
+        v_total := v_total + CASE v_card ->> 'position' WHEN 'FW' THEN 6.0 WHEN 'MF' THEN 2.5 WHEN 'DF' THEN 1.0 ELSE 0.02 END
+          * power((v_card ->> 'rating')::double precision / 80.0, 3);
+      END LOOP;
+      v_roll := public.matchlight_league_u(p_id || ':' || v_side || ':s' || v_i) * v_total;
+      v_chosen := NULL;
+      FOR v_card IN SELECT * FROM jsonb_array_elements(v_lineup) LOOP
+        v_weight := CASE v_card ->> 'position' WHEN 'FW' THEN 6.0 WHEN 'MF' THEN 2.5 WHEN 'DF' THEN 1.0 ELSE 0.02 END
+          * power((v_card ->> 'rating')::double precision / 80.0, 3);
+        v_chosen := v_card;
+        v_roll := v_roll - v_weight;
+        EXIT WHEN v_roll <= 0;
+      END LOOP;
+      v_events := v_events || jsonb_build_array(jsonb_build_object(
+        'minute', v_minute, 'side', v_side, 'cardId', v_chosen ->> 'id',
+        'playerId', v_chosen ->> 'playerId', 'name', v_chosen ->> 'name', 'position', v_chosen ->> 'position'));
+    END LOOP;
+  END LOOP;
+  RETURN coalesce((
+    SELECT jsonb_agg(e ORDER BY (e ->> 'minute')::integer, e ->> 'side') FROM jsonb_array_elements(v_events) AS e
+  ), '[]'::jsonb);
+END;
+$function$;
+
+-- My match while it is being played: the clock, the goals reached so far and the other scores.
+CREATE OR REPLACE FUNCTION public.matchlight_league_live()
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_match public.league_matches%ROWTYPE;
+  v_elapsed double precision;
+  v_minute integer;
+  v_events jsonb;
+  v_others jsonb;
+BEGIN
+  PERFORM public.matchlight_league_tick();
+  SELECT m.* INTO v_match
+  FROM public.league_matches AS m
+  WHERE m.status = 'locked' AND m.kickoff_at <= now() AND now() < m.kickoff_at + interval '95 seconds'
+    AND (m.home_id = v_user_id OR m.away_id = v_user_id)
+    AND coalesce((m.home_lineup ->> 'complete')::boolean, false) AND coalesce((m.away_lineup ->> 'complete')::boolean, false)
+  LIMIT 1;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('now', now(), 'live', false);
+  END IF;
+  v_elapsed := extract(epoch FROM now() - v_match.kickoff_at);
+  v_minute := least(90, floor(v_elapsed)::integer);
+  v_events := coalesce((
+    SELECT jsonb_agg(e) FROM jsonb_array_elements(public.matchlight_league_events(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS e
+    WHERE (e ->> 'minute')::integer <= v_minute
+  ), '[]'::jsonb);
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'home', h.name, 'away', a.name,
+    'homeGoals', (SELECT count(*) FROM jsonb_array_elements(ev) AS x WHERE x ->> 'side' = 'home' AND (x ->> 'minute')::integer <= v_minute),
+    'awayGoals', (SELECT count(*) FROM jsonb_array_elements(ev) AS x WHERE x ->> 'side' = 'away' AND (x ->> 'minute')::integer <= v_minute)
+  ) ORDER BY o.id), '[]'::jsonb)
+  INTO v_others
+  FROM public.league_matches AS o
+  JOIN public.accounts AS h ON h.id = o.home_id
+  JOIN public.accounts AS a ON a.id = o.away_id
+  CROSS JOIN LATERAL (SELECT public.matchlight_league_events(o.id, o.home_lineup, o.away_lineup) AS ev) AS ev
+  WHERE o.league_id = v_match.league_id AND o.id <> v_match.id AND o.status = 'locked' AND o.kickoff_at = v_match.kickoff_at
+    AND coalesce((o.home_lineup ->> 'complete')::boolean, false) AND coalesce((o.away_lineup ->> 'complete')::boolean, false);
+  RETURN jsonb_build_object(
+    'now', now(), 'live', true, 'matchId', v_match.id, 'round', v_match.round,
+    'kickoffAt', v_match.kickoff_at, 'elapsed', v_elapsed, 'minute', v_minute,
+    'iAmHome', v_match.home_id = v_user_id,
+    'homeName', (SELECT name FROM public.accounts WHERE id = v_match.home_id),
+    'awayName', (SELECT name FROM public.accounts WHERE id = v_match.away_id),
+    'events', v_events, 'others', v_others
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_league_u(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_league_events(bigint, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_league_live() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_league_live() TO authenticated;

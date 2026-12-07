@@ -24,9 +24,14 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
   let data = null;
   let clockOffset = 0;
   let timer = null;
+  let kickoffWatch = null;
   let side = "opponent";
   let failure = "";
   let queueMembers = null;
+  let live = null; // the match being played right now (see matchlight_league_live)
+  let liveTimer = null;
+  let livePoll = null;
+  let liveBusy = false;
 
   const now = () => Date.now() + clockOffset;
   const esc = escapeHtml;
@@ -174,7 +179,76 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     }
   }
 
+  function eventsMarkup(events, homeName, awayName) {
+    if (!events?.length) return "";
+    return `<ol class="league-events" aria-label="Buts du match">${events.map((event) => `
+      <li class="league-event is-${esc(event.side)}"><b>${event.minute}’</b><span>⚽ ${esc(event.name)}</span><small>${esc(event.side === "home" ? homeName : awayName)}</small></li>`).join("")}</ol>`;
+  }
+
+  // Minutes are seconds: the clock runs from the kick-off, 90 seconds for 90 minutes.
+  function liveMinute() {
+    if (!live) return 0;
+    return Math.max(0, Math.min(90, Math.floor((now() - Date.parse(live.kickoffAt)) / 1000)));
+  }
+
+  function liveMarkup() {
+    const minute = liveMinute();
+    const shown = live.events.filter((event) => event.minute <= minute);
+    const goals = (sideName) => shown.filter((event) => event.side === sideName).length;
+    const over = minute >= 90;
+    return `<article class="league-card league-live" aria-live="polite">
+      <p class="league-kicker"><span class="live-dot"></span> ${over ? "FIN DU MATCH" : "EN DIRECT"} · JOURNÉE ${live.round}</p>
+      <p class="league-scoreline league-live-score"><span>${esc(live.homeName)}</span><strong>${goals("home")} - ${goals("away")}</strong><span>${esc(live.awayName)}</span></p>
+      <p class="league-live-clock"><b>${over ? "90’" : `${minute}’`}</b></p>
+      <div class="league-live-bar" role="progressbar" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${minute}"><i style="width:${(minute / 90) * 100}%"></i></div>
+      ${eventsMarkup(shown, live.homeName, live.awayName) || `<p class="league-copy">Aucun but pour l’instant.</p>`}
+      ${live.others?.length ? `<div class="league-live-others"><p class="league-kicker">AUTRES MATCHS</p><ul>${live.others.map((other) => `
+        <li><span>${esc(other.home)}</span><b>${other.homeGoals} - ${other.awayGoals}</b><span>${esc(other.away)}</span></li>`).join("")}</ul></div>` : ""}
+    </article>`;
+  }
+
+  async function pollLive() {
+    if (liveBusy) return;
+    liveBusy = true;
+    try {
+      const result = await requestJson("/api/league/live");
+      clockOffset = Date.parse(result.now) - Date.now();
+      if (result.live) {
+        live = result;
+      } else if (live) {
+        stopLive();
+        await load();
+      }
+    } catch {
+      // The next poll tries again.
+    } finally {
+      liveBusy = false;
+    }
+    if (live) render();
+  }
+
+  function stopLive() {
+    clearInterval(liveTimer);
+    clearInterval(livePoll);
+    liveTimer = livePoll = null;
+    live = null;
+  }
+
+  // Starts the live view as soon as my match kicks off, and redraws the clock every second.
+  function watchKickoff() {
+    const match = data?.nextMatch;
+    if (live || !match || match.status === "scheduled" && Date.parse(match.lockAt) > now()) return;
+    const elapsed = now() - Date.parse(match.kickoffAt);
+    if (elapsed < 0 || elapsed >= 95_000) return;
+    pollLive().then(() => {
+      if (!live || liveTimer) return;
+      liveTimer = setInterval(() => { if (live) render(); }, 1000);
+      livePoll = setInterval(pollLive, 1500);
+    });
+  }
+
   function nextMatchMarkup() {
+    if (live) return liveMarkup();
     const match = data.nextMatch;
     if (!match) {
       return data.league.status === "finished"
@@ -287,6 +361,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       failure = `Impossible de charger le championnat : ${error.message}`;
     }
     render();
+    watchKickoff();
   }
 
   async function openMatch(id) {
@@ -303,6 +378,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
         <p class="league-kicker">JOURNÉE ${match.round} · ${esc(shortFormat.format(Date.parse(match.kickoffAt)))}</p>
         <p class="league-scoreline"><span>${esc(match.homeName)}</span><strong>${score}</strong><span>${esc(match.awayName)}</span></p>
         ${note}
+        ${eventsMarkup(match.events, match.homeName, match.awayName)}
         <div class="league-tabs" role="tablist">
           <button type="button" role="tab" data-lineup="home" aria-selected="true">${esc(match.homeName)}</button>
           <button type="button" role="tab" data-lineup="away" aria-selected="false">${esc(match.awayName)}</button>
@@ -374,10 +450,13 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       await load();
       clearInterval(timer);
       timer = setInterval(load, REFRESH_MS);
+      kickoffWatch = setInterval(watchKickoff, 1000);
     },
     hide() {
       clearInterval(timer);
-      timer = null;
+      clearInterval(kickoffWatch);
+      timer = kickoffWatch = null;
+      stopLive();
     }
   };
 }

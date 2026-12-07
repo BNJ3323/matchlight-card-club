@@ -150,6 +150,9 @@ export function createSupabaseApiHandler({
       if (!team) throw Object.assign(new Error("Ce club n'est pas dans la file d'attente."), { status: 404 });
       return sendJson(response, 200, team);
     }
+    if (request.method === "GET" && url.pathname === "/api/league/live") {
+      return sendJson(response, 200, await rpc("matchlight_league_live", {}, { accessToken }));
+    }
     if (request.method === "POST" && url.pathname === "/api/league/join") {
       await rpc("matchlight_league_join", {}, { accessToken });
       return sendJson(response, 200, { joined: true });
