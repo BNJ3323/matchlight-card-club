@@ -124,6 +124,41 @@ export function createSupabaseApiHandler({
     return sendJson(response, 404, { error: "Route API introuvable." });
   }
 
+  // Friendly matches: challenge a friend with one of my teams, accept with one of theirs, watch it live.
+  async function handleFriendly(request, response, url, accessToken) {
+    if (request.method === "GET" && url.pathname === "/api/friendly") {
+      return sendJson(response, 200, await rpc("matchlight_friendly_list", {}, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/friendly/challenge") {
+      const payload = await readJson(request);
+      if (!UUID.test(payload?.friendId ?? "") || !UUID.test(payload?.teamId ?? "")) {
+        throw Object.assign(new Error("Choisis un ami et une équipe."), { status: 400 });
+      }
+      return sendJson(response, 201, await rpc("matchlight_friendly_challenge", { p_friendship: payload.friendId, p_team: payload.teamId }, { accessToken }));
+    }
+    const match = url.pathname.match(/^\/api\/friendly\/(\d{1,15})(?:\/(accept|decline))?$/);
+    if (!match) return sendJson(response, 404, { error: "Route API introuvable." });
+    const id = Number(match[1]);
+    const action = match[2];
+    if (request.method === "GET" && !action) {
+      return sendJson(response, 200, await rpc("matchlight_friendly_get", { p_id: id }, { accessToken }));
+    }
+    if (request.method === "POST" && action === "accept") {
+      const payload = await readJson(request);
+      if (!UUID.test(payload?.teamId ?? "")) {
+        throw Object.assign(new Error("Choisis une de tes équipes."), { status: 400 });
+      }
+      return sendJson(response, 200, await rpc("matchlight_friendly_respond", { p_id: id, p_accept: true, p_team: payload.teamId }, { accessToken }));
+    }
+    if (request.method === "POST" && action === "decline") {
+      return sendJson(response, 200, await rpc("matchlight_friendly_respond", { p_id: id, p_accept: false, p_team: null }, { accessToken }));
+    }
+    if (request.method === "DELETE" && !action) {
+      return sendJson(response, 200, await rpc("matchlight_friendly_cancel", { p_id: id }, { accessToken }));
+    }
+    return sendJson(response, 404, { error: "Route API introuvable." });
+  }
+
   // Several named teams per club; the one flagged for the league is what the championship plays.
   async function handleTeams(request, response, url, accessToken) {
     if (request.method === "GET" && url.pathname === "/api/teams") {
@@ -435,6 +470,10 @@ export function createSupabaseApiHandler({
 
     if (url.pathname === "/api/friends" || url.pathname.startsWith("/api/friends/")) {
       return handleFriends(request, response, url, accessToken);
+    }
+
+    if (url.pathname === "/api/friendly" || url.pathname.startsWith("/api/friendly/")) {
+      return handleFriendly(request, response, url, accessToken);
     }
 
     if (url.pathname === "/api/teams" || url.pathname.startsWith("/api/teams/")) {
