@@ -1399,3 +1399,7 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 
 .challenge-result { display: grid; gap: 16px; padding: 24px var(--page-x) 48px; }
 .challenge-result h2 { margin: 0; font-size: 22px; }
+
+/* Big chances (dots on a pitch) */
+.chance-slot { display: block; }
+.chance-canvas { display: block; width: 100%; max-width: 720px; height: auto; margin: 12px auto; aspect-ratio: 720 / 540; border: 1px solid var(--line-strong); background: #0c3a29; }
