@@ -25,7 +25,7 @@ The application is a web project built and presented for a CDA evaluation. It sh
 - Clearly mark generated ratings, rarity, and gameplay attributes as fictional; do not present them as official ratings or statistics.
 - Show FIFA-style goalkeeper attributes and estimate roster rarity from a documented in-game popularity index.
 - Do not reproduce EA branding, official FUT card art or logos, or an unlicensed historical card catalog.
-- Give each account five free packs per local calendar day, with additional packs available for 350 credits each; persist daily usage and paid pack history in SQLite.
+- Give each account five free packs per local calendar day, with additional packs available for 100 credits each; persist daily usage and paid pack history in SQLite.
 - Local mode uses SQLite; optional Supabase mode provides email/password accounts and PostgreSQL-backed, user-scoped game state.
 - Supabase credentials remain server-side in environment variables; browser sessions use HttpOnly cookies.
 

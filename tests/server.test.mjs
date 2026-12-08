@@ -99,7 +99,7 @@ test("five free packs refill one per ten minutes and do not replace credit packs
   assert.equal(paidResponse.status, 201);
   const paidPack = await paidResponse.json();
   assert.equal(paidPack.source, "paid");
-  assert.equal(paidPack.cost, 350);
+  assert.equal(paidPack.cost, 100);
   assert.equal(paidPack.credits, 850);
 
   const invalidSource = await fetch(`${baseUrl}/api/packs/open`, {

@@ -162,7 +162,7 @@ Surfaces are square-cornered and defined by thin, translucent strokes. The pack 
 - **Primary:** A 49px-tall rectangular control with a cobalt-violet-rose gradient, white uppercase label, arrow, and separated credit cost. On narrow screens it keeps the same treatment with a 45px minimum height.
 - **Hover / Focus:** Hover brightens and lifts the enabled primary action by 2px. Keyboard focus uses a 2px dawn outline with a 4px offset.
 - **Secondary:** A 40px bordered control on a translucent black surface; hover shifts its border to dawn.
-- **Pack choices:** The primary control opens one of five free daily packs and shows the remaining count; a secondary 350-credit action remains available as an additional option. Stack both controls on narrow screens.
+- **Pack choices:** The primary control opens one of five free daily packs and shows the remaining count; a secondary 100-credit action remains available as an additional option. Stack both controls on narrow screens.
 
 ### Cards / Containers
 - **Corner Style:** Square; no radius scale is used.

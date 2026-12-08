@@ -255,7 +255,7 @@ function formatWait(readyAt) {
 function renderFreePackNote() {
   const note = document.querySelector("#packEconomyNote");
   if (!note) return;
-  const base = "1 pack gratuit toutes les 10 minutes, 5 en réserve au maximum ; les packs supplémentaires coûtent 350 crédits minimum.";
+  const base = "1 pack gratuit toutes les 10 minutes, 5 en réserve au maximum ; les packs supplémentaires coûtent 100 crédits minimum.";
   const timer = document.querySelector("#freePackTimer");
   if (timer) {
     timer.classList.toggle("is-full", !freePackReadyAt);
@@ -302,7 +302,7 @@ function renderState() {
 
 if (!freePackTimer) freePackTimer = setInterval(renderFreePackNote, 1000);
 
-// The shop lists every pack: the free daily one and the 350 CR one are the standard pack, bought two ways.
+// The shop lists every pack: the free daily one and the 100 CR one are the standard pack, bought two ways.
 function renderPackShop() {
   const standard = findPackType("standard");
   const entries = [

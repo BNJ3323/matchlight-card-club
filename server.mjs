@@ -645,7 +645,7 @@ function createApiHandler(db) {
           const taken = takeFreePack(readFreePackState(db));
           if (!taken) {
             const wait = Math.ceil((refillFreePacks(readFreePackState(db)).nextInMs ?? 0) / 60000);
-            throw Object.assign(new Error(`Plus de pack gratuit pour le moment : le prochain arrive dans ${Math.max(1, wait)} min. Les packs supplémentaires coûtent 350 crédits.`), { status: 409 });
+            throw Object.assign(new Error(`Plus de pack gratuit pour le moment : le prochain arrive dans ${Math.max(1, wait)} min. Les packs supplémentaires coûtent 100 crédits.`), { status: 409 });
           }
           writeFreePackState(db, taken);
         }
