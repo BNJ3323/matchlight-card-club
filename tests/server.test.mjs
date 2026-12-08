@@ -46,7 +46,7 @@ test("pack opening debits credits and persists the three pulls", async () => {
   assert.equal(opened.cards.every((card) =>
     card.id.startsWith("pl-") || card.id.startsWith("l1-") || card.id.startsWith("es-")
   ), true);
-  assert.equal(opened.credits, 850);
+  assert.equal(opened.credits, 1100);
 
   const [state, collection] = await Promise.all([
     fetch(`${baseUrl}/api/state`).then((result) => result.json()),
@@ -100,7 +100,7 @@ test("five free packs refill one per ten minutes and do not replace credit packs
   const paidPack = await paidResponse.json();
   assert.equal(paidPack.source, "paid");
   assert.equal(paidPack.cost, 100);
-  assert.equal(paidPack.credits, 850);
+  assert.equal(paidPack.credits, 1100);
 
   const invalidSource = await fetch(`${baseUrl}/api/packs/open`, {
     method: "POST",
@@ -306,7 +306,7 @@ test("legacy fictional starter cards are removed without resetting real club sta
   running.push({ ...app, directory: first.directory });
   const baseUrl = `http://127.0.0.1:${app.server.address().port}`;
   const state = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
-  assert.equal(state.credits, 850);
+  assert.equal(state.credits, 1100);
   assert.equal(state.collectionCount, 3);
   assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE player_id = 'lina-sol'").get().count, 0);
   assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM pack_cards WHERE card_id = 'lina-sol-spotlight'").get().count, 0);
@@ -390,7 +390,7 @@ test("roster profile upgrades refresh card data without resetting the wallet or 
   const sourceCard = JSON.parse(readFileSync(new URL("../data/ligue-1-rosters-2016-2027.json", import.meta.url), "utf8"))
     .cards.find((card) => card.id === keeper.id);
   const refreshed = app.db.prepare("SELECT rarity, pace FROM cards WHERE id = ?").get(keeper.id);
-  assert.equal(state.credits, 850);
+  assert.equal(state.credits, 1100);
   assert.equal(state.collectionCount, 3);
   assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 3);
   assert.equal(refreshed.rarity, sourceCard.rarity);
@@ -414,7 +414,7 @@ test("wallet and collection survive reopening the SQLite database", async () => 
     fetch(`${baseUrl}/api/state`).then((response) => response.json()),
     fetch(`${baseUrl}/api/collection`).then((response) => response.json())
   ]);
-  assert.equal(state.credits, 850);
+  assert.equal(state.credits, 1100);
   assert.equal(state.collectionCount, 3);
   assert.equal(collection.cards.reduce((sum, card) => sum + card.ownedCount, 0), 3);
 });
