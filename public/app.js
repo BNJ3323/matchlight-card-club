@@ -8,6 +8,7 @@ import { PACK_TYPES, findPackType } from "/pack-types.js";
 import { createProfileDialog } from "/profile.js";
 import { createFriendsView } from "/friends.js";
 import { createRankingView } from "/ranking.js";
+import { createDiscordGate } from "./discord-gate.js";
 import { createTradesView } from "/trades-view.js";
 import { createDailyReward } from "/daily.js";
 import { kitMarkup, loadKits } from "/kit.js";
@@ -163,6 +164,7 @@ async function showGame() {
   elements.authView.hidden = true;
   elements.gameApp.hidden = false;
   elements.logoutButton.hidden = !authEnabled;
+  if (authEnabled && discordEnabled && !(await discordGate.ensureLinked())) return;
   try {
     await refreshClub();
   } catch (error) {
@@ -194,6 +196,7 @@ let teamsEnabled = false;
 let friendsEnabled = false;
 let rankingEnabled = false;
 let tradesEnabled = false;
+let discordEnabled = false;
 let leagueEnabled = false;
 async function startApp() {
   try {
@@ -208,6 +211,7 @@ async function startApp() {
     friendsEnabled = Boolean(config.friends);
     rankingEnabled = Boolean(config.ranking);
     tradesEnabled = Boolean(config.trades);
+    discordEnabled = Boolean(config.discord);
     if (tradesEnabled) {
       document.querySelector("#tradesNav").hidden = false;
       document.querySelector(".main-nav").classList.add("has-trades");
@@ -801,6 +805,8 @@ const marketView = createMarketView({
   getCredits: () => clubState.credits,
   onTrade: () => refreshClub({ includeCatalog: false })
 });
+
+const discordGate = createDiscordGate({ requestJson });
 
 const tradesView = createTradesView({
   requestJson,

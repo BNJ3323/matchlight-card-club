@@ -18,6 +18,13 @@ services:
         sync: false
       - key: SUPABASE_CATALOG_ADMIN_EMAIL
         sync: false
+      # Optional: link every account to Discord and ping players (see README).
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_WEBHOOK_PINGS
+        sync: false
       # Optional: e-mail alerts about suspicious activity (Resend API key, resend.com).
       - key: RESEND_API_KEY
         sync: false

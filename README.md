@@ -106,3 +106,7 @@ The server watches for suspicious activity and e-mails the admin: many failed si
 Mail goes out through the [Resend](https://resend.com) HTTP API (hosts such as Render block SMTP). Create a free Resend account, create an API key, then set `RESEND_API_KEY` on the server. The recipient is `SECURITY_ALERT_EMAIL`, or `SUPABASE_CATALOG_ADMIN_EMAIL` when it is not set. With Resend's default test sender, the recipient must be the e-mail address of the Resend account itself; to write to another address, verify your own domain in Resend and set `SECURITY_ALERT_FROM`. Without a key, nothing is sent.
 
 To avoid floods, an alert is mailed at most once per hour for the same type and target, and at most ten mails go out per hour. Passwords and tokens never appear in an alert.
+
+## Discord link and pings
+
+Set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` (and the OAuth2 redirect `https://<site>/api/discord/callback` in the Discord developer portal) and every account must link its Discord (scope `identify`) before playing; until they are set nothing is required. With `DISCORD_WEBHOOK_PINGS` (a channel webhook) and `SUPABASE_SECRET_KEY`, the server mentions the player when a friend challenges them or accepts a challenge, and five minutes before a league match kicks off.

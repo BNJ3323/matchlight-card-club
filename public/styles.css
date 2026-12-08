@@ -1403,3 +1403,8 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 /* Big chances (dots on a pitch) */
 .chance-slot { display: block; }
 .chance-canvas { display: block; width: 100%; max-width: 720px; height: auto; margin: 12px auto; aspect-ratio: 720 / 540; border: 1px solid var(--line-strong); background: #0c3a29; }
+
+.discord-gate { max-width: 460px; }
+.discord-gate .primary-button { display: inline-flex; justify-content: center; text-decoration: none; }
+.discord-gate[open] { display: grid; gap: 14px; }
+.discord-gate > * { margin: 0; }

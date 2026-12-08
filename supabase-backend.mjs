@@ -79,6 +79,7 @@ export function createSupabaseApiHandler({
   rosterSources = [],
   catalogAdminEmail = "",
   onAlert = () => {},
+  onFriendly = () => {},
   fetchImpl = fetch
 }) {
   const baseUrl = supabaseUrl.replace(/\/+$/, "");
@@ -134,7 +135,9 @@ export function createSupabaseApiHandler({
       if (!UUID.test(payload?.friendId ?? "") || !UUID.test(payload?.teamId ?? "")) {
         throw Object.assign(new Error("Choisis un ami et une équipe."), { status: 400 });
       }
-      return sendJson(response, 201, await rpc("matchlight_friendly_challenge", { p_friendship: payload.friendId, p_team: payload.teamId }, { accessToken }));
+      const created = await rpc("matchlight_friendly_challenge", { p_friendship: payload.friendId, p_team: payload.teamId }, { accessToken });
+      onFriendly(created?.id, "challenged");
+      return sendJson(response, 201, created);
     }
     const match = url.pathname.match(/^\/api\/friendly\/(\d{1,15})(?:\/(accept|decline))?$/);
     if (!match) return sendJson(response, 404, { error: "Route API introuvable." });
@@ -148,7 +151,9 @@ export function createSupabaseApiHandler({
       if (!UUID.test(payload?.teamId ?? "")) {
         throw Object.assign(new Error("Choisis une de tes équipes."), { status: 400 });
       }
-      return sendJson(response, 200, await rpc("matchlight_friendly_respond", { p_id: id, p_accept: true, p_team: payload.teamId }, { accessToken }));
+      const accepted = await rpc("matchlight_friendly_respond", { p_id: id, p_accept: true, p_team: payload.teamId }, { accessToken });
+      if (accepted?.status === "playing") onFriendly(id, "accepted");
+      return sendJson(response, 200, accepted);
     }
     if (request.method === "POST" && action === "decline") {
       return sendJson(response, 200, await rpc("matchlight_friendly_respond", { p_id: id, p_accept: false, p_team: null }, { accessToken }));
