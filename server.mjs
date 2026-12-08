@@ -12,6 +12,7 @@ import { createSupabaseApiHandler } from "./supabase-backend.mjs";
 import { createSupabaseAuthHandler } from "./supabase-auth.mjs";
 import { findPackType, pickUltimateBracket } from "./public/pack-types.js";
 import { securityHeaders, isSecureRequest, isSameOrigin, createRateLimiter } from "./security.mjs";
+import { createDiscord } from "./discord.mjs";
 import { createSecurityAlerts, describeRequest } from "./alerts.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -751,12 +752,14 @@ export function createAppServer({
   const pool = null;
   const alerts = createSecurityAlerts({ env, fetchImpl });
   const onAlert = alerts.alert;
+  const discord = supabaseConfig ? createDiscord({ ...supabaseConfig, env, onAlert, fetchImpl }) : null;
   const auth = supabaseConfig ? createSupabaseAuthHandler({ ...supabaseConfig, onAlert, fetchImpl }) : null;
   const api = supabaseConfig
     ? createSupabaseApiHandler({
         ...supabaseConfig,
         rosterSources: ROSTER_CATALOGS.filter(({ prefix }) => prefix !== "ic").map(({ catalog }) => catalog.source),
         catalogAdminEmail: env.SUPABASE_CATALOG_ADMIN_EMAIL,
+        onFriendly: (matchId, kind) => { discord.notifyFriendly(matchId, kind); },
         onAlert,
         fetchImpl
       })
@@ -795,7 +798,8 @@ export function createAppServer({
             teams: Boolean(supabaseConfig),
             friends: Boolean(supabaseConfig),
             ranking: Boolean(supabaseConfig),
-            trades: Boolean(supabaseConfig)
+            trades: Boolean(supabaseConfig),
+            discord: Boolean(discord?.enabled)
           });
         }
         if (auth) {
@@ -809,6 +813,7 @@ export function createAppServer({
             response.setHeader("Retry-After", String(budget.retryAfter));
             return sendJson(response, 429, { error: "Trop de requêtes. Réessaie dans quelques secondes." });
           }
+          if (await discord.handle(request, response, url, user.user, user.accessToken)) return;
           await api(request, response, url, user.user, user.accessToken);
         } else {
           await api(request, response, url);
@@ -843,6 +848,8 @@ export function createAppServer({
       response.end("Internal error");
     });
   });
+  const stopLeagueWatch = discord ? discord.startLeagueWatch() : () => {};
+  server.on("close", stopLeagueWatch);
   return { server, db, pool };
 }
 

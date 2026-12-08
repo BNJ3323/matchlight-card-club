@@ -3533,3 +3533,116 @@ GRANT EXECUTE ON FUNCTION public.matchlight_trade_propose(uuid, jsonb, jsonb) TO
 GRANT EXECUTE ON FUNCTION public.matchlight_trades() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_trade_respond(bigint, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_trade_cancel(bigint) TO authenticated;
+
+-- Discord link: every club is tied to one Discord account, so players can be pinged for friendlies and league matches.
+CREATE TABLE IF NOT EXISTS discord_links (
+  account_id uuid PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  discord_id text NOT NULL UNIQUE CHECK (discord_id ~ '^[0-9]{15,25}$'),
+  username text NOT NULL,
+  linked_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE discord_links ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE discord_links FROM anon, authenticated;
+ALTER TABLE league_matches ADD COLUMN IF NOT EXISTS discord_pinged_at timestamptz;
+
+CREATE OR REPLACE FUNCTION public.matchlight_discord_status()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_link public.discord_links%ROWTYPE;
+BEGIN
+  v_user_id := auth.uid();
+  IF v_user_id IS NULL THEN RAISE EXCEPTION 'Connecte-toi pour continuer.'; END IF;
+  SELECT * INTO v_link FROM public.discord_links WHERE account_id = v_user_id;
+  RETURN jsonb_build_object('linked', FOUND, 'username', v_link.username);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_discord_link(p_discord_id text, p_username text)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_user_id uuid;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  IF p_discord_id IS NULL OR p_discord_id !~ '^[0-9]{15,25}$' THEN
+    RAISE EXCEPTION 'Compte Discord invalide.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.discord_links WHERE discord_id = p_discord_id AND account_id <> v_user_id) THEN
+    RAISE EXCEPTION 'Ce compte Discord est déjà lié à un autre club.';
+  END IF;
+  INSERT INTO public.discord_links (account_id, discord_id, username)
+  VALUES (v_user_id, p_discord_id, left(coalesce(nullif(p_username, ''), 'Discord'), 64))
+  ON CONFLICT (account_id) DO UPDATE SET discord_id = EXCLUDED.discord_id, username = EXCLUDED.username, linked_at = now();
+  RETURN jsonb_build_object('linked', true, 'username', left(coalesce(nullif(p_username, ''), 'Discord'), 64));
+END;
+$function$;
+
+-- Both players of a friendly with their Discord ids (server side only, for the pings).
+CREATE OR REPLACE FUNCTION public.matchlight_discord_friendly(p_match bigint)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT jsonb_build_object(
+    'status', m.status,
+    'challengerName', c.name, 'challengerDiscord', cl.discord_id,
+    'opponentName', o.name, 'opponentDiscord', ol.discord_id)
+  FROM public.friendly_matches AS m
+  JOIN public.accounts AS c ON c.id = m.challenger_id
+  JOIN public.accounts AS o ON o.id = m.opponent_id
+  LEFT JOIN public.discord_links AS cl ON cl.account_id = m.challenger_id
+  LEFT JOIN public.discord_links AS ol ON ol.account_id = m.opponent_id
+  WHERE m.id = p_match;
+$function$;
+
+-- League matches kicking off within 5 minutes that have not been announced yet; marks them as announced.
+CREATE OR REPLACE FUNCTION public.matchlight_discord_due_league()
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_result jsonb;
+BEGIN
+  WITH due AS (
+    UPDATE public.league_matches AS m SET discord_pinged_at = now()
+    WHERE m.status <> 'played' AND m.discord_pinged_at IS NULL
+      AND m.kickoff_at <= now() + interval '5 minutes' AND m.kickoff_at > now() - interval '3 minutes'
+    RETURNING m.id, m.round, m.kickoff_at, m.home_id, m.away_id
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'round', d.round, 'kickoffAt', d.kickoff_at,
+    'homeName', h.name, 'homeDiscord', hl.discord_id,
+    'awayName', a.name, 'awayDiscord', al.discord_id)), '[]'::jsonb)
+  INTO v_result
+  FROM due AS d
+  JOIN public.accounts AS h ON h.id = d.home_id
+  JOIN public.accounts AS a ON a.id = d.away_id
+  LEFT JOIN public.discord_links AS hl ON hl.account_id = d.home_id
+  LEFT JOIN public.discord_links AS al ON al.account_id = d.away_id;
+  RETURN v_result;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_discord_status() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.matchlight_discord_link(text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.matchlight_discord_status() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_discord_link(text, text) TO authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_discord_friendly(bigint) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_discord_due_league() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_discord_friendly(bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.matchlight_discord_due_league() TO service_role;
