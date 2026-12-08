@@ -2,6 +2,8 @@
 // All rules (schedule, freeze the evening before, simulation) live in the database; this file only displays them.
 import { formationSlots } from "/team.js";
 import { kitMarkup } from "./kit.js";
+import { createChanceStage } from "./chance-stage.js";
+import { visibleGoals } from "./chances.js";
 import { capitalize, formatCountdown, readinessMessage } from "/league-domain.js";
 
 const TIME_ZONE = "Europe/Paris";
@@ -32,6 +34,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
   let liveTimer = null;
   let livePoll = null;
   let liveBusy = false;
+  const stage = createChanceStage();
 
   const now = () => Date.now() + clockOffset;
   const esc = escapeHtml;
@@ -193,7 +196,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
 
   function liveMarkup() {
     const minute = liveMinute();
-    const shown = live.events.filter((event) => event.minute <= minute);
+    const shown = visibleGoals(live.events, (now() - Date.parse(live.kickoffAt)) / 1000);
     const goals = (sideName) => shown.filter((event) => event.side === sideName).length;
     const over = minute >= 90;
     return `<article class="league-card league-live" aria-live="polite">
@@ -201,6 +204,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       <p class="league-scoreline league-live-score"><span>${esc(live.homeName)}</span><strong>${goals("home")} - ${goals("away")}</strong><span>${esc(live.awayName)}</span></p>
       <p class="league-live-clock"><b>${over ? "90’" : `${minute}’`}</b></p>
       <div class="league-live-bar" role="progressbar" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${minute}"><i style="width:${(minute / 90) * 100}%"></i></div>
+      <div class="chance-slot" data-chance-slot></div>
       ${eventsMarkup(shown, live.homeName, live.awayName) || `<p class="league-copy">Aucun but pour l’instant.</p>`}
       ${live.others?.length ? `<div class="league-live-others"><p class="league-kicker">AUTRES MATCHS</p><ul>${live.others.map((other) => `
         <li><span>${esc(other.home)}</span><b>${other.homeGoals} - ${other.awayGoals}</b><span>${esc(other.away)}</span></li>`).join("")}</ul></div>` : ""}
@@ -232,6 +236,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     clearInterval(livePoll);
     liveTimer = livePoll = null;
     live = null;
+    stage.stop();
   }
 
   // Starts the live view as soon as my match kicks off, and redraws the clock every second.
@@ -345,6 +350,20 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       ? `<p class="league-banner">Le championnat commence le ${esc(dayFormat.format(starts))}. La première journée se joue le mercredi suivant ce lundi.</p>`
       : "";
     body.innerHTML = pseudoMarkup() + banner + nextMatchMarkup() + standingsMarkup() + fixturesMarkup() + queueAdminMarkup();
+    mountStage();
+  }
+
+  // The canvas lives outside the markup that is redrawn every second, so its animation never restarts.
+  function mountStage() {
+    const slot = body.querySelector("[data-chance-slot]");
+    if (!slot || !live) return stage.stop();
+    stage.setMatch({
+      seed: `league:${live.matchId}:${live.homeName}:${live.awayName}`,
+      kickoffAt: live.kickoffAt, homeName: live.homeName, awayName: live.awayName,
+      now, events: () => live?.events || []
+    });
+    if (stage.canvas.parentElement !== slot) slot.appendChild(stage.canvas);
+    stage.start();
   }
 
   async function load() {

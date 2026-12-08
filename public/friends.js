@@ -1,5 +1,8 @@
 // Friends: a button next to the credits opens the list, the request form (by pseudo) and the
 // pending requests to accept or decline. The rules and limits live in the database.
+import { createChanceStage } from "./chance-stage.js";
+import { visibleGoals } from "./chances.js";
+
 const BADGE_REFRESH_MS = 60_000;
 
 export function createFriendsView({ requestJson, setToast, escapeHtml }) {
@@ -22,6 +25,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
   let matchTimer = null;
   let matchPoll = null;
   let matchBusy = false;
+  const stage = createChanceStage();
   const now = () => Date.now() + clockOffset;
 
   function setBadge() {
@@ -98,6 +102,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
 
   // ---- Friendly matches: team picker and live match -------------------------------------
   function stopMatch() {
+    stage.stop();
     clearInterval(matchTimer);
     clearInterval(matchPoll);
     matchTimer = matchPoll = null;
@@ -159,7 +164,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     if (!match) return;
     const playing = match.status === "playing";
     const minute = playing ? matchMinute() : 90;
-    const shown = match.events.filter((goal) => goal.minute <= minute);
+    const shown = playing ? visibleGoals(match.events, (now() - Date.parse(match.kickoffAt)) / 1000) : match.events;
     const goals = (side) => shown.filter((goal) => goal.side === side).length;
     const over = !playing || minute >= 90;
     const events = shown.length ? `<ol class="league-events" aria-label="Buts du match">${shown.map((goal) => `
@@ -170,9 +175,23 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       <p class="league-scoreline league-live-score"><span>${esc(match.homeName)}</span><strong>${goals("home")} - ${goals("away")}</strong><span>${esc(match.awayName)}</span></p>
       <p class="league-live-clock"><b>${over ? "90’" : `${minute}’`}</b></p>
       <div class="league-live-bar" role="progressbar" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${minute}"><i style="width:${(minute / 90) * 100}%"></i></div>
+      <div class="chance-slot" data-chance-slot></div>
       ${events}
     </article>
     <div class="friendly-lineups">${lineupList(match.home)}${lineupList(match.away)}</div>`;
+    const slot = friendlyBody.querySelector("[data-chance-slot]");
+    if (playing && slot) {
+      stage.setMatch({
+        seed: `friendly:${match.id}:${match.homeName}:${match.awayName}`,
+        kickoffAt: match.kickoffAt, homeName: match.homeName, awayName: match.awayName,
+        now, events: () => match?.events || []
+      });
+      slot.appendChild(stage.canvas);
+      stage.start();
+    } else {
+      stage.stop();
+      slot?.remove();
+    }
   }
 
   async function pollMatch() {
