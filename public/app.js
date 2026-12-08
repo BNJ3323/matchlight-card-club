@@ -818,8 +818,7 @@ const challengesView = createChallengesView({
   onSubmitted: async (result, challenge) => {
     const reward = result.cards[0];
     await refreshClub({ includeCatalog: false }).catch(() => {});
-    showView("pack");
-    // The reward pack is already opened on the server; the ritual just reveals it.
+    // The reward pack is already opened on the server; the ritual just reveals it, without leaving the Défis tab.
     await playChallengeReward(result, challenge, reward);
   }
 });
@@ -828,20 +827,16 @@ async function playChallengeReward(result, challenge, reward) {
   if (isOpeningPack) return;
   isOpeningPack = true;
   renderState();
-  elements.packScene.classList.remove("has-reveal", "is-opening");
-  elements.revealedCards.innerHTML = "";
-  elements.revealSection.hidden = true;
-  setCue(0);
+  const shown = document.querySelector("#challengeResult");
+  shown.hidden = true;
+  shown.innerHTML = "";
   try {
     const pack = { ...findPackType("ultimate"), name: "Récompense de défi", size: 1 };
     const played = await packRitual.play({ pack, open: async () => ({ ...result, cards: [reward] }) });
     if (!played) return;
-    elements.packScene.dataset.packRarity = reward.rarity;
-    elements.packIdLabel.textContent = result.packId.slice(0, 8).toUpperCase();
-    elements.revealedCards.innerHTML = cardMarkup(reward, 0, true);
-    elements.packScene.classList.add("has-reveal");
-    elements.revealSection.hidden = false;
-    setCue(4);
+    shown.innerHTML = `<h2>${escapeHtml(challenge.name)} réussi !</h2><div class="card-stage">${cardMarkup(reward, 0, true)}</div>`;
+    shown.hidden = false;
+    shown.scrollIntoView({ behavior: "smooth", block: "start" });
     setToast(`${challenge.name} réussi : ${reward.name} rejoint ta collection.`);
   } finally {
     isOpeningPack = false;
