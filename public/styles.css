@@ -1396,3 +1396,6 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 /* Rows that reuse the market classes outside a market row must not inherit its grid areas on phones. */
 .challenge-row .market-rating, .challenge-row .market-info { grid-area: auto; }
 .challenge-row .market-info span { overflow: hidden; text-overflow: ellipsis; }
+
+.challenge-result { display: grid; gap: 16px; padding: 24px var(--page-x) 48px; }
+.challenge-result h2 { margin: 0; font-size: 22px; }
