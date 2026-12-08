@@ -23,7 +23,7 @@ export const PACK_TYPES = [
     name: "Jour de match",
     shopName: "Pack supplémentaire",
     size: 3,
-    cost: 350,
+    cost: 100,
     prefixes: ["pl-", "l1-", "es-"],
     blurb: "3 joueurs de Ligue 1, de Premier League ou de La Liga.",
     shop: false

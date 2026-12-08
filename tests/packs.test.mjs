@@ -144,7 +144,7 @@ test("only the standard pack is free, and unknown packs are rejected", async () 
 test("the SQL function charges and sizes packs exactly like the shared catalogue", () => {
   const sql = readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8");
   const fn = sql.slice(sql.indexOf("FUNCTION public.matchlight_open_pack("), sql.indexOf("FUNCTION public.matchlight_import_catalog("));
-  assert.match(fn, /WHEN 'standard' THEN 350/);
+  assert.match(fn, /WHEN 'standard' THEN 100/);
   assert.match(fn, /WHEN 'ultimate' THEN 1000/);
   assert.match(fn, /ELSE 450/);
   assert.match(fn, /WHEN 'ultimate' THEN 10 WHEN 'icon' THEN 1 ELSE 3/);
@@ -159,7 +159,7 @@ test("the SQL function charges and sizes packs exactly like the shared catalogue
   const last = ULTIMATE_ODDS.at(-1);
   assert.ok(fn.includes(`v_min_rating := ${last.min}; v_max_rating := ${last.max};`));
   for (const pack of PACK_TYPES) assert.ok(fn.includes(`'${pack.id}'`), `${pack.id} is known to the SQL function`);
-  assert.equal(findPackType("standard").cost, 350);
+  assert.equal(findPackType("standard").cost, 100);
   assert.equal(findPackType("laliga").cost, 450);
   assert.equal(findPackType("ultimate").cost, 1000);
 });

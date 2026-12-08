@@ -177,7 +177,7 @@ BEGIN
   IF p_take THEN
     IF v_stock <= 0 THEN
       v_wait := ceil((600 - extract(epoch FROM (now() - v_refilled))) / 60)::integer;
-      RAISE EXCEPTION 'Plus de pack gratuit pour le moment : le prochain arrive dans % min. Les packs supplémentaires coûtent 350 crédits.', greatest(1, v_wait)
+      RAISE EXCEPTION 'Plus de pack gratuit pour le moment : le prochain arrive dans % min. Les packs supplémentaires coûtent 100 crédits.', greatest(1, v_wait)
         USING ERRCODE = 'P0001';
     END IF;
     IF v_stock >= 5 THEN v_refilled := now(); END IF;
@@ -419,7 +419,7 @@ AS $function$
   ORDER BY max(cc.acquired_at) DESC, c.rating DESC, c.id;
 $function$;
 
--- Targeted packs: the price is no longer fixed at 350 and each pack records its type.
+-- Targeted packs: the price is no longer fixed at 100 and each pack records its type.
 -- The Icônes extension adds the ICONIC rarity.
 ALTER TABLE public.cards DROP CONSTRAINT IF EXISTS cards_rarity_check;
 ALTER TABLE public.cards ADD CONSTRAINT cards_rarity_check CHECK (rarity IN ('COMMON', 'RARE', 'ELITE', 'ICONIC'));
@@ -488,7 +488,7 @@ BEGIN
   v_cost := CASE
     WHEN p_source = 'daily' THEN 0
     ELSE CASE p_pack
-      WHEN 'standard' THEN 350
+      WHEN 'standard' THEN 100
       WHEN 'ultimate' THEN 1000
       WHEN 'icon' THEN 50000
       ELSE 450
@@ -2912,11 +2912,21 @@ SET search_path = pg_catalog, public
 AS $function$
 BEGIN
   DELETE FROM public.friendly_matches WHERE status = 'pending' AND created_at < now() - interval '24 hours';
-  UPDATE public.friendly_matches AS m
-  SET status = 'played',
-      challenger_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'home'),
-      opponent_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'away')
-  WHERE m.status = 'playing' AND m.kickoff_at + interval '95 seconds' <= now();
+  -- Each player earns 50 credits when a friendly finishes; the status change makes it happen once.
+  WITH finished AS (
+    UPDATE public.friendly_matches AS m
+    SET status = 'played',
+        challenger_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'home'),
+        opponent_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'away')
+    WHERE m.status = 'playing' AND m.kickoff_at + interval '95 seconds' <= now()
+    RETURNING m.challenger_id, m.opponent_id
+  ), paid AS (
+    SELECT player_id, count(*) * 50 AS reward
+    FROM finished, LATERAL (VALUES (challenger_id), (opponent_id)) AS p(player_id)
+    GROUP BY player_id
+  )
+  UPDATE public.wallets AS w SET credits = w.credits + paid.reward
+  FROM paid WHERE w.account_id = paid.player_id;
 END;
 $function$;
 
