@@ -1060,7 +1060,7 @@ button.league-fixture:hover { border-color: var(--line-strong); }
     transition: opacity .22s ease, transform .22s var(--ease), visibility 0s linear .22s;
   }
   body.menu-open .cue-rail { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
-  .cue-rail .main-nav, .cue-rail .main-nav.has-league, .cue-rail .main-nav.has-market, .cue-rail .main-nav.has-league.has-market {
+  .cue-rail .main-nav, .cue-rail .main-nav[class*="has-"] {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; height: auto;
   }
   .cue-rail .main-nav .nav-button { min-height: 52px; height: auto; grid-template-columns: 4px minmax(0, 1fr) auto; justify-items: stretch; gap: 14px; padding: 0 6px 0 0; border-bottom: 1px solid var(--line); text-align: left; }
@@ -1180,8 +1180,6 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .league-card-portrait .kit { width: auto; height: 100%; align-self: end; }
 
 /* Défis de création */
-@media (max-width: 860px) { .main-nav.has-league.has-market.has-challenges { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
-.cue-rail .main-nav.has-league.has-market.has-challenges { grid-template-columns: minmax(0, 1fr); }
 #challengesView { padding-bottom: 48px; }
 .challenge-list, .challenge-panel { padding-inline: var(--page-x); }
 .challenge-list { list-style: none; margin: 0 0 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
@@ -1356,8 +1354,6 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .challenge-list { margin-top: 24px; }
 
 /* Trades */
-@media (max-width: 860px) { .main-nav.has-league.has-market.has-challenges.has-trades { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
-.cue-rail .main-nav.has-league.has-market.has-challenges.has-trades { grid-template-columns: minmax(0, 1fr); }
 .nav-badge { display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 6px; padding: 0 4px; border-radius: 999px; background: var(--rose); color: #fff; font-size: 10px; font-weight: 800; }
 .nav-badge[hidden] { display: none; }
 .trades-body { display: grid; gap: 28px; padding: 28px var(--page-x) 56px; }
@@ -1410,8 +1406,6 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .discord-gate > * { margin: 0; }
 
 /* Calendar tab */
-@media (max-width: 860px) { .main-nav.has-league.has-market.has-challenges.has-trades.has-calendar { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
-.cue-rail .main-nav.has-calendar { grid-template-columns: minmax(0, 1fr); }
 .calendar-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; padding: 28px var(--page-x) 56px; align-items: start; }
 @media (max-width: 1100px) { .calendar-body { grid-template-columns: minmax(0, 1fr); } }
 .calendar-nav { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 10px; margin-bottom: 14px; }
