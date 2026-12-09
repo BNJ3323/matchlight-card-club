@@ -1147,7 +1147,7 @@ BEGIN
         INSERT INTO public.league_matches (league_id, round, home_id, away_id, lock_at, kickoff_at)
         VALUES (
           v_league_id, v_round, v_home, CASE WHEN v_home = v_a THEN v_b ELSE v_a END,
-          ((v_week + CASE WHEN v_round % 2 = 1 THEN 1 ELSE 5 END) + time '20:00') AT TIME ZONE v_tz,
+          (((v_week + CASE WHEN v_round % 2 = 1 THEN 2 ELSE 6 END) + v_slots[((v_pair - 1) % 5) + 1]) AT TIME ZONE v_tz) - interval '1 hour',
           ((v_week + CASE WHEN v_round % 2 = 1 THEN 2 ELSE 6 END) + v_slots[((v_pair - 1) % 5) + 1]) AT TIME ZONE v_tz
         );
       END LOOP;
@@ -3679,3 +3679,6 @@ BEGIN
   RETURN jsonb_build_object('linked', FOUND, 'username', v_link.username);
 END;
 $function$;
+
+-- Teams are now frozen one hour before each match (was 20:00 the evening before).
+UPDATE public.league_matches SET lock_at = kickoff_at - interval '1 hour' WHERE status = 'scheduled';
