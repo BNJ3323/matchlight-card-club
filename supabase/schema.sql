@@ -3646,3 +3646,36 @@ REVOKE ALL ON FUNCTION public.matchlight_discord_friendly(bigint) FROM PUBLIC, a
 REVOKE ALL ON FUNCTION public.matchlight_discord_due_league() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_discord_friendly(bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.matchlight_discord_due_league() TO service_role;
+
+-- Accounts that do not need a Discord link (test accounts).
+CREATE TABLE IF NOT EXISTS discord_exempt (
+  account_id uuid PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE
+);
+ALTER TABLE discord_exempt ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE discord_exempt FROM anon, authenticated;
+
+INSERT INTO discord_exempt (account_id)
+SELECT a.id FROM accounts AS a JOIN auth.users AS u ON u.id = a.id
+WHERE u.email ILIKE 'cacaquipue%@gmail.com'
+ON CONFLICT DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.matchlight_discord_status()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_link public.discord_links%ROWTYPE;
+BEGIN
+  v_user_id := auth.uid();
+  IF v_user_id IS NULL THEN RAISE EXCEPTION 'Connecte-toi pour continuer.'; END IF;
+  IF EXISTS (SELECT 1 FROM public.discord_exempt WHERE account_id = v_user_id) THEN
+    RETURN jsonb_build_object('linked', true, 'username', null, 'exempt', true);
+  END IF;
+  SELECT * INTO v_link FROM public.discord_links WHERE account_id = v_user_id;
+  RETURN jsonb_build_object('linked', FOUND, 'username', v_link.username);
+END;
+$function$;
