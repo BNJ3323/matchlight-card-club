@@ -1109,7 +1109,7 @@ BEGIN
   IF NOT (
     (SELECT count(*) >= 20 FROM public.league_queue)
     OR EXISTS (SELECT 1 FROM public.league_matches WHERE status = 'scheduled' AND lock_at <= now())
-    OR EXISTS (SELECT 1 FROM public.league_matches WHERE status = 'locked' AND kickoff_at + interval '95 seconds' <= now())
+    OR EXISTS (SELECT 1 FROM public.league_matches WHERE status = 'locked' AND kickoff_at + interval '160 seconds' <= now())
     OR EXISTS (
       SELECT 1 FROM public.leagues AS l
       WHERE l.status = 'active'
@@ -1171,7 +1171,7 @@ BEGIN
   -- 3. Play the matches whose kick-off has passed, from the frozen teams.
   FOR v_match IN
     SELECT * FROM public.league_matches
-    WHERE status = 'locked' AND kickoff_at + interval '95 seconds' <= now()
+    WHERE status = 'locked' AND kickoff_at + interval '160 seconds' <= now()
     ORDER BY kickoff_at, id FOR UPDATE
   LOOP
     v_home_ok := coalesce((v_match.home_lineup ->> 'complete')::boolean, false);
@@ -2527,9 +2527,9 @@ CREATE TRIGGER lineups_sync_league_team AFTER INSERT OR UPDATE ON public.lineups
   FOR EACH ROW EXECUTE FUNCTION public.matchlight_sync_league_team();
 
 -- Live matches ("minutes are seconds") -----------------------------------------------
--- A match is still kicked off at kick-off time but now lasts 90 real seconds (one second = one
--- minute). The goals and their scorers come from a seeded draw (match id), so the live view and
--- the final result always agree. The result is only recorded once the 95 seconds are over, and
+-- A match is still kicked off at kick-off time but now lasts 90 real seconds of game time (one second =
+-- one minute) plus 5 seconds of stopped clock for every big chance, within a 160 second window. The goals and their scorers come from a seeded draw (match id), so the live view and
+-- the final result always agree. The result is only recorded once the 160 seconds are over, and
 -- until then the live function only reveals the goals whose minute has been reached.
 ALTER TABLE public.league_matches ADD COLUMN IF NOT EXISTS events jsonb;
 
@@ -2622,7 +2622,7 @@ BEGIN
   PERFORM public.matchlight_league_tick();
   SELECT m.* INTO v_match
   FROM public.league_matches AS m
-  WHERE m.status = 'locked' AND m.kickoff_at <= now() AND now() < m.kickoff_at + interval '95 seconds'
+  WHERE m.status = 'locked' AND m.kickoff_at <= now() AND now() < m.kickoff_at + interval '160 seconds'
     AND (m.home_id = v_user_id OR m.away_id = v_user_id)
     AND coalesce((m.home_lineup ->> 'complete')::boolean, false) AND coalesce((m.away_lineup ->> 'complete')::boolean, false)
   LIMIT 1;
@@ -2903,7 +2903,7 @@ BEGIN
 END;
 $function$;
 
--- Records the result of every friendly whose 95 seconds are over, and drops stale challenges.
+-- Records the result of every friendly whose 160 seconds are over, and drops stale challenges.
 CREATE OR REPLACE FUNCTION public.matchlight_friendly_finish()
 RETURNS void
 LANGUAGE plpgsql
@@ -2919,7 +2919,7 @@ BEGIN
     SET status = 'played',
         challenger_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'home'),
         opponent_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'away')
-    WHERE m.status = 'playing' AND m.kickoff_at + interval '95 seconds' <= now()
+    WHERE m.status = 'playing' AND m.kickoff_at + interval '160 seconds' <= now()
     RETURNING m.challenger_id, m.opponent_id
   ), paid AS (
     SELECT player_id, count(*) * 50 AS reward

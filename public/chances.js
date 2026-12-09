@@ -68,19 +68,42 @@ export function goalChance(seed, event) {
   return { ...makeChance(rand, event.minute, event.side, "goal"), name: event.name };
 }
 
-// The action being played at `elapsed` seconds after kick-off (goals win over near-misses).
-export function activeChance(seed, events, elapsed) {
-  const candidates = [...events.map((event) => goalChance(seed, event)), ...planMisses(seed)];
-  for (const chance of candidates) {
-    const progress = (elapsed - chance.minute) / CHANCE_SECONDS;
-    if (progress >= 0 && progress < 1) return { chance, progress };
+// The match as a timeline: every action (goal or near-miss) stops the clock for CHANCE_SECONDS,
+// and two actions never share a minute. Near-misses come from the seed, goals from the server.
+export function buildTimeline(seed, goals) {
+  const misses = planMisses(seed).map((chance) => ({ ...chance, kind: "miss" }));
+  const scored = goals.map((event) => ({ ...goalChance(seed, event), kind: "goal", event }));
+  const sorted = [...misses, ...scored].sort((a, b) => a.minute - b.minute || (a.kind === "miss" ? -1 : 1));
+  const actions = [];
+  let previous = -1;
+  for (const action of sorted) {
+    const minute = Math.max(action.minute, previous + 1);
+    if (action.kind === "miss" && minute > 88) continue; // no near-miss squeezed into the very end
+    previous = minute;
+    actions.push({ ...action, minute, start: minute + actions.length * CHANCE_SECONDS });
   }
-  return null;
+  return actions;
 }
 
-// Goals shown in the score and the list: a goal counts when the ball reaches the net.
-export function visibleGoals(events, elapsed) {
-  return events.filter((event) => elapsed >= event.minute + CHANCE_SECONDS * GOAL_LAND);
+// Where the match is `elapsed` real seconds after kick-off: the game minute (stopped during an
+// action), the action being played, the goals already scored and whether the match is over.
+export function liveState(seed, events, elapsed) {
+  const actions = buildTimeline(seed, events);
+  let paused = 0;
+  let active = null;
+  let minute = 0;
+  for (const action of actions) {
+    if (elapsed < action.start) break;
+    if (elapsed < action.start + CHANCE_SECONDS) {
+      active = { chance: action, progress: (elapsed - action.start) / CHANCE_SECONDS };
+      minute = action.minute;
+      break;
+    }
+    paused += CHANCE_SECONDS;
+  }
+  if (!active) minute = elapsed - paused;
+  const landed = actions.filter((action) => action.kind === "goal" && elapsed >= action.start + CHANCE_SECONDS * GOAL_LAND).map((action) => action.event);
+  return { minute: Math.max(0, Math.min(90, Math.floor(minute))), over: !active && minute >= 90, active, goals: landed };
 }
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
