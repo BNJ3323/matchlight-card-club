@@ -8,6 +8,7 @@ import { PACK_TYPES, findPackType } from "/pack-types.js";
 import { createProfileDialog } from "/profile.js";
 import { createFriendsView } from "/friends.js";
 import { createRankingView } from "/ranking.js";
+import { createCalendarView } from "./calendar-view.js";
 import { createDiscordGate } from "./discord-gate.js";
 import { createTradesView } from "/trades-view.js";
 import { createDailyReward } from "/daily.js";
@@ -205,7 +206,8 @@ async function startApp() {
     leagueEnabled = Boolean(config.championship);
     if (config.championship) {
       document.querySelector("#leagueNav").hidden = false;
-      document.querySelector(".main-nav").classList.add("has-league");
+      document.querySelector("#calendarNav").hidden = false;
+      document.querySelector(".main-nav").classList.add("has-league", "has-calendar");
     }
     teamsEnabled = Boolean(config.teams);
     friendsEnabled = Boolean(config.friends);
@@ -633,6 +635,8 @@ function showView(name) {
   if (name === "team") teamView.show();
   if (name === "league") leagueView.show();
   else leagueView.hide();
+  if (name === "calendar") calendarView.show();
+  else calendarView.hide();
   if (name === "market") marketView.show();
   else marketView.hide();
   if (name === "challenges") challengesView.show();
@@ -797,6 +801,8 @@ const leagueView = createLeagueView({
   escapeHtml,
   openTeam: () => showView("team")
 });
+
+const calendarView = createCalendarView({ requestJson, escapeHtml, openMatch: (id) => leagueView.openMatch(id) });
 
 const marketView = createMarketView({
   requestJson,

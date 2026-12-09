@@ -1408,3 +1408,25 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .discord-gate .primary-button { display: inline-flex; justify-content: center; text-decoration: none; }
 .discord-gate[open] { display: grid; gap: 14px; }
 .discord-gate > * { margin: 0; }
+
+/* Calendar tab */
+@media (max-width: 860px) { .main-nav.has-league.has-market.has-challenges.has-trades.has-calendar { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+.cue-rail .main-nav.has-calendar { grid-template-columns: minmax(0, 1fr); }
+.calendar-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; padding: 28px var(--page-x) 56px; align-items: start; }
+@media (max-width: 1100px) { .calendar-body { grid-template-columns: minmax(0, 1fr); } }
+.calendar-nav { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 10px; margin-bottom: 14px; }
+.calendar-nav .secondary-button { min-width: 0; padding: 0; font-size: 22px; }
+.calendar-select select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); background: #0b0f19; color: var(--white); font: inherit; font-weight: 700; border-radius: var(--radius-sm); }
+.calendar-matches { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.calendar-day { margin-top: 10px; font-size: 12px; letter-spacing: .1em; text-transform: capitalize; opacity: .7; }
+.calendar-match { width: 100%; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: inherit; font: inherit; text-align: left; box-sizing: border-box; }
+button.calendar-match { cursor: pointer; }
+button.calendar-match:hover { border-color: var(--line-strong); }
+.calendar-match.is-mine { border-color: var(--dawn); background: rgba(255,255,255,.07); }
+.calendar-time { font-variant-numeric: tabular-nums; opacity: .7; font-size: 13px; }
+.calendar-team { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.calendar-team.is-home { text-align: right; }
+.calendar-team.is-me { font-weight: 800; color: var(--dawn); }
+.calendar-score { min-width: 64px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+.calendar-score.is-pending, .calendar-score.is-soon { font-weight: 600; font-size: 12px; opacity: .65; }
+@media (max-width: 560px) { .calendar-match { grid-template-columns: 44px minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; padding: 8px; } .calendar-team { font-size: 13px; } }
