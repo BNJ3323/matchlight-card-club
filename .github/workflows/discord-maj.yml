@@ -43,19 +43,24 @@ jobs:
       - name: Publier dans Discord
         env:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_MAJ }}
+          # Titre et description de la PR passent par l'environnement : jamais interprétés par le shell.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if [ -z "$WEBHOOK" ]; then
             echo "Le secret DISCORD_WEBHOOK_MAJ n'est pas configuré." >&2
             exit 1
           fi
-          curl -sS --fail -X POST "$WEBHOOK" \
-            -H "Content-Type: application/json" \
-            -d '{
-              "username": "Mises à jour",
-              "allowed_mentions": {"parse": []},
-              "embeds": [{
-                "title": "🚀 Nouvelle mise à jour !",
-                "description": "Une nouvelle mise à jour du jeu est en ligne. Rafraîchissez la page pour en profiter !",
-                "color": 5793266
-              }]
-            }'
+          # On retire la signature « Generated with… » et les liens de session ajoutés en fin de PR.
+          notes=$(printf '%s' "$PR_BODY" | sed -e '/Generated with/d' -e '/claude\.ai\/code/d' | cat -s)
+          notes=$(printf '%.3500s' "$notes")
+          [ -n "$notes" ] || notes="Une nouvelle mise à jour du jeu est en ligne."
+          payload=$(jq -n --arg title "🚀 $PR_TITLE" --arg desc "$notes"$'\n\nRafraîchissez la page pour en profiter !' \
+            --arg url "$PR_URL" --arg footer "PR #$PR_NUMBER" '{
+              username: "Mises à jour",
+              allowed_mentions: {parse: []},
+              embeds: [{title: $title, url: $url, description: $desc, color: 5793266, footer: {text: $footer}}]
+            }')
+          curl -sS --fail -X POST "$WEBHOOK" -H "Content-Type: application/json" -d "$payload"
