@@ -1,7 +1,7 @@
 // Friends: a button next to the credits opens the list, the request form (by pseudo) and the
 // pending requests to accept or decline. The rules and limits live in the database.
 import { createChanceStage } from "./chance-stage.js";
-import { visibleGoals } from "./chances.js";
+import { liveState } from "./chances.js";
 
 const BADGE_REFRESH_MS = 60_000;
 
@@ -149,11 +149,6 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     });
   }
 
-  const matchMinute = () => {
-    if (!match?.kickoffAt) return 0;
-    return Math.max(0, Math.min(90, Math.floor((now() - Date.parse(match.kickoffAt)) / 1000)));
-  };
-
   function lineupList(side) {
     if (!side?.starters) return "";
     return `<div><p class="league-kicker">${esc(side.teamName)} · ${esc(side.formation)}</p><ol class="friendly-lineup">${side.starters.filter(Boolean).map((card) =>
@@ -163,10 +158,12 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
   function renderMatch() {
     if (!match) return;
     const playing = match.status === "playing";
-    const minute = playing ? matchMinute() : 90;
-    const shown = playing ? visibleGoals(match.events, (now() - Date.parse(match.kickoffAt)) / 1000) : match.events;
+    const seed = `friendly:${match.id}:${match.homeName}:${match.awayName}`;
+    const clock = playing ? liveState(seed, match.events, Math.max(0, (now() - Date.parse(match.kickoffAt)) / 1000)) : null;
+    const minute = clock ? clock.minute : 90;
+    const shown = clock ? clock.goals : match.events;
     const goals = (side) => shown.filter((goal) => goal.side === side).length;
-    const over = !playing || minute >= 90;
+    const over = !playing || clock.over;
     const events = shown.length ? `<ol class="league-events" aria-label="Buts du match">${shown.map((goal) => `
       <li class="league-event is-${esc(goal.side)}"><b>${goal.minute}’</b><span>⚽ ${esc(goal.name)}</span><small>${esc(goal.side === "home" ? match.homeName : match.awayName)}</small></li>`).join("")}</ol>`
       : `<p class="league-copy">Aucun but pour l’instant.</p>`;
@@ -182,7 +179,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     const slot = friendlyBody.querySelector("[data-chance-slot]");
     if (playing && slot) {
       stage.setMatch({
-        seed: `friendly:${match.id}:${match.homeName}:${match.awayName}`,
+        seed,
         kickoffAt: match.kickoffAt, homeName: match.homeName, awayName: match.awayName,
         now, events: () => match?.events || []
       });

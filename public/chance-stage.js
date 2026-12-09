@@ -1,5 +1,5 @@
 // Draws the big chances of a live match on a small canvas (dots on a pitch).
-import { CHANCE_SECONDS, GOAL_LAND, OUTCOME_LABELS, activeChance, scene } from "./chances.js";
+import { CHANCE_SECONDS, GOAL_LAND, OUTCOME_LABELS, liveState, scene } from "./chances.js";
 
 const W = 720;
 const H = 540;
@@ -101,8 +101,8 @@ export function createChanceStage() {
   function draw() {
     if (!info) return;
     const elapsed = (info.now() - Date.parse(info.kickoffAt)) / 1000;
-    const events = info.events();
-    const active = elapsed >= 0 ? activeChance(info.seed, events, elapsed) : null;
+    const state = liveState(info.seed, info.events(), Math.max(0, elapsed));
+    const active = state.active;
     drawPitch(ctx);
     const view = active ? scene(active.chance, active.progress) : idleScene(elapsed);
     const attacking = active ? active.chance.side : null;
@@ -138,8 +138,7 @@ export function createChanceStage() {
       }
     } else {
       ball(ctx, view.ball);
-      const minute = Math.max(0, Math.min(90, Math.floor(elapsed)));
-      text(ctx, `${minute}’ · le jeu continue`, W / 2, 30, 17, "rgba(255,255,255,.8)");
+      text(ctx, state.over ? "Fin du match" : `${state.minute}’ · le jeu continue`, W / 2, 30, 17, "rgba(255,255,255,.8)");
     }
   }
 

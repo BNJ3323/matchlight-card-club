@@ -16,9 +16,9 @@ const body = (name) => {
   return sql.slice(start, sql.indexOf("$function$;", sql.indexOf("$function$", start) + 10));
 };
 
-test("a match lasts 95 seconds: it is only played once the live window is over", () => {
+test("a match lasts 160 seconds: it is only played once the live window is over", () => {
   const tick = body("matchlight_league_tick");
-  assert.equal((tick.match(/kickoff_at \+ interval '95 seconds' <= now\(\)/g) || []).length, 2);
+  assert.equal((tick.match(/kickoff_at \+ interval '160 seconds' <= now\(\)/g) || []).length, 2);
   assert.ok(!/status = 'locked' AND kickoff_at <= now\(\)/.test(tick));
   assert.match(tick, /matchlight_league_events\(v_match\.id, v_match\.home_lineup, v_match\.away_lineup\)/);
   assert.match(tick, /events = v_events/);
@@ -27,7 +27,7 @@ test("a match lasts 95 seconds: it is only played once the live window is over",
 test("the live view never reveals goals that have not been reached", () => {
   const live = body("matchlight_league_live");
   assert.match(live, /\(e ->> 'minute'\)::integer <= v_minute/);
-  assert.match(live, /m\.kickoff_at \+ interval '95 seconds'/);
+  assert.match(live, /m\.kickoff_at \+ interval '160 seconds'/);
   assert.ok(!live.includes("home_score"), "the live function does not read the final score");
 });
 

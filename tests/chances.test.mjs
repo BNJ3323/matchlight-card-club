@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHANCE_SECONDS, GOAL_LAND, activeChance, goalChance, planMisses, scene, visibleGoals } from "../public/chances.js";
+import { CHANCE_SECONDS, GOAL_LAND, buildTimeline, goalChance, liveState, planMisses, scene } from "../public/chances.js";
 
 test("near-misses are deterministic, spread out and inside the match", () => {
   const first = planMisses("league:7:A:B");
@@ -14,19 +14,37 @@ test("near-misses are deterministic, spread out and inside the match", () => {
   });
 });
 
-test("a goal is played as a goal and wins over a near-miss", () => {
-  const miss = planMisses("s")[0];
-  const goal = { minute: miss.minute, side: "home", name: "Dupont" };
-  assert.equal(goalChance("s", goal).outcome, "goal");
-  assert.equal(activeChance("s", [goal], miss.minute + 1).chance.outcome, "goal");
-  assert.equal(activeChance("s", [], miss.minute + 1).chance.outcome, miss.outcome);
-  assert.equal(activeChance("s", [], miss.minute - 1), null);
+test("the clock stops during an action and the match still lasts 90 minutes", () => {
+  const goal = { minute: 30, side: "home", name: "Dupont" };
+  const timeline = buildTimeline("s", [goal]);
+  const action = timeline.find((a) => a.kind === "goal");
+  const before = liveState("s", [goal], action.start - 0.1);
+  assert.equal(before.active, null);
+  for (const delta of [0, 1, 4.9]) {
+    const during = liveState("s", [goal], action.start + delta);
+    assert.equal(during.minute, action.minute, "clock frozen");
+    assert.equal(during.active.chance.kind, "goal");
+  }
+  const after = liveState("s", [goal], action.start + CHANCE_SECONDS + 1);
+  assert.equal(after.minute, action.minute + 1);
+  const end = liveState("s", [goal], 90 + timeline.length * CHANCE_SECONDS + 1);
+  assert.ok(end.over);
+  assert.equal(end.minute, 90);
+});
+
+test("two actions never share a minute, even two goals in the same minute", () => {
+  const goals = [{ minute: 40, side: "home", name: "A" }, { minute: 40, side: "away", name: "B" }, { minute: 41, side: "home", name: "C" }];
+  const minutes = buildTimeline("seed-x", goals).map((a) => a.minute);
+  assert.equal(new Set(minutes).size, minutes.length);
+  assert.equal(buildTimeline("seed-x", goals).filter((a) => a.kind === "goal").length, 3);
+  for (let i = 1; i < minutes.length; i += 1) assert.ok(minutes[i] > minutes[i - 1]);
 });
 
 test("the score only counts a goal once the ball reaches the net", () => {
-  const events = [{ minute: 30, side: "home", name: "X" }];
-  assert.equal(visibleGoals(events, 30).length, 0);
-  assert.equal(visibleGoals(events, 30 + CHANCE_SECONDS * GOAL_LAND).length, 1);
+  const goal = { minute: 30, side: "home", name: "X" };
+  const action = buildTimeline("s", [goal]).find((a) => a.kind === "goal");
+  assert.equal(liveState("s", [goal], action.start + 1).goals.length, 0);
+  assert.equal(liveState("s", [goal], action.start + CHANCE_SECONDS * GOAL_LAND).goals.length, 1);
 });
 
 test("every frame of every action stays on screen with 5 attackers, 5 defenders and a keeper", () => {
