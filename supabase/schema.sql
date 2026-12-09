@@ -1366,7 +1366,8 @@ BEGIN
   v_user_id := public.matchlight_ensure_account();
   PERFORM public.matchlight_league_tick();
   SELECT * INTO v_match FROM public.league_matches
-  WHERE id = p_match_id AND (home_id = v_user_id OR away_id = v_user_id);
+  WHERE id = p_match_id AND (home_id = v_user_id OR away_id = v_user_id
+    OR (status = 'played' AND league_id IN (SELECT league_id FROM public.league_members WHERE account_id = v_user_id)));
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Match introuvable.' USING ERRCODE = 'P0001';
   END IF;
@@ -3682,3 +3683,47 @@ $function$;
 
 -- Teams are now frozen one hour before each match (was 20:00 the evening before).
 UPDATE public.league_matches SET lock_at = kickoff_at - interval '1 hour' WHERE status = 'scheduled';
+
+-- Calendar tab: every match of my league, by round. Played matches of other clubs can be opened too.
+CREATE OR REPLACE FUNCTION public.matchlight_league_calendar()
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_league_id uuid;
+  v_rounds jsonb;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  PERFORM public.matchlight_league_tick();
+  SELECT m.league_id INTO v_league_id FROM public.league_members AS m
+  JOIN public.leagues AS l ON l.id = m.league_id
+  WHERE m.account_id = v_user_id ORDER BY l.starts_at DESC LIMIT 1;
+  IF v_league_id IS NULL THEN
+    RETURN jsonb_build_object('now', now(), 'league', false, 'rounds', '[]'::jsonb);
+  END IF;
+  SELECT coalesce(jsonb_agg(r.round_json ORDER BY r.round), '[]'::jsonb) INTO v_rounds
+  FROM (
+    SELECT m.round, jsonb_build_object('round', m.round, 'matches', jsonb_agg(jsonb_build_object(
+      'id', m.id, 'status', m.status, 'kickoffAt', m.kickoff_at,
+      'homeName', h.name, 'awayName', a.name,
+      'homeScore', CASE WHEN m.status = 'played' THEN m.home_score END,
+      'awayScore', CASE WHEN m.status = 'played' THEN m.away_score END,
+      'forfeit', m.forfeit,
+      'mine', m.home_id = v_user_id OR m.away_id = v_user_id,
+      'iAmHome', m.home_id = v_user_id
+    ) ORDER BY m.kickoff_at, m.id)) AS round_json
+    FROM public.league_matches AS m
+    JOIN public.accounts AS h ON h.id = m.home_id
+    JOIN public.accounts AS a ON a.id = m.away_id
+    WHERE m.league_id = v_league_id
+    GROUP BY m.round
+  ) AS r;
+  RETURN jsonb_build_object('now', now(), 'league', true, 'rounds', v_rounds);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_league_calendar() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.matchlight_league_calendar() TO authenticated;

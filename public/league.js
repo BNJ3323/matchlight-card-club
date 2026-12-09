@@ -21,8 +21,8 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
   const root = document.querySelector("#leagueView");
   const body = root.querySelector("#leagueBody");
   const heading = root.querySelector("#leagueHeading");
-  const dialog = root.querySelector("#leagueMatchDialog");
-  const dialogBody = root.querySelector("#leagueMatchBody");
+  const dialog = document.querySelector("#leagueMatchDialog");
+  const dialogBody = document.querySelector("#leagueMatchBody");
   let data = null;
   let clockOffset = 0;
   let timer = null;
@@ -308,26 +308,6 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
         <tbody>${rows}</tbody></table></div></article>`;
   }
 
-  function fixturesMarkup() {
-    const rows = data.fixtures.map((fixture) => {
-      const when = shortFormat.format(Date.parse(fixture.kickoffAt));
-      let result = `<span class="league-chip">${esc(clockFormat.format(Date.parse(fixture.kickoffAt)))}</span>`;
-      if (fixture.status === "played") {
-        const outcome = fixture.myScore > fixture.opponentScore ? "V" : fixture.myScore < fixture.opponentScore ? "D" : "N";
-        const label = fixture.forfeit === "me" ? " · forfait" : fixture.forfeit === "opponent" ? " · forfait adverse" : fixture.forfeit === "both" ? " · double forfait" : "";
-        result = `<span class="league-chip is-${outcome}">${outcome} ${fixture.myScore}-${fixture.opponentScore}${label}</span>`;
-      } else if (fixture.status === "locked") {
-        result = `<span class="league-chip">Équipes figées</span>`;
-      }
-      const clickable = fixture.status !== "scheduled";
-      return `<li><${clickable ? `button type="button" data-match="${fixture.id}"` : "div"} class="league-fixture">
-        <span class="league-round">J${fixture.round}</span>
-        <span class="league-fixture-main"><strong>${esc(fixture.opponent)}</strong><small>${esc(when)} · ${fixture.isHome ? "domicile" : "extérieur"}</small></span>
-        ${result}</${clickable ? "button" : "div"}></li>`;
-    }).join("");
-    return `<article class="league-card league-half"><p class="league-kicker">MON CALENDRIER</p><ul class="league-fixtures">${rows}</ul></article>`;
-  }
-
   function render() {
     if (failure) {
       body.innerHTML = `<p class="league-note is-error">${esc(failure)}</p>`;
@@ -349,7 +329,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     const banner = data.league.status === "active" && starts > now()
       ? `<p class="league-banner">Le championnat commence le ${esc(dayFormat.format(starts))}. La première journée se joue le mercredi suivant ce lundi.</p>`
       : "";
-    body.innerHTML = pseudoMarkup() + banner + nextMatchMarkup() + standingsMarkup() + fixturesMarkup() + queueAdminMarkup();
+    body.innerHTML = pseudoMarkup() + banner + nextMatchMarkup() + standingsMarkup() + queueAdminMarkup();
     mountStage();
   }
 
@@ -464,6 +444,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
   });
 
   return {
+    openMatch,
     async show() {
       render();
       await load();

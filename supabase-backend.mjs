@@ -237,6 +237,9 @@ export function createSupabaseApiHandler({
     if (request.method === "GET" && url.pathname === "/api/league") {
       return sendJson(response, 200, await rpc("matchlight_league_overview", {}, { accessToken }));
     }
+    if (request.method === "GET" && url.pathname === "/api/league/calendar") {
+      return sendJson(response, 200, await rpc("matchlight_league_calendar", {}, { accessToken }));
+    }
     // Every signed-in player can see who is waiting and the lineups in the queue.
     const queueRoute = url.pathname.match(/^\/api\/league\/queue(?:\/([0-9a-f-]{36}))?$/);
     if (request.method === "GET" && queueRoute) {

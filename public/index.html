@@ -108,6 +108,10 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Ligue</span>
             </button>
+            <button class="nav-button" data-view="calendar" id="calendarNav" hidden>
+              <span class="nav-indicator" aria-hidden="true"></span>
+              <span>Calendrier</span>
+            </button>
             <button class="nav-button" data-view="market" id="marketNav" hidden>
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Marché</span>
@@ -332,10 +336,17 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               </div>
             </div>
             <div class="league-body" id="leagueBody"></div>
-            <dialog class="league-dialog" id="leagueMatchDialog" aria-label="Détail du match">
-              <button type="button" class="team-picker-close" data-close aria-label="Fermer">✕</button>
-              <div id="leagueMatchBody"></div>
-            </dialog>
+          </section>
+
+          <section class="view" id="calendarView" data-view-panel="calendar" aria-labelledby="calendarHeading" hidden>
+            <div class="subpage-header">
+              <div class="subpage-title">
+                <p class="phase-label"><span class="live-dot"></span> CALENDRIER</p>
+                <h1 id="calendarHeading">Le calendrier.</h1>
+                <p class="subpage-copy">Tous les matchs du championnat, journée par journée, et ton parcours.</p>
+              </div>
+            </div>
+            <div class="calendar-body" id="calendarBody"></div>
           </section>
 
           <section class="view" id="marketView" data-view-panel="market" aria-labelledby="marketHeading" hidden>
@@ -505,6 +516,10 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
           <button type="submit" class="primary-button" id="humanSubmit">Valider</button>
         </div>
       </form>
+    </dialog>
+    <dialog class="league-dialog" id="leagueMatchDialog" aria-label="Détail du match">
+      <button type="button" class="team-picker-close" data-close aria-label="Fermer">✕</button>
+      <div id="leagueMatchBody"></div>
     </dialog>
     <dialog class="league-dialog discord-gate" id="discordGate" aria-labelledby="discordGateTitle">
       <p class="league-kicker">DISCORD</p>
