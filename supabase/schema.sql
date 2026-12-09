@@ -3801,3 +3801,32 @@ REVOKE ALL ON FUNCTION public.matchlight_league_live_now() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.matchlight_league_watch(bigint) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.matchlight_league_live_now() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_league_watch(bigint) TO authenticated;
+
+-- League win reward: 150 credits to the winner of each played league match (a win by forfeit counts).
+ALTER TABLE public.league_matches ADD COLUMN IF NOT EXISTS win_rewarded_at timestamptz;
+
+-- Back-pay the matches already played, once (win_rewarded_at makes it safe to re-run).
+WITH won AS (
+  UPDATE public.league_matches AS m SET win_rewarded_at = now()
+  WHERE m.status = 'played' AND m.win_rewarded_at IS NULL
+  RETURNING CASE WHEN m.home_score > m.away_score THEN m.home_id
+                 WHEN m.away_score > m.home_score THEN m.away_id END AS winner_id
+), paid AS (
+  SELECT winner_id, count(*) * 150 AS reward FROM won WHERE winner_id IS NOT NULL GROUP BY winner_id
+)
+UPDATE public.wallets AS w SET credits = w.credits + paid.reward
+FROM paid WHERE w.account_id = paid.winner_id;
+
+DO $patch$
+DECLARE
+  v_def text;
+  v_old text := E'forfeit = v_forfeit, played_at = now(), events = v_events\n    WHERE id = v_match.id;';
+  v_new text := E'forfeit = v_forfeit, played_at = now(), events = v_events, win_rewarded_at = now()\n    WHERE id = v_match.id;\n    UPDATE public.wallets SET credits = credits + 150\n    WHERE account_id = CASE WHEN v_home_goals > v_away_goals THEN v_match.home_id\n                            WHEN v_away_goals > v_home_goals THEN v_match.away_id END;';
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_league_tick()'::regprocedure);
+  IF position('win_rewarded_at' in v_def) = 0 THEN
+    IF position(v_old in v_def) = 0 THEN RAISE EXCEPTION 'tick body changed'; END IF;
+    EXECUTE replace(v_def, v_old, v_new);
+  END IF;
+END
+$patch$;
