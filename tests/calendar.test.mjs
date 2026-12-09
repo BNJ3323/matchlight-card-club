@@ -17,6 +17,7 @@ async function start() {
     if (url.endsWith("/auth/v1/token?grant_type=password")) return json({ access_token: "access-test-token", refresh_token: "refresh-test-token", expires_in: 3600, user });
     if (url.endsWith("/auth/v1/user")) return json(user);
     if (url.endsWith("/rpc/matchlight_league_calendar")) return json({ league: true, rounds: [] });
+    if (url.includes("/rpc/matchlight_league_live_now") || url.includes("/rpc/matchlight_league_watch")) return json({ live: false, matches: [] });
     throw new Error(`Unexpected Supabase request: ${url}`);
   };
   const app = createAppServer({
@@ -39,4 +40,15 @@ test("the calendar of the league is served to signed-in players", async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { league: true, rounds: [] });
   assert.ok(calls.at(-1).url.endsWith("/rpc/matchlight_league_calendar"));
+});
+
+test("any live match of my league can be listed and followed", async () => {
+  const { send, calls } = await start();
+  assert.equal((await send("/api/league/live-now", "GET")).status, 200);
+  assert.ok(calls.at(-1).url.endsWith("/rpc/matchlight_league_live_now"));
+  assert.equal((await send("/api/league/watch/42", "GET")).status, 200);
+  assert.deepEqual(calls.at(-1).body, { p_match_id: 42 });
+  const before = calls.length;
+  assert.notEqual((await send("/api/league/watch/abc", "GET")).status, 200);
+  assert.equal(calls.slice(before).filter((call) => call.url.includes("/rpc/")).length, 0);
 });

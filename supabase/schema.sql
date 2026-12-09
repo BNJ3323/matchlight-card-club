@@ -2636,7 +2636,7 @@ BEGIN
     WHERE (e ->> 'minute')::integer <= v_minute
   ), '[]'::jsonb);
   SELECT coalesce(jsonb_agg(jsonb_build_object(
-    'home', h.name, 'away', a.name,
+    'id', o.id, 'home', h.name, 'away', a.name,
     'homeGoals', (SELECT count(*) FROM jsonb_array_elements(ev) AS x WHERE x ->> 'side' = 'home' AND (x ->> 'minute')::integer <= v_minute),
     'awayGoals', (SELECT count(*) FROM jsonb_array_elements(ev) AS x WHERE x ->> 'side' = 'away' AND (x ->> 'minute')::integer <= v_minute)
   ) ORDER BY o.id), '[]'::jsonb)
@@ -3713,6 +3713,7 @@ BEGIN
       'homeScore', CASE WHEN m.status = 'played' THEN m.home_score END,
       'awayScore', CASE WHEN m.status = 'played' THEN m.away_score END,
       'forfeit', m.forfeit,
+      'live', m.status = 'locked' AND m.kickoff_at <= now() AND now() < m.kickoff_at + interval '160 seconds',
       'mine', m.home_id = v_user_id OR m.away_id = v_user_id,
       'iAmHome', m.home_id = v_user_id
     ) ORDER BY m.kickoff_at, m.id)) AS round_json
@@ -3727,3 +3728,76 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.matchlight_league_calendar() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.matchlight_league_calendar() TO authenticated;
+
+-- Watching other matches: every club of a league can follow any live match of that league.
+CREATE OR REPLACE FUNCTION public.matchlight_league_live_now()
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+BEGIN
+  PERFORM public.matchlight_league_tick();
+  RETURN jsonb_build_object('now', now(), 'matches', coalesce((
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', m.id, 'round', m.round, 'kickoffAt', m.kickoff_at,
+      'homeName', h.name, 'awayName', a.name,
+      'mine', m.home_id = v_user_id OR m.away_id = v_user_id
+    ) ORDER BY m.kickoff_at, m.id)
+    FROM public.league_matches AS m
+    JOIN public.accounts AS h ON h.id = m.home_id
+    JOIN public.accounts AS a ON a.id = m.away_id
+    WHERE m.status = 'locked' AND m.kickoff_at <= now() AND now() < m.kickoff_at + interval '160 seconds'
+      AND coalesce((m.home_lineup ->> 'complete')::boolean, false) AND coalesce((m.away_lineup ->> 'complete')::boolean, false)
+      AND m.league_id IN (SELECT league_id FROM public.league_members WHERE account_id = v_user_id)
+  ), '[]'::jsonb));
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_league_watch(p_match_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_match public.league_matches%ROWTYPE;
+  v_elapsed double precision;
+  v_minute integer;
+  v_events jsonb;
+BEGIN
+  PERFORM public.matchlight_league_tick();
+  SELECT m.* INTO v_match
+  FROM public.league_matches AS m
+  WHERE m.id = p_match_id AND m.status = 'locked' AND m.kickoff_at <= now() AND now() < m.kickoff_at + interval '160 seconds'
+    AND coalesce((m.home_lineup ->> 'complete')::boolean, false) AND coalesce((m.away_lineup ->> 'complete')::boolean, false)
+    AND m.league_id IN (SELECT league_id FROM public.league_members WHERE account_id = v_user_id);
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('now', now(), 'live', false);
+  END IF;
+  v_elapsed := extract(epoch FROM now() - v_match.kickoff_at);
+  v_minute := least(90, floor(v_elapsed)::integer);
+  v_events := coalesce((
+    SELECT jsonb_agg(e) FROM jsonb_array_elements(public.matchlight_league_events(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS e
+    WHERE (e ->> 'minute')::integer <= v_minute
+  ), '[]'::jsonb);
+  RETURN jsonb_build_object(
+    'now', now(), 'live', true, 'matchId', v_match.id, 'round', v_match.round,
+    'kickoffAt', v_match.kickoff_at, 'elapsed', v_elapsed, 'minute', v_minute,
+    'iAmHome', v_match.home_id = v_user_id,
+    'homeName', (SELECT name FROM public.accounts WHERE id = v_match.home_id),
+    'awayName', (SELECT name FROM public.accounts WHERE id = v_match.away_id),
+    'events', v_events, 'others', '[]'::jsonb
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_league_live_now() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.matchlight_league_watch(bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.matchlight_league_live_now() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_league_watch(bigint) TO authenticated;

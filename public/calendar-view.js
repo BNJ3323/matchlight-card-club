@@ -4,7 +4,7 @@ const dayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "nume
 const clockFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
 const shortFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
 
-export function createCalendarView({ requestJson, escapeHtml, openMatch }) {
+export function createCalendarView({ requestJson, escapeHtml, openMatch, watchMatch }) {
   const root = document.querySelector("#calendarView");
   const body = root.querySelector("#calendarBody");
   let data = null;
@@ -23,6 +23,7 @@ export function createCalendarView({ requestJson, escapeHtml, openMatch }) {
   }
 
   function resultChip(match) {
+    if (match.live) return `<span class="calendar-score is-live">EN DIRECT</span>`;
     if (match.status === "played") {
       const forfeit = match.forfeit ? " · forfait" : "";
       return `<span class="calendar-score">${match.homeScore} - ${match.awayScore}${forfeit}</span>`;
@@ -38,8 +39,8 @@ export function createCalendarView({ requestJson, escapeHtml, openMatch }) {
       const day = dayFormat.format(Date.parse(match.kickoffAt));
       const heading = day === lastDay ? "" : `<li class="calendar-day">${esc(day)}</li>`;
       lastDay = day;
-      const clickable = match.status === "played" || (match.mine && match.status !== "scheduled");
-      const tag = clickable ? `button type="button" data-match="${match.id}"` : "div";
+      const clickable = match.live || match.status === "played" || (match.mine && match.status !== "scheduled");
+      const tag = clickable ? `button type="button" ${match.live ? "data-watch" : "data-match"}="${match.id}"` : "div";
       return `${heading}<li><${tag} class="calendar-match${match.mine ? " is-mine" : ""}">
         <span class="calendar-time">${esc(clockFormat.format(Date.parse(match.kickoffAt)))}</span>
         <span class="calendar-team is-home${match.iAmHome ? " is-me" : ""}">${esc(match.homeName)}</span>
@@ -104,6 +105,8 @@ export function createCalendarView({ requestJson, escapeHtml, openMatch }) {
   }
 
   body.addEventListener("click", (event) => {
+    const live = event.target.closest("[data-watch]");
+    if (live) return watchMatch(live.dataset.watch);
     const match = event.target.closest("[data-match]");
     if (match) return openMatch(match.dataset.match);
     const step = event.target.closest("[data-step]");

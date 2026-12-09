@@ -802,7 +802,12 @@ const leagueView = createLeagueView({
   openTeam: () => showView("team")
 });
 
-const calendarView = createCalendarView({ requestJson, escapeHtml, openMatch: (id) => leagueView.openMatch(id) });
+const calendarView = createCalendarView({ requestJson, escapeHtml, openMatch: (id) => leagueView.openMatch(id),
+  watchMatch: async (id) => {
+    showView("league");
+    try { await leagueView.watchMatch(id); } catch (error) { setToast(error.message, true); }
+  }
+});
 
 const marketView = createMarketView({
   requestJson,

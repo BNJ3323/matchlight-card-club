@@ -251,6 +251,13 @@ export function createSupabaseApiHandler({
       if (!team) throw Object.assign(new Error("Ce club n'est pas dans la file d'attente."), { status: 404 });
       return sendJson(response, 200, team);
     }
+    if (request.method === "GET" && url.pathname === "/api/league/live-now") {
+      return sendJson(response, 200, await rpc("matchlight_league_live_now", {}, { accessToken }));
+    }
+    const watchRoute = url.pathname.match(/^\/api\/league\/watch\/(\d{1,15})$/);
+    if (request.method === "GET" && watchRoute) {
+      return sendJson(response, 200, await rpc("matchlight_league_watch", { p_match_id: Number(watchRoute[1]) }, { accessToken }));
+    }
     if (request.method === "GET" && url.pathname === "/api/league/live") {
       return sendJson(response, 200, await rpc("matchlight_league_live", {}, { accessToken }));
     }

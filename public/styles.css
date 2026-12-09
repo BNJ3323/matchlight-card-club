@@ -1424,3 +1424,7 @@ button.calendar-match:hover { border-color: var(--line-strong); }
 .calendar-score { min-width: 64px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
 .calendar-score.is-pending, .calendar-score.is-soon { font-weight: 600; font-size: 12px; opacity: .65; }
 @media (max-width: 560px) { .calendar-match { grid-template-columns: 44px minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; padding: 8px; } .calendar-team { font-size: 13px; } }
+
+.calendar-score.is-live { color: #ff5d73; opacity: 1; font-weight: 800; font-size: 12px; letter-spacing: .08em; }
+.league-live-others li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.league-live-others .secondary-button { min-height: 38px; padding: 0 14px; }
