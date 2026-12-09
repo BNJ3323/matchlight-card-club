@@ -1,5 +1,5 @@
 // "Ligue" tab: waiting queue, the next match with the opposing team, standings and fixtures.
-// All rules (schedule, freeze the evening before, simulation) live in the database; this file only displays them.
+// All rules (schedule, freeze one hour before the match, simulation) live in the database; this file only displays them.
 import { formationSlots } from "/team.js";
 import { kitMarkup } from "./kit.js";
 import { createChanceStage } from "./chance-stage.js";
