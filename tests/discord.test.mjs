@@ -12,7 +12,7 @@ const FRIEND = "6b1d6c42-1f0e-4b9a-9d57-0c3a2f6f1a11";
 
 async function start({ linked = false, discord = true } = {}) {
   const user = { id: "3e51e08a-518e-4d27-9482-ff95db7e2bb4", email: "joueur@example.test" };
-  const state = { linked, calls: [], posts: [] };
+  const state = { linked, calls: [], posts: [], league: [] };
   const fetchImpl = async (url, options = {}) => {
     const body = options.body && typeof options.body === "string" && options.body.startsWith("{") ? JSON.parse(options.body) : options.body;
     state.calls.push({ url, body });
@@ -25,12 +25,14 @@ async function start({ linked = false, discord = true } = {}) {
     if (url === "https://discord.com/api/v10/oauth2/token") return json({ access_token: "discord-token" });
     if (url === "https://discord.com/api/v10/users/@me") return json({ id: "111111111111111111", username: "kuko", global_name: "Kuko" });
     if (url === "https://discord.test/hook") { state.posts.push(body); return new Response(null, { status: 204 }); }
+    if (url === "https://discord.test/league") { state.league.push(body); return new Response(null, { status: 204 }); }
+    if (url.endsWith("/rpc/matchlight_discord_due_league")) return json([{ round: 3, homeName: "Kuko", homeDiscord: "111111111111111111", awayName: "Pandora", awayDiscord: "222222222222222222" }]);
     throw new Error(`Unexpected request: ${url}`);
   };
   const app = createAppServer({
     env: {
       STORAGE_MODE: "supabase", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "public-test-key", SUPABASE_SECRET_KEY: "secret-test-key",
-      ...(discord ? { DISCORD_CLIENT_ID: "client", DISCORD_CLIENT_SECRET: "secret", DISCORD_WEBHOOK_PINGS: "https://discord.test/hook", PUBLIC_URL: "http://127.0.0.1" } : {})
+      ...(discord ? { DISCORD_CLIENT_ID: "client", DISCORD_CLIENT_SECRET: "secret", DISCORD_WEBHOOK_PINGS: "https://discord.test/hook", DISCORD_WEBHOOK_LEAGUE: "https://discord.test/league", PUBLIC_URL: "http://127.0.0.1" } : {})
     },
     fetchImpl
   });
@@ -43,7 +45,7 @@ async function start({ linked = false, discord = true } = {}) {
   const send = (path, method = "GET", body, moreCookies = "") => fetch(`${baseUrl}${path}`, {
     method, redirect: "manual", headers: { Cookie: `${cookie}${moreCookies}`, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body)
   });
-  return { baseUrl, state, send, cookie };
+  return { baseUrl, state, send, cookie, app };
 }
 
 test("the config says whether Discord is required", async () => {
@@ -98,4 +100,24 @@ test("without Discord keys nothing is required", async () => {
   const { send } = await start({ discord: false });
   assert.notEqual((await send("/api/friendly")).status, 403);
   assert.equal((await send("/api/discord/status")).status, 404);
+});
+
+test("league kick-offs go to their own channel, friendlies to the other", async () => {
+  const { app, state } = await start({ linked: true });
+  const { createDiscord } = await import("../discord.mjs");
+  const discord = createDiscord({
+    env: { DISCORD_CLIENT_ID: "c", DISCORD_CLIENT_SECRET: "s", DISCORD_WEBHOOK_PINGS: "https://discord.test/hook", DISCORD_WEBHOOK_LEAGUE: "https://discord.test/league" },
+    supabaseUrl: "https://example.supabase.co", anonKey: "k", serviceRoleKey: "s",
+    fetchImpl: async (url, options = {}) => {
+      if (url.endsWith("/rpc/matchlight_discord_due_league")) return json([{ round: 3, homeName: "Kuko", homeDiscord: "111111111111111111", awayName: "Pandora", awayDiscord: "222222222222222222" }]);
+      state.league.push({ url, body: JSON.parse(options.body) });
+      return new Response(null, { status: 204 });
+    }
+  });
+  void app;
+  await discord.announceLeague();
+  assert.equal(state.league.length, 1);
+  assert.equal(state.league[0].url, "https://discord.test/league");
+  assert.match(state.league[0].body.content, /Journée 3.*<@111111111111111111>.*<@222222222222222222>/);
+  assert.equal(state.posts.length, 0);
 });
