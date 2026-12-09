@@ -25,6 +25,8 @@ services:
         sync: false
       - key: DISCORD_WEBHOOK_PINGS
         sync: false
+      - key: DISCORD_WEBHOOK_LEAGUE
+        sync: false
       # Optional: e-mail alerts about suspicious activity (Resend API key, resend.com).
       - key: RESEND_API_KEY
         sync: false

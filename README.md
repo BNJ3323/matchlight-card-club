@@ -109,4 +109,4 @@ To avoid floods, an alert is mailed at most once per hour for the same type and 
 
 ## Discord link and pings
 
-Set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` (and the OAuth2 redirect `https://<site>/api/discord/callback` in the Discord developer portal) and every account must link its Discord (scope `identify`) before playing; until they are set nothing is required. With `DISCORD_WEBHOOK_PINGS` (a channel webhook) and `SUPABASE_SECRET_KEY`, the server mentions the player when a friend challenges them or accepts a challenge, and five minutes before a league match kicks off.
+Set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` (and the OAuth2 redirect `https://<site>/api/discord/callback` in the Discord developer portal) and every account must link its Discord (scope `identify`) before playing; until they are set nothing is required. With `DISCORD_WEBHOOK_PINGS` (a channel webhook; add `DISCORD_WEBHOOK_LEAGUE` to send the league kick-offs to a second channel) and `SUPABASE_SECRET_KEY`, the server mentions the player when a friend challenges them or accepts a challenge, and five minutes before a league match kicks off.

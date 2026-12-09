@@ -20,7 +20,9 @@ function json(response, status, value) {
 export function createDiscord({ env = {}, supabaseUrl, anonKey, serviceRoleKey = "", publicUrl = "", fetchImpl = fetch, onAlert = () => {} }) {
   const clientId = env.DISCORD_CLIENT_ID || "";
   const clientSecret = env.DISCORD_CLIENT_SECRET || "";
+  // Friendlies go to DISCORD_WEBHOOK_PINGS, league kick-offs to DISCORD_WEBHOOK_LEAGUE (same channel if unset).
   const webhook = env.DISCORD_WEBHOOK_PINGS || "";
+  const leagueWebhook = env.DISCORD_WEBHOOK_LEAGUE || webhook;
   const enabled = Boolean(clientId && clientSecret);
   const base = supabaseUrl.replace(/\/+$/, "");
   const linkedUsers = new Set(); // a link is never removed, so "linked" can be remembered
@@ -118,10 +120,10 @@ export function createDiscord({ env = {}, supabaseUrl, anonKey, serviceRoleKey =
     return false;
   }
 
-  async function post(content, users) {
-    if (!webhook || !content) return;
+  async function post(content, users, target = webhook) {
+    if (!target || !content) return;
     try {
-      await fetchImpl(webhook, {
+      await fetchImpl(target, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content, allowed_mentions: { users: users.filter(Boolean) } })
@@ -154,14 +156,15 @@ export function createDiscord({ env = {}, supabaseUrl, anonKey, serviceRoleKey =
     for (const match of due) {
       await post(
         `🏟️ Journée ${match.round} : ${mention(match.homeDiscord, match.homeName)} contre ${mention(match.awayDiscord, match.awayName)} — coup d’envoi dans quelques minutes !`,
-        [match.homeDiscord, match.awayDiscord]
+        [match.homeDiscord, match.awayDiscord],
+        leagueWebhook
       );
     }
   }
 
   // Checks every 30 seconds for league matches that are about to start.
   function startLeagueWatch() {
-    if (!enabled || !webhook || !serviceRoleKey) return () => {};
+    if (!enabled || !leagueWebhook || !serviceRoleKey) return () => {};
     const timer = setInterval(() => announceLeague().catch((error) => onAlert("discord-ping", "discord", { erreur: error.message })), LEAGUE_CHECK_MS);
     timer.unref?.();
     return () => clearInterval(timer);
