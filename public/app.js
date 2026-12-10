@@ -824,7 +824,7 @@ const marketView = createMarketView({
 
 const discordGate = createDiscordGate({ requestJson });
 
-const chatView = createChat({ requestJson, setToast, escapeHtml });
+const chatView = createChat({ requestJson, setToast, escapeHtml, onBonus: () => refreshClub({ includeCatalog: false }).catch(() => {}) });
 const tradesView = createTradesView({
   requestJson,
   setToast,

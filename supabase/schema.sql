@@ -3898,3 +3898,49 @@ REVOKE ALL ON FUNCTION public.matchlight_chat_list(bigint) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.matchlight_chat_post(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.matchlight_chat_list(bigint) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_chat_post(text) TO authenticated;
+
+-- Chat command "/bengylebg": 100 credits, at most 5 times per player. The command itself is not posted.
+CREATE TABLE IF NOT EXISTS public.chat_bonus_uses (
+  account_id uuid PRIMARY KEY REFERENCES public.accounts(id) ON DELETE CASCADE,
+  uses integer NOT NULL DEFAULT 0
+);
+ALTER TABLE public.chat_bonus_uses ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.chat_bonus_uses FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_chat_post(p_body text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_body text;
+  v_id bigint;
+  v_uses integer;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  v_body := btrim(regexp_replace(coalesce(p_body, ''), '[[:cntrl:]]+', ' ', 'g'));
+  IF char_length(v_body) < 1 OR char_length(v_body) > 300 THEN
+    RAISE EXCEPTION 'Écris un message de 1 à 300 caractères.' USING ERRCODE = '22023';
+  END IF;
+  IF lower(v_body) = '/bengylebg' THEN
+    INSERT INTO public.chat_bonus_uses AS b (account_id, uses) VALUES (v_user_id, 1)
+    ON CONFLICT (account_id) DO UPDATE SET uses = b.uses + 1 WHERE b.uses < 5
+    RETURNING b.uses INTO v_uses;
+    IF v_uses IS NULL THEN
+      RAISE EXCEPTION 'Tu as déjà utilisé cette commande 5 fois.' USING ERRCODE = 'P0001';
+    END IF;
+    UPDATE public.wallets SET credits = credits + 100 WHERE account_id = v_user_id;
+    RETURN jsonb_build_object('bonus', 100, 'uses', v_uses, 'max', 5);
+  END IF;
+  IF (SELECT count(*) FROM public.chat_messages WHERE account_id = v_user_id AND created_at > now() - interval '20 seconds') >= 6 THEN
+    RAISE EXCEPTION 'Doucement, attends quelques secondes avant de réécrire.' USING ERRCODE = 'P0001';
+  END IF;
+  INSERT INTO public.chat_messages (account_id, body) VALUES (v_user_id, v_body) RETURNING id INTO v_id;
+  DELETE FROM public.chat_messages WHERE id < v_id - 500;
+  RETURN jsonb_build_object('id', v_id);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_chat_post(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.matchlight_chat_post(text) TO authenticated;
