@@ -1,5 +1,5 @@
 // Shared rules for a club's team sheet: a formation, 11 starters and 7 substitutes.
-export const FORMATIONS = ["4-3-3", "4-4-2", "4-2-3-1", "3-5-2", "3-4-3", "5-3-2"];
+export const FORMATIONS = ["4-3-3", "4-4-2", "4-2-3-1", "3-5-2", "3-4-3", "5-3-2", "4-1-4-1", "4-5-1", "4-3-2-1", "4-4-1-1", "3-4-1-2", "3-4-2-1", "5-4-1", "4-2-2-2"];
 export const DEFAULT_FORMATION = FORMATIONS[0];
 export const STARTER_COUNT = 11;
 export const BENCH_COUNT = 7;
