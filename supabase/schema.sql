@@ -824,7 +824,7 @@ UPDATE storage.buckets SET public = false WHERE id = 'player-images';
 -- NULL for an empty slot). The function checks ownership and uniqueness.
 CREATE TABLE IF NOT EXISTS lineups (
   account_id uuid PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
-  formation text NOT NULL CHECK (formation IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2')),
+  formation text NOT NULL CHECK (formation IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2', '4-1-4-1', '4-5-1', '4-3-2-1', '4-4-1-1', '3-4-1-2', '3-4-2-1', '5-4-1', '4-2-2-2')),
   starters text[] NOT NULL CHECK (cardinality(starters) = 11),
   bench text[] NOT NULL CHECK (cardinality(bench) = 7),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -866,7 +866,7 @@ DECLARE
   v_owned integer;
   v_players integer;
 BEGIN
-  IF p_formation IS NULL OR p_formation NOT IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2') THEN
+  IF p_formation IS NULL OR p_formation NOT IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2', '4-1-4-1', '4-5-1', '4-3-2-1', '4-4-1-1', '3-4-1-2', '3-4-2-1', '5-4-1', '4-2-2-2') THEN
     RAISE EXCEPTION 'Formation inconnue.' USING ERRCODE = '22023';
   END IF;
   IF cardinality(p_starters) IS DISTINCT FROM 11 OR cardinality(p_bench) IS DISTINCT FROM 7 THEN
@@ -2222,7 +2222,7 @@ CREATE TABLE IF NOT EXISTS lineup_teams (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 30),
-  formation text NOT NULL CHECK (formation IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2')),
+  formation text NOT NULL CHECK (formation IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2', '4-1-4-1', '4-5-1', '4-3-2-1', '4-4-1-1', '3-4-1-2', '3-4-2-1', '5-4-1', '4-2-2-2')),
   starters text[] NOT NULL CHECK (cardinality(starters) = 11),
   bench text[] NOT NULL CHECK (cardinality(bench) = 7),
   is_league boolean NOT NULL DEFAULT false,
@@ -2259,7 +2259,7 @@ DECLARE
   v_owned integer;
   v_players integer;
 BEGIN
-  IF p_formation IS NULL OR p_formation NOT IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2') THEN
+  IF p_formation IS NULL OR p_formation NOT IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2', '4-1-4-1', '4-5-1', '4-3-2-1', '4-4-1-1', '3-4-1-2', '3-4-2-1', '5-4-1', '4-2-2-2') THEN
     RAISE EXCEPTION 'Formation inconnue.' USING ERRCODE = '22023';
   END IF;
   IF cardinality(p_starters) IS DISTINCT FROM 11 OR cardinality(p_bench) IS DISTINCT FROM 7 THEN
@@ -4110,3 +4110,10 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.matchlight_chat_post(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.matchlight_chat_post(text) TO authenticated;
+
+-- More formations: the allowed list was extended in the two tables and the two functions that check it
+-- (the lineup save and matchlight_validate_team). The same list is in lineup-domain.mjs and public/team.js.
+ALTER TABLE public.lineups DROP CONSTRAINT IF EXISTS lineups_formation_check;
+ALTER TABLE public.lineups ADD CONSTRAINT lineups_formation_check CHECK (formation IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2', '4-1-4-1', '4-5-1', '4-3-2-1', '4-4-1-1', '3-4-1-2', '3-4-2-1', '5-4-1', '4-2-2-2'));
+ALTER TABLE public.lineup_teams DROP CONSTRAINT IF EXISTS lineup_teams_formation_check;
+ALTER TABLE public.lineup_teams ADD CONSTRAINT lineup_teams_formation_check CHECK (formation IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2', '4-1-4-1', '4-5-1', '4-3-2-1', '4-4-1-1', '3-4-1-2', '3-4-2-1', '5-4-1', '4-2-2-2'));
