@@ -13,7 +13,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 95,
       "rarity": "ICONIC",
       "stats": {
@@ -34,7 +34,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 95,
       "rarity": "ICONIC",
       "stats": {
@@ -55,7 +55,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 94,
       "rarity": "ICONIC",
       "stats": {
@@ -76,7 +76,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 94,
       "rarity": "ICONIC",
       "stats": {
@@ -97,7 +97,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "LW",
       "rating": 93,
       "rarity": "ICONIC",
       "stats": {
@@ -118,7 +118,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 93,
       "rarity": "ICONIC",
       "stats": {
@@ -139,7 +139,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 93,
       "rarity": "ICONIC",
       "stats": {
@@ -160,7 +160,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 92,
       "rarity": "ICONIC",
       "stats": {
@@ -181,7 +181,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 92,
       "rarity": "ICONIC",
       "stats": {
@@ -202,7 +202,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "RW",
       "rating": 92,
       "rarity": "ICONIC",
       "stats": {
@@ -223,7 +223,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 92,
       "rarity": "ICONIC",
       "stats": {
@@ -244,7 +244,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 92,
       "rarity": "ICONIC",
       "stats": {
@@ -265,7 +265,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 92,
       "rarity": "ICONIC",
       "stats": {
@@ -286,7 +286,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 92,
       "rarity": "ICONIC",
       "stats": {
@@ -349,7 +349,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 92,
       "rarity": "ICONIC",
       "stats": {
@@ -370,7 +370,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 92,
       "rarity": "ICONIC",
       "stats": {
@@ -391,7 +391,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -412,7 +412,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -433,7 +433,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -454,7 +454,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -475,7 +475,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -496,7 +496,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -517,7 +517,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -538,7 +538,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "RB",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -559,7 +559,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -580,7 +580,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "RB",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -622,7 +622,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -643,7 +643,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 91,
       "rarity": "ICONIC",
       "stats": {
@@ -685,7 +685,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "LB",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -706,7 +706,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -727,7 +727,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "LW",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -748,7 +748,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "RW",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -769,7 +769,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -790,7 +790,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -811,7 +811,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -832,7 +832,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -853,7 +853,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -895,7 +895,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "LM",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -916,7 +916,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -937,7 +937,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -958,7 +958,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -979,7 +979,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -1000,7 +1000,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -1021,7 +1021,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 90,
       "rarity": "ICONIC",
       "stats": {
@@ -1042,7 +1042,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1063,7 +1063,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1084,7 +1084,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1105,7 +1105,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "LB",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1126,7 +1126,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "RB",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1147,7 +1147,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "RW",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1168,7 +1168,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "RB",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1189,7 +1189,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1210,7 +1210,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1231,7 +1231,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1252,7 +1252,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1273,7 +1273,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "RW",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1294,7 +1294,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1336,7 +1336,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1357,7 +1357,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1378,7 +1378,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1399,7 +1399,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1420,7 +1420,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1441,7 +1441,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1462,7 +1462,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1483,7 +1483,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1504,7 +1504,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1525,7 +1525,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1546,7 +1546,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 89,
       "rarity": "ICONIC",
       "stats": {
@@ -1567,7 +1567,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1588,7 +1588,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1609,7 +1609,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1651,7 +1651,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1672,7 +1672,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1693,7 +1693,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "RM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1714,7 +1714,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1735,7 +1735,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "LM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1756,7 +1756,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1777,7 +1777,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "LM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1798,7 +1798,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1819,7 +1819,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1840,7 +1840,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1861,7 +1861,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1882,7 +1882,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "RB",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1903,7 +1903,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1945,7 +1945,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1966,7 +1966,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -1987,7 +1987,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -2008,7 +2008,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -2029,7 +2029,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -2050,7 +2050,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -2071,7 +2071,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "RW",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -2092,7 +2092,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -2113,7 +2113,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "LM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -2134,7 +2134,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -2155,7 +2155,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -2176,7 +2176,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -2197,7 +2197,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 88,
       "rarity": "ICONIC",
       "stats": {
@@ -2218,7 +2218,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CDM",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2239,7 +2239,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CDM",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2260,7 +2260,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2281,7 +2281,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CDM",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2302,7 +2302,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CDM",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2323,7 +2323,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2344,7 +2344,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "LW",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2365,7 +2365,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2386,7 +2386,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2407,7 +2407,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CAM",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2428,7 +2428,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "RW",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2449,7 +2449,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 87,
       "rarity": "ICONIC",
       "stats": {
@@ -2470,7 +2470,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 86,
       "rarity": "ICONIC",
       "stats": {
@@ -2491,7 +2491,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 86,
       "rarity": "ICONIC",
       "stats": {
@@ -2512,7 +2512,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CDM",
       "rating": 86,
       "rarity": "ICONIC",
       "stats": {
@@ -2533,7 +2533,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 86,
       "rarity": "ICONIC",
       "stats": {
@@ -2554,7 +2554,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "LB",
       "rating": 86,
       "rarity": "ICONIC",
       "stats": {
@@ -2575,7 +2575,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "FW",
+      "position": "ST",
       "rating": 86,
       "rarity": "ICONIC",
       "stats": {
@@ -2596,7 +2596,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "CB",
       "rating": 86,
       "rarity": "ICONIC",
       "stats": {
@@ -2617,7 +2617,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "DF",
+      "position": "RB",
       "rating": 86,
       "rarity": "ICONIC",
       "stats": {
@@ -2638,7 +2638,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CM",
       "rating": 86,
       "rarity": "ICONIC",
       "stats": {
@@ -2659,7 +2659,7 @@
       "club": "Icône",
       "league": "Icônes",
       "edition": "Icônes",
-      "position": "MF",
+      "position": "CDM",
       "rating": 86,
       "rarity": "ICONIC",
       "stats": {

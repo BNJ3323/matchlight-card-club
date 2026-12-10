@@ -14,6 +14,7 @@ import { createTradesView } from "/trades-view.js";
 import { createChat } from "/chat.js";
 import { createDailyReward } from "/daily.js";
 import { kitMarkup, loadKits } from "/kit.js";
+import { positionLabel, fillPositionSelect } from "/positions.js";
 
 loadKits();
 
@@ -366,7 +367,7 @@ function cardMarkup(card, index = 0, isPackPull = false) {
   return `
     <article class="${cardClass}" data-rarity="${escapeHtml(card.rarity)}" style="${cardStyle}">
       <div class="card-head">
-        <div class="card-rating">${card.rating}<span class="card-position">${escapeHtml(card.position)}</span></div>
+        <div class="card-rating">${card.rating}<span class="card-position">${escapeHtml(positionLabel(card.position))}</span></div>
         <span class="card-rarity-mark"><span class="rarity-star" aria-hidden="true"></span>${RARITY_LABELS[card.rarity] || card.rarity}</span>
       </div>
       <div class="portrait" aria-hidden="true">${kitMarkup(card)}</div>
@@ -408,7 +409,7 @@ function catalogueRowHtml(card) {
     <div class="catalogue-row" data-rarity="${card.rarity}">
       <strong class="catalogue-rating">${card.rating}</strong>
       <div class="catalogue-name"><strong>${escapeHtml(card.name)}</strong><span>${escapeHtml(card.club)} · ${escapeHtml(card.edition)}</span></div>
-      <span>${escapeHtml(card.position)}</span>
+      <span>${escapeHtml(positionLabel(card.position))}</span>
       <span>${escapeHtml(card.league)}</span>
       <span class="catalogue-rarity">${RARITY_LABELS[card.rarity] || card.rarity}</span>
       <button class="catalogue-detail-button" type="button" data-card-detail="${escapeHtml(card.id)}" data-card-origin="catalogue" aria-label="Ouvrir la fiche de ${escapeHtml(card.name)}">Fiche <span aria-hidden="true">↗</span></button>
@@ -502,12 +503,12 @@ function showPlayerDetail(card) {
   const statLabels = card.position === "GK" ? GOALKEEPER_STATS : OUTFIELD_STATS;
   elements.detailCard.dataset.rarity = card.rarity;
   elements.detailRating.textContent = String(card.rating);
-  elements.detailPosition.textContent = card.position;
+  elements.detailPosition.textContent = positionLabel(card.position);
   elements.detailPortrait.querySelector(".kit")?.remove();
   elements.detailPortrait.insertAdjacentHTML("afterbegin", kitMarkup(card));
   elements.detailCardName.textContent = card.name;
   elements.detailRarity.textContent = RARITY_LABELS[card.rarity] || card.rarity;
-  elements.detailEdition.textContent = `${card.edition} · ${card.position}`;
+  elements.detailEdition.textContent = `${card.edition} · ${positionLabel(card.position)}`;
   elements.detailName.textContent = card.name;
   elements.detailMeta.textContent = `${card.club} · ${card.league} · ${card.nationality}`;
   elements.detailStats.innerHTML = statLabels.map(({ key, label }) => `
@@ -752,6 +753,8 @@ elements.packShop.addEventListener("click", (event) => {
 renderPackShop();
 document.querySelector("#revealCollectionButton").addEventListener("click", () => showView("collection"));
 elements.collectionSearch.addEventListener("input", applyCollectionFilters);
+fillPositionSelect(elements.positionFilter);
+fillPositionSelect(elements.cataloguePosition);
 elements.positionFilter.addEventListener("change", applyCollectionFilters);
 elements.rarityFilter.addEventListener("change", applyCollectionFilters);
 elements.sortFilter.addEventListener("change", applyCollectionFilters);

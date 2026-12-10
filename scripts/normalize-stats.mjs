@@ -4,6 +4,7 @@
 // Deterministic and idempotent: stats depend only on rating, position and ids, never on the old stats.
 // Run it after apply-rating-boosts.mjs, which shifts stats by rating deltas.
 import { readFileSync, writeFileSync } from "node:fs";
+import { positionGroup } from "../card-domain.mjs";
 
 const FILES = ["la-liga", "ligue-1", "premier-league"].map((name) => new URL(`../data/${name}-rosters-2016-2027.json`, import.meta.url));
 const MAX_ABOVE_RATING = 6;
@@ -25,7 +26,7 @@ const PROFILES = {
 };
 
 export function faceStats(card) {
-  const profile = PROFILES[card.position];
+  const profile = PROFILES[positionGroup(card.position)];
   const f = unit(`style:${card.playerId}`);
   const cap = Math.min(99, card.rating + MAX_ABOVE_RATING);
   const raw = profile(card.rating, f).map((value, index) => value + 2 * unit(`${card.id}:${index}`));
@@ -33,7 +34,7 @@ export function faceStats(card) {
   return { pace, shooting, passing, dribbling, defending, physical };
 }
 
-const isTarget = (card) => (card.rarity === "RARE" || card.rarity === "ELITE") && PROFILES[card.position];
+const isTarget = (card) => (card.rarity === "RARE" || card.rarity === "ELITE") && PROFILES[positionGroup(card.position)];
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   let changed = 0;

@@ -2580,13 +2580,13 @@ BEGIN
       -- Scorer: strikers score most, then midfielders, then defenders; better players score more.
       v_total := 0;
       FOR v_card IN SELECT * FROM jsonb_array_elements(v_lineup) LOOP
-        v_total := v_total + CASE v_card ->> 'position' WHEN 'FW' THEN 6.0 WHEN 'MF' THEN 2.5 WHEN 'DF' THEN 1.0 ELSE 0.02 END
+        v_total := v_total + CASE WHEN v_card ->> 'position' IN ('FW','ST','LW','RW') THEN 6.0 WHEN v_card ->> 'position' IN ('MF','CAM','CM','CDM','LM','RM') THEN 2.5 WHEN v_card ->> 'position' IN ('DF','CB','LB','RB') THEN 1.0 ELSE 0.02 END
           * power((v_card ->> 'rating')::double precision / 80.0, 3);
       END LOOP;
       v_roll := public.matchlight_league_u(p_id || ':' || v_side || ':s' || v_i) * v_total;
       v_chosen := NULL;
       FOR v_card IN SELECT * FROM jsonb_array_elements(v_lineup) LOOP
-        v_weight := CASE v_card ->> 'position' WHEN 'FW' THEN 6.0 WHEN 'MF' THEN 2.5 WHEN 'DF' THEN 1.0 ELSE 0.02 END
+        v_weight := CASE WHEN v_card ->> 'position' IN ('FW','ST','LW','RW') THEN 6.0 WHEN v_card ->> 'position' IN ('MF','CAM','CM','CDM','LM','RM') THEN 2.5 WHEN v_card ->> 'position' IN ('DF','CB','LB','RB') THEN 1.0 ELSE 0.02 END
           * power((v_card ->> 'rating')::double precision / 80.0, 3);
         v_chosen := v_card;
         v_roll := v_roll - v_weight;
@@ -4117,3 +4117,10 @@ ALTER TABLE public.lineups DROP CONSTRAINT IF EXISTS lineups_formation_check;
 ALTER TABLE public.lineups ADD CONSTRAINT lineups_formation_check CHECK (formation IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2', '4-1-4-1', '4-5-1', '4-3-2-1', '4-4-1-1', '3-4-1-2', '3-4-2-1', '5-4-1', '4-2-2-2'));
 ALTER TABLE public.lineup_teams DROP CONSTRAINT IF EXISTS lineup_teams_formation_check;
 ALTER TABLE public.lineup_teams ADD CONSTRAINT lineup_teams_formation_check CHECK (formation IN ('4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2', '4-1-4-1', '4-5-1', '4-3-2-1', '4-4-1-1', '3-4-1-2', '3-4-2-1', '5-4-1', '4-2-2-2'));
+
+
+-- Real positions (Transfermarkt): cards.position now holds GK, CB, LB, RB, CDM, CM, CAM, LM, RM, LW, RW, ST.
+-- Legacy DF/MF/FW stay valid. The live table was updated from data/player-positions.json
+-- (same position for every season of a player); scorer weights above accept both vocabularies.
+UPDATE public.cards SET position = CASE position WHEN 'DF' THEN 'CB' WHEN 'MF' THEN 'CM' WHEN 'FW' THEN 'ST' ELSE position END
+ WHERE position IN ('DF','MF','FW');

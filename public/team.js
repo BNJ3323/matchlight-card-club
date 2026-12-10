@@ -1,4 +1,5 @@
 import { kitMarkup } from "./kit.js";
+import { positionLabel, fillPositionSelect } from "./positions.js";
 // "Équipe" tab: pick a formation, 11 starters and 7 substitutes from the collection.
 // The server stores card ids only; this module resolves them against the collection.
 
@@ -22,11 +23,12 @@ const FORMATION_LINES = {
   "5-4-1": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DC", "DD"]], ["MF", ["MG", "MC", "MC", "MD"]], ["FW", ["BU"]]],
   "4-2-2-2": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MDC", "MDC"]], ["MF", ["MOC", "MOC"]], ["FW", ["BU", "BU"]]]
 };
-const GROUP_LABELS = { GK: "Gardiens", DF: "Défenseurs", MF: "Milieux", FW: "Attaquants" };
 const GROUP_OF = {
   GK: "GK", DF: "DF", CB: "DF", LB: "DF", RB: "DF",
-  MF: "MF", CDM: "MF", CM: "MF", CAM: "MF", FW: "FW", LW: "FW", RW: "FW", ST: "FW"
+  MF: "MF", CDM: "MF", CM: "MF", CAM: "MF", LM: "MF", RM: "MF", FW: "FW", LW: "FW", RW: "FW", ST: "FW"
 };
+// The real position each formation slot stands for.
+const SLOT_POSITION = { GB: "GK", DG: "LB", DC: "CB", DD: "RB", MDC: "CDM", MC: "CM", MOC: "CAM", MG: "LM", MD: "RM", AG: "LW", AD: "RW", BU: "ST" };
 const PICKER_LIMIT = 60;
 
 export function groupOf(position) {
@@ -179,7 +181,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
         aria-label="${escapeHtml(card.name)}, ${card.rating}, ${place}${offPosition ? ", hors poste" : ""}. Modifier">
       <span class="team-slot-face">${kitMarkup(card, { crop: "bust" })}<b class="team-slot-rating">${card.rating}</b></span>
       <span class="team-slot-name">${escapeHtml(shortName(card))}</span>
-      <span class="team-slot-pos">${escapeHtml(card.position)}${offPosition ? " · hors poste" : ""}</span>
+      <span class="team-slot-pos">${escapeHtml(positionLabel(card.position))}${offPosition ? " · hors poste" : ""}</span>
     </button>`;
   }
 
@@ -304,10 +306,14 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     const group = pickerGroup.value;
     const used = usedPlayers();
     const current = lineup[target.zone][target.index];
+    // For a starter slot, players of that exact position come first, then the rest of the same line.
+    const slot = target.zone === "starters" ? formationSlots(lineup.formation)[target.index] : null;
+    const wanted = slot ? SLOT_POSITION[slot.label] : null;
+    const closeness = (card) => (wanted && card.position === wanted ? 0 : slot && groupOf(card.position) === slot.group ? 1 : 2);
     const rows = getCards()
-      .filter((card) => !group || groupOf(card.position) === group)
+      .filter((card) => !group || card.position === group)
       .filter((card) => !query || [card.name, card.club, card.edition].some((value) => value.toLocaleLowerCase("fr").includes(query)))
-      .sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name, "fr"));
+      .sort((a, b) => closeness(a) - closeness(b) || b.rating - a.rating || a.name.localeCompare(b.name, "fr"));
     const shown = rows.slice(0, PICKER_LIMIT);
     pickerList.innerHTML = shown.map((card) => {
       const holder = used.get(card.playerId);
@@ -319,7 +325,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
       return `<li><button type="button" class="team-pick" data-card="${escapeHtml(card.id)}" data-rarity="${escapeHtml(card.rarity)}"${blocked ? " disabled" : ""}>
         <b>${card.rating}</b>
         <span><strong>${escapeHtml(card.name)}</strong><small>${escapeHtml(card.edition)} · ${escapeHtml(card.club)}</small></span>
-        <span class="team-pick-pos">${escapeHtml(card.position)}</span>${where}</button></li>`;
+        <span class="team-pick-pos">${escapeHtml(positionLabel(card.position))}</span>${where}</button></li>`;
     }).join("");
     if (rows.length === 0) {
       pickerList.innerHTML = `<li class="team-pick-empty">${getCards().length ? "Aucune carte ne correspond." : "Ouvre des packs pour avoir des cartes à aligner."}</li>`;
@@ -334,7 +340,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     const slot = zone === "starters" ? slots[index] : null;
     pickerTitle.textContent = zone === "starters" ? `Titulaire · ${slot.label}` : `Remplaçant ${index + 1}`;
     pickerSearch.value = "";
-    pickerGroup.value = slot ? slot.group : "";
+    pickerGroup.value = "";
     pickerRemove.hidden = !lineup[zone][index];
     renderPicker();
     if (!dialog.open) dialog.showModal();
@@ -446,8 +452,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   });
 
   formationSelect.innerHTML = FORMATION_ORDER.map((name) => `<option value="${name}">${name}</option>`).join("");
-  pickerGroup.innerHTML = `<option value="">Tous les postes</option>${Object.entries(GROUP_LABELS)
-    .map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}`;
+  fillPositionSelect(pickerGroup);
 
   return {
     // Loads the saved team the first time, then just redraws (the collection may have changed).
