@@ -1,4 +1,5 @@
 import { kitMarkup } from "./kit.js";
+import { positionLabel, fillPositionSelect } from "./positions.js";
 // "Marché" tab: buy cards from other players with game credits, and manage my own listings.
 // The database enforces every rule (escrow of the sold copy, credits, one buyer per listing).
 const PAGE = 20;
@@ -14,6 +15,7 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
   const more = root.querySelector("#marketMore");
   const count = root.querySelector("#marketCount");
   const form = root.querySelector("#marketFilters");
+  fillPositionSelect(form.elements.position);
   const tabs = [...root.querySelectorAll("[data-market-tab]")];
   const esc = escapeHtml;
   let tab = "buy";
@@ -50,7 +52,7 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
       <span class="market-rating">${card.rating}</span>
       <span class="market-info">
         <strong>${esc(card.name)}</strong>
-        <span>${esc(card.position)} · ${esc(card.club)} · ${esc(card.edition)}</span>
+        <span>${esc(positionLabel(card.position))} · ${esc(card.club)} · ${esc(card.edition)}</span>
         <span>${esc(RARITY_LABELS[card.rarity] || card.rarity)} · vendu par ${esc(item.isMine ? "toi" : item.sellerName)} ${owned}</span>
       </span>
       <span class="market-price"><strong>${fmt(item.price)}</strong> crédits</span>
@@ -154,7 +156,7 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
       const active = data.active.map((entry) => `<li class="market-row" data-rarity="${esc(entry.rarity)}">
         <span class="market-rating">${entry.rating}</span>
         <span class="market-info"><strong>${esc(entry.name)}</strong>
-          <span>${esc(entry.position)} · ${esc(entry.club)} · ${esc(entry.edition)}</span>
+          <span>${esc(positionLabel(entry.position))} · ${esc(entry.club)} · ${esc(entry.edition)}</span>
           <span>Publiée le ${esc(dateFormat.format(new Date(entry.createdAt)))}</span></span>
         <span class="market-price"><strong>${fmt(entry.price)}</strong> crédits</span>
         <span class="market-action"><button type="button" class="secondary-button" data-cancel="${esc(entry.listingId)}">Retirer</button></span>

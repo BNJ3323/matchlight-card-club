@@ -1,4 +1,5 @@
 import { kitMarkup } from "./kit.js";
+import { positionLabel } from "./positions.js";
 import { CHALLENGES } from "./challenges.js";
 // "Défis" tab: pick the cards a challenge asks for, hand them in and get a reward pack.
 // The database checks everything again (ownership, rarity, last copy of a player in the team).
@@ -59,7 +60,7 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
     return `<li class="challenge-row${n ? " is-picked" : ""}" data-rarity="${esc(card.rarity)}">
       <span class="market-face">${kitMarkup(card, { crop: "bust" })}</span>
       <span class="market-rating">${card.rating}</span>
-      <span class="market-info"><strong>${esc(card.name)}</strong><span>${esc(card.position)} · ${esc(card.club)} · ${esc(card.edition)}</span></span>
+      <span class="market-info"><strong>${esc(card.name)}</strong><span>${esc(positionLabel(card.position))} · ${esc(card.club)} · ${esc(card.edition)}</span></span>
       ${roles.get(card.id) ? `<em class="challenge-role is-${roles.get(card.id)}">${roles.get(card.id) === "starter" ? "Titulaire" : "Remplaçant"}</em>` : ""}
       <span class="challenge-step">
         <button type="button" data-less="${esc(card.id)}" aria-label="Retirer un exemplaire"${n ? "" : " disabled"}>−</button>

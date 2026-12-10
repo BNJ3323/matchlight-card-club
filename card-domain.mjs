@@ -1,4 +1,11 @@
-export const POSITIONS = new Set(["GK", "DF", "MF", "FW", "CB", "LB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"]);
+export const POSITIONS = new Set(["GK", "DF", "MF", "FW", "CB", "LB", "RB", "CDM", "CM", "CAM", "LM", "RM", "LW", "RW", "ST"]);
+// The line a position belongs to (older cards only carry the line).
+const POSITION_GROUP = {
+  GK: "GK", DF: "DF", CB: "DF", LB: "DF", RB: "DF",
+  MF: "MF", CDM: "MF", CM: "MF", CAM: "MF", LM: "MF", RM: "MF",
+  FW: "FW", LW: "FW", RW: "FW", ST: "FW"
+};
+export const positionGroup = (position) => POSITION_GROUP[position] || null;
 export const RARITIES = new Set(["COMMON", "RARE", "ELITE", "ICONIC"]);
 export const STAT_KEYS = ["pace", "shooting", "passing", "dribbling", "defending", "physical"];
 const GOALKEEPER_STAT_KEYS = ["diving", "handling", "kicking", "reflexes", "speed", "positioning"];

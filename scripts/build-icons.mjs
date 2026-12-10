@@ -7,7 +7,6 @@ import { normalizeCard } from "../card-domain.mjs";
 import { ICONS } from "./icons-roster.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const GROUP = { GK: "GK", CB: "DF", LB: "DF", RB: "DF", CDM: "MF", CM: "MF", CAM: "MF", LM: "MF", RM: "MF", LW: "FW", RW: "FW", ST: "FW" };
 // Offsets applied to the rating for [pace, shooting, passing, dribbling, defending, physical].
 const PROFILE = {
   ST: [0, 4, -8, -2, -40, 2], CAM: [-6, -1, 5, 5, -38, -10], CM: [-8, -4, 5, 0, -14, -4],
@@ -36,7 +35,7 @@ const cards = ICONS.map(([name, nationality, role, rating]) => {
   return normalizeCardInput({
     id: `ic-${id}`, playerId: `ic-person-${id}`, name, nationality,
     clubId: "ic-club-icone", club: "Icône", league: "Icônes", edition: "Icônes",
-    position: GROUP[role], rating, rarity: "ICONIC", stats
+    position: role, rating, rarity: "ICONIC", stats
   });
 });
 

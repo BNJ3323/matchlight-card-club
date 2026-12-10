@@ -1,6 +1,7 @@
 // Friends: a button next to the credits opens the list, the request form (by pseudo) and the
 // pending requests to accept or decline. The rules and limits live in the database.
 import { createChanceStage } from "./chance-stage.js";
+import { positionLabel } from "./positions.js";
 import { liveState } from "./chances.js";
 
 const BADGE_REFRESH_MS = 60_000;
@@ -152,7 +153,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
   function lineupList(side) {
     if (!side?.starters) return "";
     return `<div><p class="league-kicker">${esc(side.teamName)} · ${esc(side.formation)}</p><ol class="friendly-lineup">${side.starters.filter(Boolean).map((card) =>
-      `<li><span>${esc(card.position)}</span>${esc(card.name)}<b>${card.rating}</b></li>`).join("")}</ol></div>`;
+      `<li><span>${esc(positionLabel(card.position))}</span>${esc(card.name)}<b>${card.rating}</b></li>`).join("")}</ol></div>`;
   }
 
   function renderMatch() {

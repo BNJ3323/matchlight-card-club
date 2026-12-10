@@ -1,4 +1,5 @@
 import { kitMarkup } from "./kit.js";
+import { positionLabel } from "./positions.js";
 // "Échanges" tab: swap cards with friends. You pick up to 5 of your cards and up to 5 of a friend's,
 // the friend accepts or declines, and the database swaps the copies in one go (and re-checks that
 // both players still own them and that no last copy of a league-team player leaves).
@@ -39,7 +40,7 @@ export function createTradesView({ requestJson, setToast, escapeHtml, getCollect
     return `<li class="trade-chip" data-rarity="${esc(card.rarity)}">
       <span class="market-face">${kitMarkup(card, { crop: "bust" })}</span>
       <b>${card.rating}</b>
-      <span class="trade-chip-name">${esc(card.name)}<small>${esc(card.position)} · ${esc(card.club)}</small></span>
+      <span class="trade-chip-name">${esc(card.name)}<small>${esc(positionLabel(card.position))} · ${esc(card.club)}</small></span>
       ${card.quantity > 1 ? `<em>×${card.quantity}</em>` : ""}
     </li>`;
   }
@@ -75,7 +76,7 @@ export function createTradesView({ requestJson, setToast, escapeHtml, getCollect
     return `<li class="challenge-row${n ? " is-picked" : ""}" data-rarity="${esc(card.rarity)}">
       <span class="market-face">${kitMarkup(card, { crop: "bust" })}</span>
       <span class="market-rating">${card.rating}</span>
-      <span class="market-info"><strong>${esc(card.name)}</strong><span>${esc(card.position)} · ${esc(card.club)} · ${esc(RARITY_LABELS[card.rarity] || card.rarity)}</span></span>
+      <span class="market-info"><strong>${esc(card.name)}</strong><span>${esc(positionLabel(card.position))} · ${esc(card.club)} · ${esc(RARITY_LABELS[card.rarity] || card.rarity)}</span></span>
       <span class="challenge-step">
         <button type="button" data-less="${esc(card.id)}" data-side="${side}" aria-label="Retirer un exemplaire"${n ? "" : " disabled"}>−</button>
         <output>${n}/${owned}</output>
