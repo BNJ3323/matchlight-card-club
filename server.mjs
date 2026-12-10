@@ -753,7 +753,7 @@ export function createAppServer({
   const alerts = createSecurityAlerts({ env, fetchImpl });
   const onAlert = alerts.alert;
   const discord = supabaseConfig ? createDiscord({ ...supabaseConfig, env, onAlert, fetchImpl }) : null;
-  // /ban in the chat: the sender is locked out for a minute (kept in memory, a restart lifts it).
+  // Secret chat ban: the sender is locked out for a minute (kept in memory, a restart lifts it).
   const bans = new Map();
   const auth = supabaseConfig ? createSupabaseAuthHandler({ ...supabaseConfig, onAlert, fetchImpl }) : null;
   const api = supabaseConfig

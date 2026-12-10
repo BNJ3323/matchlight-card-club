@@ -3899,54 +3899,11 @@ REVOKE ALL ON FUNCTION public.matchlight_chat_post(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.matchlight_chat_list(bigint) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_chat_post(text) TO authenticated;
 
--- Chat command "/bengylebg": 100 credits, at most 5 times per player. The command itself is not posted.
-CREATE TABLE IF NOT EXISTS public.chat_bonus_uses (
-  account_id uuid PRIMARY KEY REFERENCES public.accounts(id) ON DELETE CASCADE,
-  uses integer NOT NULL DEFAULT 0
-);
-ALTER TABLE public.chat_bonus_uses ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.chat_bonus_uses FROM anon, authenticated;
-
-CREATE OR REPLACE FUNCTION public.matchlight_chat_post(p_body text)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, public, auth
-AS $function$
-DECLARE
-  v_user_id uuid;
-  v_body text;
-  v_id bigint;
-  v_uses integer;
-BEGIN
-  v_user_id := public.matchlight_ensure_account();
-  v_body := btrim(regexp_replace(coalesce(p_body, ''), '[[:cntrl:]]+', ' ', 'g'));
-  IF char_length(v_body) < 1 OR char_length(v_body) > 300 THEN
-    RAISE EXCEPTION 'Écris un message de 1 à 300 caractères.' USING ERRCODE = '22023';
-  END IF;
-  IF lower(v_body) = '/bengylebg' THEN
-    INSERT INTO public.chat_bonus_uses AS b (account_id, uses) VALUES (v_user_id, 1)
-    ON CONFLICT (account_id) DO UPDATE SET uses = b.uses + 1 WHERE b.uses < 5
-    RETURNING b.uses INTO v_uses;
-    IF v_uses IS NULL THEN
-      RAISE EXCEPTION 'Tu as déjà utilisé cette commande 5 fois.' USING ERRCODE = 'P0001';
-    END IF;
-    UPDATE public.wallets SET credits = credits + 100 WHERE account_id = v_user_id;
-    RETURN jsonb_build_object('bonus', 100, 'uses', v_uses, 'max', 5);
-  END IF;
-  IF (SELECT count(*) FROM public.chat_messages WHERE account_id = v_user_id AND created_at > now() - interval '20 seconds') >= 6 THEN
-    RAISE EXCEPTION 'Doucement, attends quelques secondes avant de réécrire.' USING ERRCODE = 'P0001';
-  END IF;
-  INSERT INTO public.chat_messages (account_id, body) VALUES (v_user_id, v_body) RETURNING id INTO v_id;
-  DELETE FROM public.chat_messages WHERE id < v_id - 500;
-  RETURN jsonb_build_object('id', v_id);
-END;
-$function$;
-REVOKE ALL ON FUNCTION public.matchlight_chat_post(text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.matchlight_chat_post(text) TO authenticated;
-
--- More chat commands: /92i (1 basic player, 5 times), /luckyluck (1 player rated 90+, once),
--- /lance-roquette (explosion on every screen, unlimited). Messages get a kind for system lines.
+-- Secret chat commands. The words that trigger them live ONLY in the table below, filled directly
+-- in the database and never committed: the repository is public. A message that exactly matches
+-- a name (ignoring case) runs its effect and is not posted. Effects:
+--   credits {amount} · card {rarity?, min_rating?} · buzz · rocket · pipi · ban {seconds} · blind {seconds}
+-- max_uses limits how often one player can use a command (NULL = unlimited); uses are counted by key.
 ALTER TABLE public.packs DROP CONSTRAINT IF EXISTS packs_source_check;
 ALTER TABLE public.packs ADD CONSTRAINT packs_source_check CHECK (source IN ('daily', 'paid', 'challenge', 'chat'));
 ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS kind text;
@@ -3960,7 +3917,16 @@ CREATE TABLE IF NOT EXISTS public.chat_command_uses (
 ALTER TABLE public.chat_command_uses ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.chat_command_uses FROM anon, authenticated;
 
--- Gives one random card to the player in a one-card pack and returns it like a pack opening.
+CREATE TABLE IF NOT EXISTS public.chat_secret_commands (
+  name text PRIMARY KEY CHECK (name = lower(name)),
+  key text NOT NULL UNIQUE,
+  effect text NOT NULL,
+  params jsonb NOT NULL DEFAULT '{}'::jsonb,
+  max_uses integer
+);
+ALTER TABLE public.chat_secret_commands ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.chat_secret_commands FROM anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.matchlight_chat_give_card(p_user uuid, p_rarity text, p_min_rating integer)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -4001,7 +3967,6 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.matchlight_chat_give_card(uuid, text, integer) FROM PUBLIC, anon, authenticated;
 
--- Counts one use of a command; fails once the limit is reached.
 CREATE OR REPLACE FUNCTION public.matchlight_chat_use(p_user uuid, p_command text, p_max integer)
 RETURNS integer
 LANGUAGE plpgsql
@@ -4050,62 +4015,6 @@ $function$;
 REVOKE ALL ON FUNCTION public.matchlight_chat_list(bigint) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.matchlight_chat_list(bigint) TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.matchlight_chat_post(p_body text)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, public, auth
-AS $function$
-DECLARE
-  v_user_id uuid;
-  v_body text;
-  v_id bigint;
-  v_uses integer;
-  v_given jsonb;
-BEGIN
-  v_user_id := public.matchlight_ensure_account();
-  v_body := btrim(regexp_replace(coalesce(p_body, ''), '[[:cntrl:]]+', ' ', 'g'));
-  IF char_length(v_body) < 1 OR char_length(v_body) > 300 THEN
-    RAISE EXCEPTION 'Écris un message de 1 à 300 caractères.' USING ERRCODE = '22023';
-  END IF;
-  IF lower(v_body) = '/bengylebg' THEN
-    INSERT INTO public.chat_bonus_uses AS b (account_id, uses) VALUES (v_user_id, 1)
-    ON CONFLICT (account_id) DO UPDATE SET uses = b.uses + 1 WHERE b.uses < 5
-    RETURNING b.uses INTO v_uses;
-    IF v_uses IS NULL THEN
-      RAISE EXCEPTION 'Tu as déjà utilisé cette commande 5 fois.' USING ERRCODE = 'P0001';
-    END IF;
-    UPDATE public.wallets SET credits = credits + 100 WHERE account_id = v_user_id;
-    RETURN jsonb_build_object('bonus', 100, 'uses', v_uses, 'max', 5);
-  ELSIF lower(v_body) = '/92i' THEN
-    v_uses := public.matchlight_chat_use(v_user_id, '92i', 5);
-    v_given := public.matchlight_chat_give_card(v_user_id, 'COMMON', 0);
-    RETURN v_given || jsonb_build_object('uses', v_uses, 'max', 5);
-  ELSIF lower(v_body) = '/luckyluck' THEN
-    v_uses := public.matchlight_chat_use(v_user_id, 'luckyluck', 1);
-    v_given := public.matchlight_chat_give_card(v_user_id, NULL, 90);
-    RETURN v_given || jsonb_build_object('uses', v_uses, 'max', 1);
-  END IF;
-  IF (SELECT count(*) FROM public.chat_messages WHERE account_id = v_user_id AND created_at > now() - interval '20 seconds') >= 6 THEN
-    RAISE EXCEPTION 'Doucement, attends quelques secondes avant de réécrire.' USING ERRCODE = 'P0001';
-  END IF;
-  IF lower(v_body) = '/lance-roquette' THEN
-    INSERT INTO public.chat_messages (account_id, body, kind) VALUES (v_user_id, 'a lancé une roquette !', 'rocket') RETURNING id INTO v_id;
-    RETURN jsonb_build_object('id', v_id, 'rocket', true);
-  END IF;
-  INSERT INTO public.chat_messages (account_id, body) VALUES (v_user_id, v_body) RETURNING id INTO v_id;
-  DELETE FROM public.chat_messages WHERE id < v_id - 500;
-  RETURN jsonb_build_object('id', v_id);
-END;
-$function$;
-REVOKE ALL ON FUNCTION public.matchlight_chat_post(text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.matchlight_chat_post(text) TO authenticated;
-
--- Chaos commands in the chat (all unlimited except /pipicaca, 10 per player):
---   /buzz 3 random cards leave the club (the last copy of a card in a team stays),
---   /ban the sender is locked out for 1 minute (enforced by the server),
---   /pipicaca the site turns yellow for everyone for 1 minute,
---   /dupontdeligonnes the sender cannot see their players for 10 seconds (shown by the page).
 CREATE OR REPLACE FUNCTION public.matchlight_chat_buzz(p_user uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -4152,50 +4061,51 @@ DECLARE
   v_id bigint;
   v_uses integer;
   v_given jsonb;
+  v_cmd public.chat_secret_commands%ROWTYPE;
 BEGIN
   v_user_id := public.matchlight_ensure_account();
   v_body := btrim(regexp_replace(coalesce(p_body, ''), '[[:cntrl:]]+', ' ', 'g'));
   IF char_length(v_body) < 1 OR char_length(v_body) > 300 THEN
     RAISE EXCEPTION 'Écris un message de 1 à 300 caractères.' USING ERRCODE = '22023';
   END IF;
-  IF lower(v_body) = '/bengylebg' THEN
-    INSERT INTO public.chat_bonus_uses AS b (account_id, uses) VALUES (v_user_id, 1)
-    ON CONFLICT (account_id) DO UPDATE SET uses = b.uses + 1 WHERE b.uses < 5
-    RETURNING b.uses INTO v_uses;
-    IF v_uses IS NULL THEN
-      RAISE EXCEPTION 'Tu as déjà utilisé cette commande 5 fois.' USING ERRCODE = 'P0001';
+  SELECT * INTO v_cmd FROM public.chat_secret_commands WHERE name = lower(v_body);
+  IF v_cmd.name IS NULL THEN
+    IF (SELECT count(*) FROM public.chat_messages WHERE account_id = v_user_id AND created_at > now() - interval '20 seconds') >= 6 THEN
+      RAISE EXCEPTION 'Doucement, attends quelques secondes avant de réécrire.' USING ERRCODE = 'P0001';
     END IF;
-    UPDATE public.wallets SET credits = credits + 100 WHERE account_id = v_user_id;
-    RETURN jsonb_build_object('bonus', 100, 'uses', v_uses, 'max', 5);
-  ELSIF lower(v_body) = '/92i' THEN
-    v_uses := public.matchlight_chat_use(v_user_id, '92i', 5);
-    v_given := public.matchlight_chat_give_card(v_user_id, 'COMMON', 0);
-    RETURN v_given || jsonb_build_object('uses', v_uses, 'max', 5);
-  ELSIF lower(v_body) = '/luckyluck' THEN
-    v_uses := public.matchlight_chat_use(v_user_id, 'luckyluck', 1);
-    v_given := public.matchlight_chat_give_card(v_user_id, NULL, 90);
-    RETURN v_given || jsonb_build_object('uses', v_uses, 'max', 1);
-  ELSIF lower(v_body) = '/buzz' THEN
-    RETURN public.matchlight_chat_buzz(v_user_id);
-  ELSIF lower(v_body) = '/ban' THEN
-    RETURN jsonb_build_object('ban', 60);
-  ELSIF lower(v_body) = '/dupontdeligonnes' THEN
-    RETURN jsonb_build_object('blind', 10);
+    INSERT INTO public.chat_messages (account_id, body) VALUES (v_user_id, v_body) RETURNING id INTO v_id;
+    DELETE FROM public.chat_messages WHERE id < v_id - 500;
+    RETURN jsonb_build_object('id', v_id);
   END IF;
-  IF (SELECT count(*) FROM public.chat_messages WHERE account_id = v_user_id AND created_at > now() - interval '20 seconds') >= 6 THEN
+
+  -- Messages that appear in the chat are still limited like any other message.
+  IF v_cmd.effect IN ('rocket', 'pipi') AND (SELECT count(*) FROM public.chat_messages WHERE account_id = v_user_id AND created_at > now() - interval '20 seconds') >= 6 THEN
     RAISE EXCEPTION 'Doucement, attends quelques secondes avant de réécrire.' USING ERRCODE = 'P0001';
   END IF;
-  IF lower(v_body) = '/lance-roquette' THEN
+  IF v_cmd.max_uses IS NOT NULL THEN
+    v_uses := public.matchlight_chat_use(v_user_id, v_cmd.key, v_cmd.max_uses);
+  END IF;
+
+  IF v_cmd.effect = 'credits' THEN
+    UPDATE public.wallets SET credits = credits + (v_cmd.params ->> 'amount')::integer WHERE account_id = v_user_id;
+    RETURN jsonb_build_object('bonus', (v_cmd.params ->> 'amount')::integer, 'uses', v_uses, 'max', v_cmd.max_uses);
+  ELSIF v_cmd.effect = 'card' THEN
+    v_given := public.matchlight_chat_give_card(v_user_id, v_cmd.params ->> 'rarity', coalesce((v_cmd.params ->> 'min_rating')::integer, 0));
+    RETURN v_given || jsonb_build_object('uses', v_uses, 'max', v_cmd.max_uses);
+  ELSIF v_cmd.effect = 'buzz' THEN
+    RETURN public.matchlight_chat_buzz(v_user_id);
+  ELSIF v_cmd.effect = 'ban' THEN
+    RETURN jsonb_build_object('ban', coalesce((v_cmd.params ->> 'seconds')::integer, 60));
+  ELSIF v_cmd.effect = 'blind' THEN
+    RETURN jsonb_build_object('blind', coalesce((v_cmd.params ->> 'seconds')::integer, 10));
+  ELSIF v_cmd.effect = 'rocket' THEN
     INSERT INTO public.chat_messages (account_id, body, kind) VALUES (v_user_id, 'a lancé une roquette !', 'rocket') RETURNING id INTO v_id;
     RETURN jsonb_build_object('id', v_id, 'rocket', true);
-  ELSIF lower(v_body) = '/pipicaca' THEN
-    v_uses := public.matchlight_chat_use(v_user_id, 'pipicaca', 10);
+  ELSIF v_cmd.effect = 'pipi' THEN
     INSERT INTO public.chat_messages (account_id, body, kind) VALUES (v_user_id, 'a mis le site en jaune pendant 1 minute !', 'pipi') RETURNING id INTO v_id;
-    RETURN jsonb_build_object('id', v_id, 'pipi', true, 'uses', v_uses, 'max', 10);
+    RETURN jsonb_build_object('id', v_id, 'pipi', true, 'uses', v_uses, 'max', v_cmd.max_uses);
   END IF;
-  INSERT INTO public.chat_messages (account_id, body) VALUES (v_user_id, v_body) RETURNING id INTO v_id;
-  DELETE FROM public.chat_messages WHERE id < v_id - 500;
-  RETURN jsonb_build_object('id', v_id);
+  RAISE EXCEPTION 'Commande inconnue.' USING ERRCODE = 'P0001';
 END;
 $function$;
 REVOKE ALL ON FUNCTION public.matchlight_chat_post(text) FROM PUBLIC, anon;

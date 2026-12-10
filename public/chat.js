@@ -67,7 +67,7 @@ export function createChat({ requestJson, setToast, escapeHtml, onBonus, onBuzz,
     })(start);
   }
 
-  // /pipicaca turns the whole site yellow for a minute; /dupontdeligonnes hides my players for 10 s.
+  // Secret effects: the whole site turns yellow for a minute; my players are hidden for a few seconds.
   let pipiTimer = null;
   function pipi(milliseconds) {
     if (milliseconds <= 0) return;
