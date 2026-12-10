@@ -1,7 +1,7 @@
 // Written chat under the home headline: everyone who is signed in sees the same room.
 const POLL_MS = 4000;
 
-export function createChat({ requestJson, setToast, escapeHtml }) {
+export function createChat({ requestJson, setToast, escapeHtml, onBonus }) {
   const root = document.querySelector("#chatBox");
   const log = root.querySelector("#chatLog");
   const form = root.querySelector("#chatForm");
@@ -45,8 +45,12 @@ export function createChat({ requestJson, setToast, escapeHtml }) {
     if (!body) return;
     input.disabled = true;
     try {
-      await requestJson("/api/chat", { method: "POST", body: JSON.stringify({ body }) });
+      const result = await requestJson("/api/chat", { method: "POST", body: JSON.stringify({ body }) });
       input.value = "";
+      if (result.bonus) {
+        setToast(`+${result.bonus} crédits (${result.uses}/${result.max})`);
+        onBonus?.();
+      }
       while (busy) await new Promise((resolve) => setTimeout(resolve, 50));
       await poll();
       log.scrollTop = log.scrollHeight;
