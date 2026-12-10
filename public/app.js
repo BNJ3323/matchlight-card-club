@@ -824,7 +824,21 @@ const marketView = createMarketView({
 
 const discordGate = createDiscordGate({ requestJson });
 
-const chatView = createChat({ requestJson, setToast, escapeHtml, onBonus: () => refreshClub({ includeCatalog: false }).catch(() => {}) });
+const chatView = createChat({ requestJson, setToast, escapeHtml, onBonus: () => refreshClub({ includeCatalog: false }).catch(() => {}),
+  onReward: async (result) => {
+    await refreshClub({ includeCatalog: false }).catch(() => {});
+    if (isOpeningPack) return;
+    isOpeningPack = true;
+    renderState();
+    try {
+      await packRitual.play({ pack: { ...findPackType("ultimate"), name: "Commande secrète", size: 1 }, open: async () => result });
+      setToast(`${result.cards[0].name} rejoint ta collection (${result.uses}/${result.max}).`);
+    } finally {
+      isOpeningPack = false;
+      renderState();
+    }
+  }
+});
 const tradesView = createTradesView({
   requestJson,
   setToast,
