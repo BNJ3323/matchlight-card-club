@@ -35,6 +35,25 @@ export function groupOf(position) {
   return GROUP_OF[position] || null;
 }
 
+// Wingers and wide midfielders can cover each other without being "hors poste".
+const CLOSE_POSITIONS = { LM: ["LW"], LW: ["LM"], RM: ["RW"], RW: ["RM"] };
+
+// 0 = exact position, 1 = close position, 2 = same line (or an old card that only has a line), 3 = another line.
+export function fitRank(card, slot) {
+  if (card.position === slot.position) return 0;
+  if (CLOSE_POSITIONS[slot.position]?.includes(card.position)) return 1;
+  return groupOf(card.position) === slot.group ? 2 : 3;
+}
+
+// A card is out of position when it is neither the exact post nor a close one, and not just a legacy line code.
+export function isOffPosition(card, slot) {
+  if (!card || !slot || !groupOf(card.position)) return false;
+  const rank = fitRank(card, slot);
+  if (rank <= 1) return false;
+  if (rank === 2) return ["DF", "MF", "FW"].includes(card.position) ? false : true;
+  return true;
+}
+
 export function formationSlots(formation) {
   const lines = FORMATION_LINES[formation] || FORMATION_LINES[FORMATION_ORDER[0]];
   const slots = [];
@@ -43,6 +62,7 @@ export function formationSlots(formation) {
       slots.push({
         group,
         label,
+        position: SLOT_POSITION[label],
         x: ((position + 1) / (labels.length + 1)) * 100,
         y: 88 - lineIndex * (76 / (lines.length - 1))
       });
@@ -56,15 +76,23 @@ export function formationSlots(formation) {
 export function regroupLineup(lineup, formation) {
   const before = formationSlots(lineup.formation);
   const after = formationSlots(formation);
-  const pool = {};
+  // Cards first go to a slot with the same label (DC → DC), then to any slot of the same line.
+  const byLabel = {};
   before.forEach((slot, index) => {
     const id = lineup.starters[index];
-    if (id) (pool[slot.group] ||= []).push(id);
+    if (id) (byLabel[slot.label] ||= []).push({ id, group: slot.group });
   });
-  const starters = after.map((slot) => (pool[slot.group] || []).shift() || null);
+  const starters = after.map((slot) => (byLabel[slot.label] || []).shift()?.id || null);
+  after.forEach((slot, index) => {
+    if (starters[index]) return;
+    for (const list of Object.values(byLabel)) {
+      const at = list.findIndex((entry) => entry.group === slot.group);
+      if (at !== -1) { starters[index] = list.splice(at, 1)[0].id; return; }
+    }
+  });
   const bench = [...lineup.bench];
-  for (const leftovers of Object.values(pool)) {
-    for (const id of leftovers) {
+  for (const list of Object.values(byLabel)) {
+    for (const { id } of list) {
       const free = bench.indexOf(null);
       if (free !== -1) bench[free] = id;
     }
@@ -96,7 +124,7 @@ export function findCard(lineup, cardId) {
   return null;
 }
 
-// Best possible team: each line of the formation gets the highest-rated cards of that position group,
+// Best possible team: each slot gets the highest-rated card of its exact position (then a close one, then the same line),
 // one card per player (the best season). The bench takes the best spare goalkeeper, then the best remaining cards.
 export function autoLineup(cards, formation) {
   const slots = formationSlots(formation);
@@ -112,7 +140,13 @@ export function autoLineup(cards, formation) {
     usedCards.add(card.id);
     return card.id;
   };
-  const starters = slots.map((slot) => take((card) => groupOf(card.position) === slot.group));
+  // Exact positions are filled first for every slot, then close positions, then the rest of the line.
+  const starters = Array(slots.length).fill(null);
+  for (const rank of [0, 1, 2]) {
+    slots.forEach((slot, index) => {
+      if (!starters[index]) starters[index] = take((card) => groupOf(card.position) === slot.group && fitRank(card, slot) === rank);
+    });
+  }
   const bench = Array(BENCH).fill(null);
   bench[0] = take((card) => groupOf(card.position) === "GK");
   for (let index = 1; index < BENCH; index += 1) bench[index] = take(() => true);
@@ -170,7 +204,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
 
   function slotMarkup(zone, index, slot, card) {
     const label = slot ? slot.label : `R${index + 1}`;
-    const offPosition = Boolean(card && slot && groupOf(card.position) && groupOf(card.position) !== slot.group);
+    const offPosition = isOffPosition(card, slot);
     const place = zone === "starters" ? `titulaire ${label}` : `remplaçant ${index + 1}`;
     const style = slot ? ` style="left:${slot.x}%;top:${slot.y}%"` : "";
     if (!card) {
@@ -197,7 +231,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     const average = starters.length ? Math.round(starters.reduce((sum, card) => sum + card.rating, 0) / starters.length) : null;
     const off = lineup.starters.filter((id, index) => {
       const card = cards.get(id);
-      return card && groupOf(card.position) && groupOf(card.position) !== slots[index].group;
+      return isOffPosition(card, slots[index]);
     }).length;
     summary.innerHTML = `
       <div><strong>${average ?? "—"}</strong><span>Note moyenne</span></div>
@@ -308,8 +342,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     const current = lineup[target.zone][target.index];
     // For a starter slot, players of that exact position come first, then the rest of the same line.
     const slot = target.zone === "starters" ? formationSlots(lineup.formation)[target.index] : null;
-    const wanted = slot ? SLOT_POSITION[slot.label] : null;
-    const closeness = (card) => (wanted && card.position === wanted ? 0 : slot && groupOf(card.position) === slot.group ? 1 : 2);
+    const closeness = (card) => (slot ? fitRank(card, slot) : 0);
     const rows = getCards()
       .filter((card) => !group || card.position === group)
       .filter((card) => !query || [card.name, card.club, card.edition].some((value) => value.toLocaleLowerCase("fr").includes(query)))

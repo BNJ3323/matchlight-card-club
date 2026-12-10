@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAppServer } from "../server.mjs";
 import { FORMATIONS, emptyLineup, normalizeLineup } from "../lineup-domain.mjs";
-import { autoLineup, formationSlots, placeCard, regroupLineup, removeCard, findCard } from "../public/team.js";
+import { autoLineup, formationSlots, isOffPosition, placeCard, regroupLineup, removeCard, findCard } from "../public/team.js";
 
 const running = [];
 afterEach(async () => {
@@ -234,4 +234,26 @@ test("autoLineup puts the best card of each position group in each slot, one car
   assert.equal(new Set(all).size, all.length);
   assert.equal(new Set(all.map((id) => byId.get(id).playerId)).size, all.length);
   assert.equal(autoLineup([], "4-3-3").starters.every((id) => id === null), true);
+});
+
+test("autoLineup and formation changes follow the exact positions", () => {
+  const card = (id, position, rating) => ({ id, playerId: `p-${id}`, name: id, position, rating });
+  const cards = [
+    card("gk", "GK", 80), card("lb", "LB", 70), card("cb1", "CB", 72), card("cb2", "CB", 71), card("rb", "RB", 70),
+    card("cm1", "CM", 70), card("cm2", "CM", 69), card("cdm", "CDM", 90), card("lw", "LW", 75), card("st", "ST", 80), card("rw", "RW", 74)
+  ];
+  const lineup = autoLineup(cards, "4-3-3");
+  const slots = formationSlots("4-3-3");
+  const byId = new Map(cards.map((entry) => [entry.id, entry]));
+  slots.forEach((slot, index) => {
+    const placed = byId.get(lineup.starters[index]);
+    if (["GB", "DG", "DC", "DD", "AG", "BU", "AD"].includes(slot.label)) assert.equal(placed.position, slot.position, slot.label);
+  });
+  assert.equal(isOffPosition(byId.get("cdm"), { position: "CM", group: "MF" }), true);
+  assert.equal(isOffPosition(byId.get("lw"), { position: "LM", group: "MF" }), false);
+  assert.equal(isOffPosition({ position: "MF" }, { position: "CM", group: "MF" }), false);
+  const moved = regroupLineup({ ...emptyLineup(), starters: lineup.starters }, "4-4-2");
+  const after = formationSlots("4-4-2");
+  assert.equal(moved.starters[after.findIndex((slot) => slot.label === "DG")], "lb");
+  assert.equal(moved.starters[after.findIndex((slot) => slot.label === "DD")], "rb");
 });
