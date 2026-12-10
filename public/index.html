@@ -150,6 +150,13 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
                 <h1 id="packHeading">Boutique du club</h1>
                 <p class="stage-copy">À toi de choisir le pack qui fera progresser ton club</p>
                 <p class="stage-note">Pack découverte · notes et attributs de jeu fictifs</p>
+                <section class="chat" id="chatBox" aria-label="Discussion des joueurs" hidden>
+                  <ol class="chat-log" id="chatLog" tabindex="0" aria-live="polite"></ol>
+                  <form class="chat-form" id="chatForm" autocomplete="off">
+                    <input id="chatInput" type="text" maxlength="300" placeholder="Écris un message aux autres joueurs" aria-label="Ton message">
+                    <button type="submit" class="secondary-button">Envoyer</button>
+                  </form>
+                </section>
               </div>
 
               <section class="club-board" id="clubBoard" aria-label="Ton club" hidden>

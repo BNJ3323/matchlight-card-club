@@ -18,6 +18,8 @@ async function start() {
     if (url.endsWith("/auth/v1/user")) return json(user);
     if (url.endsWith("/rpc/matchlight_league_calendar")) return json({ league: true, rounds: [] });
     if (url.includes("/rpc/matchlight_league_live_now") || url.includes("/rpc/matchlight_league_watch")) return json({ live: false, matches: [] });
+    if (url.includes("/rpc/matchlight_chat_list")) return json([]);
+    if (url.includes("/rpc/matchlight_chat_post")) return json({ id: 1 });
     throw new Error(`Unexpected Supabase request: ${url}`);
   };
   const app = createAppServer({
@@ -51,4 +53,15 @@ test("any live match of my league can be listed and followed", async () => {
   const before = calls.length;
   assert.notEqual((await send("/api/league/watch/abc", "GET")).status, 200);
   assert.equal(calls.slice(before).filter((call) => call.url.includes("/rpc/")).length, 0);
+});
+
+test("the chat lists and posts messages through the database", async () => {
+  const { send, calls } = await start();
+  assert.equal((await send("/api/chat?after=7", "GET")).status, 200);
+  assert.ok(calls.at(-1).url.endsWith("/rpc/matchlight_chat_list"));
+  assert.deepEqual(calls.at(-1).body, { p_after: 7 });
+  const posted = await send("/api/chat", "POST", { body: "salut" });
+  assert.equal(posted.status, 201);
+  assert.deepEqual(calls.at(-1).body, { p_body: "salut" });
+  assert.equal((await send("/api/chat", "POST", { body: 3 })).status, 400);
 });
