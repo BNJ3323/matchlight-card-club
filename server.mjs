@@ -799,6 +799,7 @@ export function createAppServer({
             friends: Boolean(supabaseConfig),
             ranking: Boolean(supabaseConfig),
             trades: Boolean(supabaseConfig),
+            chat: Boolean(supabaseConfig),
             discord: Boolean(discord?.enabled)
           });
         }

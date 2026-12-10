@@ -11,6 +11,7 @@ import { createRankingView } from "/ranking.js";
 import { createCalendarView } from "./calendar-view.js";
 import { createDiscordGate } from "./discord-gate.js";
 import { createTradesView } from "/trades-view.js";
+import { createChat } from "/chat.js";
 import { createDailyReward } from "/daily.js";
 import { kitMarkup, loadKits } from "/kit.js";
 
@@ -155,6 +156,7 @@ function showAuth(feedback = "", isError = false) {
   if (typeof friendsView !== "undefined") friendsView.disable();
   if (typeof rankingView !== "undefined") rankingView.disable();
   if (typeof tradesView !== "undefined") tradesView.disable();
+  if (typeof chatView !== "undefined") chatView.disable();
   elements.authFeedback.textContent = feedback;
   elements.authFeedback.classList.toggle("is-error", isError);
   renderAuthMode();
@@ -176,6 +178,7 @@ async function showGame() {
   if (authEnabled && friendsEnabled) friendsView.enable();
   if (authEnabled && rankingEnabled) rankingView.enable();
   if (authEnabled && tradesEnabled) tradesView.enable();
+  if (authEnabled && chatEnabled) chatView.enable();
   if (marketWatch && authEnabled) marketView.watchSales();
   if (authEnabled && leagueEnabled) startPresence();
 }
@@ -197,6 +200,7 @@ let teamsEnabled = false;
 let friendsEnabled = false;
 let rankingEnabled = false;
 let tradesEnabled = false;
+let chatEnabled = false;
 let discordEnabled = false;
 let leagueEnabled = false;
 async function startApp() {
@@ -213,6 +217,7 @@ async function startApp() {
     friendsEnabled = Boolean(config.friends);
     rankingEnabled = Boolean(config.ranking);
     tradesEnabled = Boolean(config.trades);
+    chatEnabled = Boolean(config.chat);
     discordEnabled = Boolean(config.discord);
     if (tradesEnabled) {
       document.querySelector("#tradesNav").hidden = false;
@@ -819,6 +824,7 @@ const marketView = createMarketView({
 
 const discordGate = createDiscordGate({ requestJson });
 
+const chatView = createChat({ requestJson, setToast, escapeHtml });
 const tradesView = createTradesView({
   requestJson,
   setToast,

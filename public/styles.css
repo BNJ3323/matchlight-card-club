@@ -1434,3 +1434,15 @@ button.calendar-match:hover { border-color: var(--line-strong); }
 .challenge-role.is-bench { color: #ffc94d; }
 .challenge-row:has(.challenge-role) { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
 @media (max-width: 860px) { .challenge-row:has(.challenge-role) { grid-template-columns: auto minmax(0, 1fr) auto auto; } }
+
+/* Chat under the home headline */
+.chat { margin-top: 18px; width: min(560px, 100%); display: grid; gap: 8px; }
+.chat-log { list-style: none; margin: 0; padding: 10px 12px; height: 190px; overflow-y: auto; background: rgba(5, 8, 20, .62); border: 1px solid var(--line-strong); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-size: 14px; line-height: 1.4; }
+.chat-line { overflow-wrap: anywhere; padding: 2px 0; }
+.chat-line time { opacity: .5; font-size: 12px; margin-right: 4px; }
+.chat-line strong { color: #9fefff; }
+.chat-line.is-mine strong { color: #ffc94d; }
+.chat-empty { opacity: .6; }
+.chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.chat-form input { min-height: 44px; padding: 0 12px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line-strong); color: inherit; font: inherit; }
+.chat-form input:focus-visible { outline: 2px solid #ffc94d; outline-offset: 1px; }

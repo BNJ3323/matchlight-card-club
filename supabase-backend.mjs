@@ -523,6 +523,18 @@ export function createSupabaseApiHandler({
       return sendJson(response, 200, await rpc("matchlight_ranking", { p_scope: scope }, { accessToken }));
     }
 
+    if (url.pathname === "/api/chat") {
+      if (request.method === "GET") {
+        const after = Number(url.searchParams.get("after") || 0);
+        return sendJson(response, 200, { messages: await rpc("matchlight_chat_list", { p_after: Number.isSafeInteger(after) && after > 0 ? after : 0 }, { accessToken }) });
+      }
+      if (request.method === "POST") {
+        const payload = await readJson(request);
+        if (typeof payload?.body !== "string") throw Object.assign(new Error("Écris un message."), { status: 400 });
+        return sendJson(response, 201, await rpc("matchlight_chat_post", { p_body: payload.body }, { accessToken }));
+      }
+    }
+
     if (url.pathname === "/api/trades" || url.pathname.startsWith("/api/trades/")) {
       return handleTrades(request, response, url, accessToken);
     }
