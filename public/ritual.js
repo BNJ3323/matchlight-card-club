@@ -20,8 +20,59 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
   const cancelButton = find('[data-rt="cancel"]');
   const skipButton = find('[data-rt="skip"]');
   const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fx = find(".rt-fx");
   let state = null;
   let drag = null;
+
+  // --- sparks: a small additive particle burst drawn on a canvas over the scene -------------
+  let sparks = [];
+  let sparkFrame = 0;
+  function burstAt(rect, color, count, { spread = 1, up = 0 } = {}) {
+    if (reduced() || !rect) return;
+    const box = root.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (fx.width !== Math.round(box.width * dpr)) { fx.width = Math.round(box.width * dpr); fx.height = Math.round(box.height * dpr); }
+    const cx = rect.left + rect.width / 2 - box.left;
+    const cy = rect.top + rect.height / 2 - box.top;
+    for (let i = 0; i < count; i += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (1.5 + Math.random() * 7) * spread;
+      sparks.push({
+        x: cx + (Math.random() - .5) * rect.width * .5, y: cy + (Math.random() - .5) * rect.height * .2,
+        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - up,
+        life: 0, max: 34 + Math.random() * 44, size: 1.2 + Math.random() * 2.8, color
+      });
+    }
+    if (!sparkFrame) sparkFrame = requestAnimationFrame(drawSparks);
+  }
+  function drawSparks() {
+    const dpr = fx.width / (root.clientWidth || 1);
+    const ctx = fx.getContext("2d");
+    ctx.clearRect(0, 0, fx.width, fx.height);
+    ctx.globalCompositeOperation = "lighter";
+    sparks = sparks.filter((spark) => spark.life < spark.max);
+    for (const spark of sparks) {
+      spark.life += 1;
+      spark.vx *= .965; spark.vy = spark.vy * .965 + .12;
+      spark.x += spark.vx; spark.y += spark.vy;
+      const fade = Math.max(0, 1 - spark.life / spark.max);
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = spark.color;
+      ctx.beginPath();
+      ctx.arc(spark.x * dpr, spark.y * dpr, spark.size * fade * dpr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    sparkFrame = sparks.length ? requestAnimationFrame(drawSparks) : 0;
+    if (!sparks.length) ctx.clearRect(0, 0, fx.width, fx.height);
+  }
+
+  // The pack leans toward the finger or cursor.
+  root.addEventListener("pointermove", (event) => {
+    if (state?.phase !== "tear" || reduced()) return;
+    const box = root.getBoundingClientRect();
+    root.style.setProperty("--tilt-x", `${(((event.clientX - box.left) / box.width) - .5) * 22}deg`);
+    root.style.setProperty("--tilt-y", `${(-((event.clientY - box.top) / box.height) + .5) * 16}deg`);
+  });
 
   const setDepth = (value) => root.style.setProperty("--depth", String(value));
   const setGlow = (rarity) => root.style.setProperty("--glow", GLOW[rarity] || GLOW.COMMON);
@@ -39,6 +90,9 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
   function resetScene() {
     root.dataset.phase = "tear";
     delete root.dataset.burst;
+    delete root.dataset.lit;
+    root.style.setProperty("--tilt-x", "0deg");
+    root.style.setProperty("--tilt-y", "0deg");
     root.style.setProperty("--tear", "0");
     setGlow("COMMON");
     walk(0.04);
@@ -113,6 +167,7 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
     root.dataset.phase = "wait";
     setTear(1);
     pack.classList.add("is-torn");
+    burstAt(pack.getBoundingClientRect() && { left: pack.getBoundingClientRect().left, top: pack.getBoundingClientRect().top + pack.getBoundingClientRect().height * .14, width: pack.getBoundingClientRect().width, height: 4 }, "#eef3e8", 46, { spread: 1.1, up: 3 });
     cancelButton.hidden = true;
     mainButton.hidden = true;
     hint.textContent = "Ouverture du pack…";
@@ -182,6 +237,8 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
     delete root.dataset.burst;
     void root.offsetWidth;
     root.dataset.burst = card.rarity;
+    root.dataset.lit = card.rarity;
+    burstAt(deck.getBoundingClientRect(), GLOW[card.rarity] || GLOW.COMMON, { COMMON: 16, RARE: 40, ELITE: 74, ICONIC: 120 }[card.rarity] || 16, { spread: card.rarity === "ICONIC" ? 1.5 : 1, up: 1 });
     if (card.rarity !== "COMMON") navigator.vibrate?.(card.rarity === "ICONIC" ? [60, 40, 60, 40, 140] : card.rarity === "ELITE" ? [40, 40, 90] : 40);
     const label = rarityLabel(card);
     const spoken = label.charAt(0) + label.slice(1).toLowerCase();
@@ -199,6 +256,7 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
     if (state.index === state.cards.length - 1) return finish();
     state.index += 1;
     state.flipped = false;
+    delete root.dataset.lit;
     layout();
     cueTop();
   }
@@ -215,6 +273,8 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
   // --- controls ------------------------------------------------------------------------
   deck.addEventListener("click", (event) => {
     if (event.target.closest(".rt-card.is-top .rt-back")) flip();
+    // Touching a card that is already turned goes on to the next one.
+    else if (state?.flipped && event.target.closest(".rt-card.is-top.is-flipped")) next();
   });
   mainButton.addEventListener("click", () => {
     if (state?.phase === "tear") {
