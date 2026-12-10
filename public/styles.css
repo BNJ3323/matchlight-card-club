@@ -1449,3 +1449,10 @@ button.calendar-match:hover { border-color: var(--line-strong); }
 .chat-form input:focus-visible { outline: 2px solid #ffc94d; outline-offset: 1px; }
 
 .chat-line.is-system { opacity: .85; font-style: italic; }
+
+/* Chat commands */
+html.theme-pipi { filter: sepia(1) saturate(5) hue-rotate(-8deg) brightness(1.12); }
+body.is-blind :is(.player-card, .team-slot, .market-face, .challenge-row, .catalogue-card, .rt-face, .team-roster-card) { visibility: hidden; }
+#banCover { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; text-align: center; background: rgba(5, 8, 17, .96); color: #f7f5ff; }
+#banCover h2 { margin: 0 0 8px; font-size: 40px; }
+#banCover strong { color: #ff6aae; font-size: 1.4em; }
