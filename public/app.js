@@ -127,6 +127,24 @@ let detailOriginView = "collection";
 let authEnabled = false;
 let authMode = "login";
 
+// Locked out by the /ban chat command: a cover with a countdown, lifted by itself.
+function showBan(until) {
+  if (document.querySelector("#banCover")) return;
+  const cover = document.createElement("div");
+  cover.id = "banCover";
+  cover.setAttribute("role", "alert");
+  cover.innerHTML = `<div><h2>Tu es banni</h2><p>Tu as tapé /ban. Retour dans <strong></strong> s.</p></div>`;
+  document.body.append(cover);
+  const left = cover.querySelector("strong");
+  const tick = () => {
+    const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    left.textContent = String(seconds);
+    if (!seconds) { clearInterval(timer); cover.remove(); }
+  };
+  const timer = setInterval(tick, 250);
+  tick();
+}
+
 async function requestJson(url, options = {}) {
   const response = await fetch(url, {
     headers: { "Content-Type": "application/json", ...options.headers },
@@ -134,6 +152,7 @@ async function requestJson(url, options = {}) {
     ...options
   });
   const payload = await response.json();
+  if (response.status === 403 && payload.code === "banned") showBan(payload.until);
   if (!response.ok) throw new Error((payload.error || `Erreur ${response.status}`).replace(/^HUMAN_CHECK_REQUIRED : /, ""));
   return payload;
 }
@@ -825,6 +844,7 @@ const marketView = createMarketView({
 const discordGate = createDiscordGate({ requestJson });
 
 const chatView = createChat({ requestJson, setToast, escapeHtml, onBonus: () => refreshClub({ includeCatalog: false }).catch(() => {}),
+  onBuzz: () => refreshClub({ includeCatalog: false }).catch(() => {}),
   onReward: async (result) => {
     await refreshClub({ includeCatalog: false }).catch(() => {});
     if (isOpeningPack) return;

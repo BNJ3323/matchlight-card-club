@@ -1,7 +1,7 @@
 // Written chat under the home headline: everyone who is signed in sees the same room.
 const POLL_MS = 4000;
 
-export function createChat({ requestJson, setToast, escapeHtml, onBonus, onReward }) {
+export function createChat({ requestJson, setToast, escapeHtml, onBonus, onBuzz, onReward }) {
   const root = document.querySelector("#chatBox");
   const log = root.querySelector("#chatLog");
   const form = root.querySelector("#chatForm");
@@ -67,8 +67,23 @@ export function createChat({ requestJson, setToast, escapeHtml, onBonus, onRewar
     })(start);
   }
 
-  const itemMarkup = (m) => m.kind === "rocket"
-    ? `<li class="chat-line is-system"><time>${clock(m.at)}</time> 🚀 <strong>${escapeHtml(m.name)}</strong> ${escapeHtml(m.body)}</li>`
+  // /pipicaca turns the whole site yellow for a minute; /dupontdeligonnes hides my players for 10 s.
+  let pipiTimer = null;
+  function pipi(milliseconds) {
+    if (milliseconds <= 0) return;
+    document.documentElement.classList.add("theme-pipi");
+    clearTimeout(pipiTimer);
+    pipiTimer = setTimeout(() => document.documentElement.classList.remove("theme-pipi"), milliseconds);
+  }
+  let blindTimer = null;
+  function blind(seconds) {
+    document.body.classList.add("is-blind");
+    clearTimeout(blindTimer);
+    blindTimer = setTimeout(() => document.body.classList.remove("is-blind"), seconds * 1000);
+  }
+
+  const itemMarkup = (m) => m.kind
+    ? `<li class="chat-line is-system"><time>${clock(m.at)}</time> ${m.kind === "rocket" ? "🚀" : "💛"} <strong>${escapeHtml(m.name)}</strong> ${escapeHtml(m.body)}</li>`
     : itemMarkup0(m);
   const itemMarkup0 = (m) => `<li class="chat-line${m.mine ? " is-mine" : ""}"><time>${clock(m.at)}</time> <strong>${escapeHtml(m.name)}</strong> <span>${escapeHtml(m.body)}</span></li>`;
 
@@ -86,6 +101,9 @@ export function createChat({ requestJson, setToast, escapeHtml, onBonus, onRewar
         last = messages[messages.length - 1].id;
         // Only rockets launched while I am here blow up, not the ones in the history.
         if (started && messages.some((m) => m.kind === "rocket")) explode();
+        // A yellow minute also catches whoever opens the page while it is still running.
+        const lastPipi = messages.filter((m) => m.kind === "pipi").pop();
+        if (lastPipi) pipi(Math.min(60000, 60000 - (Date.now() - Date.parse(lastPipi.at))));
         if (stick) log.scrollTop = log.scrollHeight;
       } else if (!started) {
         log.innerHTML = `<li class="chat-empty">Personne n’a encore écrit. Lance la discussion.</li>`;
@@ -112,6 +130,11 @@ export function createChat({ requestJson, setToast, escapeHtml, onBonus, onRewar
         onBonus?.();
       } else if (result.cards) {
         onReward?.(result);
+      } else if (result.buzz) {
+        setToast(result.buzz.length ? `Bzzz ! Ils quittent le club : ${result.buzz.join(", ")}.` : "Bzzz ! Tu n’as personne que le buzz puisse emporter.");
+        onBuzz?.();
+      } else if (result.blind) {
+        blind(result.blind);
       }
       while (busy) await new Promise((resolve) => setTimeout(resolve, 50));
       await poll();

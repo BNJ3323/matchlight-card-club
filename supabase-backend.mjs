@@ -80,6 +80,7 @@ export function createSupabaseApiHandler({
   catalogAdminEmail = "",
   onAlert = () => {},
   onFriendly = () => {},
+  onBan = () => {},
   fetchImpl = fetch
 }) {
   const baseUrl = supabaseUrl.replace(/\/+$/, "");
@@ -531,7 +532,9 @@ export function createSupabaseApiHandler({
       if (request.method === "POST") {
         const payload = await readJson(request);
         if (typeof payload?.body !== "string") throw Object.assign(new Error("Écris un message."), { status: 400 });
-        return sendJson(response, 201, await rpc("matchlight_chat_post", { p_body: payload.body }, { accessToken }));
+        const posted = await rpc("matchlight_chat_post", { p_body: payload.body }, { accessToken });
+        if (posted?.ban) onBan(user?.id, Date.now() + posted.ban * 1000);
+        return sendJson(response, 201, posted);
       }
     }
 
