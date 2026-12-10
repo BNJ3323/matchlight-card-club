@@ -1436,7 +1436,8 @@ button.calendar-match:hover { border-color: var(--line-strong); }
 @media (max-width: 860px) { .challenge-row:has(.challenge-role) { grid-template-columns: auto minmax(0, 1fr) auto auto; } }
 
 /* Chat under the home headline */
-.chat { margin-top: 18px; width: min(560px, 100%); display: grid; gap: 8px; }
+.chat { margin-top: 18px; width: min(520px, calc(100% - var(--page-x) - 36px)); display: grid; gap: 8px; }
+@media (max-width: 860px) { .chat { width: 100%; } }
 .chat-log { list-style: none; margin: 0; padding: 10px 12px; height: 190px; overflow-y: auto; background: rgba(5, 8, 20, .62); border: 1px solid var(--line-strong); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-size: 14px; line-height: 1.4; }
 .chat-line { overflow-wrap: anywhere; padding: 2px 0; }
 .chat-line time { opacity: .5; font-size: 12px; margin-right: 4px; }

@@ -3845,7 +3845,7 @@ REVOKE ALL ON TABLE public.chat_messages FROM anon, authenticated;
 CREATE OR REPLACE FUNCTION public.matchlight_chat_list(p_after bigint DEFAULT 0)
 RETURNS jsonb
 LANGUAGE plpgsql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, auth
 AS $function$
