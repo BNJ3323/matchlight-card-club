@@ -19,7 +19,7 @@ async function start() {
     if (url.endsWith("/rpc/matchlight_league_calendar")) return json({ league: true, rounds: [] });
     if (url.includes("/rpc/matchlight_league_live_now") || url.includes("/rpc/matchlight_league_watch")) return json({ live: false, matches: [] });
     if (url.includes("/rpc/matchlight_chat_list")) return json([]);
-    if (url.includes("/rpc/matchlight_chat_post")) return json(JSON.parse(options.body).p_body === "/ban" ? { ban: 60 } : { id: 1 });
+    if (url.includes("/rpc/matchlight_chat_post")) return json(JSON.parse(options.body).p_body === "secret-ban-test" ? { ban: 60 } : { id: 1 });
     throw new Error(`Unexpected Supabase request: ${url}`);
   };
   const app = createAppServer({
@@ -66,9 +66,9 @@ test("the chat lists and posts messages through the database", async () => {
   assert.equal((await send("/api/chat", "POST", { body: 3 })).status, 400);
 });
 
-test("/ban locks the sender out for a minute", async () => {
+test("a ban command locks the sender out for a minute", async () => {
   const { send } = await start();
-  assert.equal((await send("/api/chat", "POST", { body: "/ban" })).status, 201);
+  assert.equal((await send("/api/chat", "POST", { body: "secret-ban-test" })).status, 201);
   const blocked = await send("/api/chat?after=0", "GET");
   assert.equal(blocked.status, 403);
   assert.equal((await blocked.json()).code, "banned");

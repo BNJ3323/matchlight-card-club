@@ -127,13 +127,13 @@ let detailOriginView = "collection";
 let authEnabled = false;
 let authMode = "login";
 
-// Locked out by the /ban chat command: a cover with a countdown, lifted by itself.
+// Locked out by a secret chat command: a cover with a countdown, lifted by itself.
 function showBan(until) {
   if (document.querySelector("#banCover")) return;
   const cover = document.createElement("div");
   cover.id = "banCover";
   cover.setAttribute("role", "alert");
-  cover.innerHTML = `<div><h2>Tu es banni</h2><p>Tu as tapé /ban. Retour dans <strong></strong> s.</p></div>`;
+  cover.innerHTML = `<div><h2>Tu es banni</h2><p>Tu t’es banni toi-même. Retour dans <strong></strong> s.</p></div>`;
   document.body.append(cover);
   const left = cover.querySelector("strong");
   const tick = () => {
