@@ -1428,3 +1428,9 @@ button.calendar-match:hover { border-color: var(--line-strong); }
 .calendar-score.is-live { color: #ff5d73; opacity: 1; font-weight: 800; font-size: 12px; letter-spacing: .08em; }
 .league-live-others li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .league-live-others .secondary-button { min-height: 38px; padding: 0 14px; }
+
+.challenge-role { font-style: normal; font-size: 12px; font-weight: 800; padding: 3px 8px; white-space: nowrap; border: 1px solid currentColor; }
+.challenge-role.is-starter { color: #6fe39a; }
+.challenge-role.is-bench { color: #ffc94d; }
+.challenge-row:has(.challenge-role) { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
+@media (max-width: 860px) { .challenge-row:has(.challenge-role) { grid-template-columns: auto minmax(0, 1fr) auto auto; } }
