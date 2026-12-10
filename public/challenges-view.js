@@ -15,6 +15,25 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
   let shown = PAGE;
   let query = "";
   let busy = false;
+  let roles = new Map(); // card id -> "starter" | "bench", from the team played in the league
+
+  // Which of my cards are in the team I play with, so a starter is not handed in by mistake.
+  async function loadRoles() {
+    try {
+      let lineup;
+      try {
+        const teams = (await requestJson("/api/teams")).teams;
+        lineup = teams.find((team) => team.isLeague) || teams[0];
+      } catch {
+        lineup = await requestJson("/api/lineup");
+      }
+      roles = new Map();
+      for (const id of lineup?.bench || []) if (id) roles.set(id, "bench");
+      for (const id of lineup?.starters || []) if (id) roles.set(id, "starter");
+    } catch {
+      roles = new Map();
+    }
+  }
 
   const total = () => [...picked.values()].reduce((sum, n) => sum + n, 0);
   const pool = (challenge) => getCollection().filter((card) => card.rarity === challenge.from);
@@ -41,6 +60,7 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
       <span class="market-face">${kitMarkup(card, { crop: "bust" })}</span>
       <span class="market-rating">${card.rating}</span>
       <span class="market-info"><strong>${esc(card.name)}</strong><span>${esc(card.position)} · ${esc(card.club)} · ${esc(card.edition)}</span></span>
+      ${roles.get(card.id) ? `<em class="challenge-role is-${roles.get(card.id)}">${roles.get(card.id) === "starter" ? "Titulaire" : "Remplaçant"}</em>` : ""}
       <span class="challenge-step">
         <button type="button" data-less="${esc(card.id)}" aria-label="Retirer un exemplaire"${n ? "" : " disabled"}>−</button>
         <output>${n}/${card.ownedCount}</output>
@@ -83,6 +103,7 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
     renderList();
     renderPanel();
     panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    loadRoles().then(() => active && renderPanel());
   }
 
   function autoFill() {
@@ -148,5 +169,5 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
     input.setSelectionRange(query.length, query.length);
   });
 
-  return { show() { renderList(); renderPanel(); }, hide() {} };
+  return { show() { renderList(); renderPanel(); if (active) loadRoles().then(() => active && renderPanel()); }, hide() {} };
 }
