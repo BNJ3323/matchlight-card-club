@@ -18,7 +18,9 @@ export function createChat({ requestJson, setToast, escapeHtml }) {
     if (busy || document.hidden || !root.offsetParent) return;
     busy = true;
     try {
-      const { messages } = await requestJson(`/api/chat?after=${last}`);
+      const { messages: received } = await requestJson(`/api/chat?after=${last}`);
+      // Two checks can overlap (timer + sending): keep only what is really new.
+      const messages = received.filter((m) => m.id > last);
       if (messages.length) {
         const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 40 || !last;
         log.insertAdjacentHTML("beforeend", messages.map(itemMarkup).join(""));
@@ -45,7 +47,7 @@ export function createChat({ requestJson, setToast, escapeHtml }) {
     try {
       await requestJson("/api/chat", { method: "POST", body: JSON.stringify({ body }) });
       input.value = "";
-      busy = false;
+      while (busy) await new Promise((resolve) => setTimeout(resolve, 50));
       await poll();
       log.scrollTop = log.scrollHeight;
     } catch (error) {
