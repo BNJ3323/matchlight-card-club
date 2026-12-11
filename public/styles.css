@@ -1456,3 +1456,62 @@ body.is-blind :is(.player-card, .team-slot, .market-face, .challenge-row, .catal
 #banCover { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; text-align: center; background: rgba(5, 8, 17, .96); color: #f7f5ff; }
 #banCover h2 { margin: 0 0 8px; font-size: 40px; }
 #banCover strong { color: #ff6aae; font-size: 1.4em; }
+
+/* Adaptation à tous les écrans : grands écrans, tablettes, petits téléphones */
+@supports (height: 100dvh) {
+  @media (max-width: 860px) { .workspace { min-height: calc(100dvh - 64px); } }
+}
+@media (max-width: 860px) { .topbar { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); } }
+body { overflow-wrap: break-word; }
+img, svg, canvas, video { max-width: 100%; }
+
+/* Grands écrans : plus de largeur, plus de cartes par ligne */
+@media (min-width: 1600px) {
+  :root { --page-max: 1480px; }
+  .collection-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 2200px) {
+  :root { --page-max: 1840px; }
+  .collection-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+/* Tablettes : deux colonnes au lieu d'une seule grande */
+@media (min-width: 561px) and (max-width: 860px) {
+  .collection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .team-layout { grid-template-columns: minmax(0, 560px); justify-content: center; }
+  .market-filters { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
+  .market-filters input { grid-column: auto; }
+  .filters .filter-label { flex: 1 1 140px; }
+}
+
+/* Petits téléphones */
+.market-filters > *, .filters > *, .catalogue-filters > * { min-width: 0; }
+.market-filters select, .filters select, .catalogue-filters select { text-overflow: ellipsis; }
+@media (max-width: 420px) {
+  .subpage-title h1, .auth-introduction h1 { font-size: clamp(30px, 9.4vw, 40px); overflow-wrap: anywhere; hyphens: auto; }
+  .stage-headline h1 { font-size: clamp(30px, 9.4vw, 36px); }
+  .subpage-header { padding-inline: 16px; }
+  .market-filters, .catalogue-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .catalogue-filters { display: grid; gap: 8px; padding-inline: 16px; }
+  .catalogue-filters > .search-field, .catalogue-filters > :last-child { grid-column: 1 / -1; }
+  .market-filters select, .market-filters input, .filters select, .catalogue-filters select, .catalogue-filters input { padding-inline: 8px; }
+  .catalogue-list { padding-inline: 14px; }
+  .catalogue-row { grid-template-columns: 34px minmax(0, 1fr) 58px 54px; gap: 5px; padding-inline: 6px; }
+  .catalogue-detail-button { padding-inline: 6px; }
+  .collection-grid { padding-inline: 14px; }
+  .team-roster, .team-toolbar, .team-layout { padding-inline: 14px; }
+  .toast, .app-toast { max-width: calc(100vw - 24px); }
+}
+@media (max-width: 340px) {
+  .main-nav { grid-template-columns: repeat(2, 1fr); }
+  .wordmark { font-size: 11px; }
+}
+
+/* Téléphone en mode paysage : en-têtes plus compacts */
+@media (max-height: 480px) and (orientation: landscape) {
+  .subpage-header { padding-top: 18px; padding-bottom: 14px; }
+  .stage-headline, .pack-stage { min-height: 0; }
+}
+@media (hover: none) {
+  .nav-button, .team-tab { min-height: 40px; }
+}
