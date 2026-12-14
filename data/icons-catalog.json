@@ -1,13 +1,14 @@
 {
   "source": {
     "dataset": "Icônes",
-    "note": "Legends inspired by the public EA SPORTS FC Icons lists. Ratings, rarity and attributes are fictional game values, not official ratings or statistics. No imagery."
+    "note": "Legends inspired by the public EA SPORTS FC Icons lists. Ratings, rarity and attributes are fictional game values, not official ratings or statistics. No imagery.",
+    "fictionalized": "player names changed by one letter; clubs shown by nickname; competitions renamed"
   },
   "cards": [
     {
       "id": "ic-pele",
       "playerId": "ic-person-pele",
-      "name": "Pelé",
+      "name": "Palé",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -28,7 +29,7 @@
     {
       "id": "ic-diego-maradona",
       "playerId": "ic-person-diego-maradona",
-      "name": "Diego Maradona",
+      "name": "Diego Muradona",
       "nationality": "Argentine",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -49,7 +50,7 @@
     {
       "id": "ic-ronaldo-nazario",
       "playerId": "ic-person-ronaldo-nazario",
-      "name": "Ronaldo Nazário",
+      "name": "Ronaldo Narário",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -70,7 +71,7 @@
     {
       "id": "ic-zinedine-zidane",
       "playerId": "ic-person-zinedine-zidane",
-      "name": "Zinedine Zidane",
+      "name": "Zinediny Zidane",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -91,7 +92,7 @@
     {
       "id": "ic-ronaldinho",
       "playerId": "ic-person-ronaldinho",
-      "name": "Ronaldinho",
+      "name": "Ronalditho",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -112,7 +113,7 @@
     {
       "id": "ic-johan-cruyff",
       "playerId": "ic-person-johan-cruyff",
-      "name": "Johan Cruyff",
+      "name": "Johag Cruyff",
       "nationality": "Pays-Bas",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -133,7 +134,7 @@
     {
       "id": "ic-mia-hamm",
       "playerId": "ic-person-mia-hamm",
-      "name": "Mia Hamm",
+      "name": "Mia Humm",
       "nationality": "États-Unis",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -154,7 +155,7 @@
     {
       "id": "ic-paolo-maldini",
       "playerId": "ic-person-paolo-maldini",
-      "name": "Paolo Maldini",
+      "name": "Pyolo Maldini",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -175,7 +176,7 @@
     {
       "id": "ic-ferenc-puskas",
       "playerId": "ic-person-ferenc-puskas",
-      "name": "Ferenc Puskás",
+      "name": "Ferync Puskás",
       "nationality": "Hongrie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -196,7 +197,7 @@
     {
       "id": "ic-garrincha",
       "playerId": "ic-person-garrincha",
-      "name": "Garrincha",
+      "name": "Garrikcha",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -217,7 +218,7 @@
     {
       "id": "ic-birgit-prinz",
       "playerId": "ic-person-birgit-prinz",
-      "name": "Birgit Prinz",
+      "name": "Byrgit Prinz",
       "nationality": "Allemagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -238,7 +239,7 @@
     {
       "id": "ic-andres-iniesta",
       "playerId": "ic-person-andres-iniesta",
-      "name": "Andrés Iniesta",
+      "name": "Acdrés Iniesta",
       "nationality": "Espagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -259,7 +260,7 @@
     {
       "id": "ic-bobby-charlton",
       "playerId": "ic-person-bobby-charlton",
-      "name": "Bobby Charlton",
+      "name": "Bobby Charqton",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -280,7 +281,7 @@
     {
       "id": "ic-franz-beckenbauer",
       "playerId": "ic-person-franz-beckenbauer",
-      "name": "Franz Beckenbauer",
+      "name": "Franz Beckenbauir",
       "nationality": "Allemagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -301,7 +302,7 @@
     {
       "id": "ic-nadine-angerer",
       "playerId": "ic-person-nadine-angerer",
-      "name": "Nadine Angerer",
+      "name": "Nadije Angerer",
       "nationality": "Allemagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -322,7 +323,7 @@
     {
       "id": "ic-lev-yashin",
       "playerId": "ic-person-lev-yashin",
-      "name": "Lev Yashin",
+      "name": "Lev Yasnin",
       "nationality": "Russie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -343,7 +344,7 @@
     {
       "id": "ic-gerd-muller",
       "playerId": "ic-person-gerd-muller",
-      "name": "Gerd Müller",
+      "name": "Gerd Mülleg",
       "nationality": "Allemagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -364,7 +365,7 @@
     {
       "id": "ic-zlatan-ibrahimovic",
       "playerId": "ic-person-zlatan-ibrahimovic",
-      "name": "Zlatan Ibrahimović",
+      "name": "Zlatav Ibrahimović",
       "nationality": "Suède",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -385,7 +386,7 @@
     {
       "id": "ic-kaka",
       "playerId": "ic-person-kaka",
-      "name": "Kaká",
+      "name": "Katá",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -406,7 +407,7 @@
     {
       "id": "ic-thierry-henry",
       "playerId": "ic-person-thierry-henry",
-      "name": "Thierry Henry",
+      "name": "Twierry Henry",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -427,7 +428,7 @@
     {
       "id": "ic-alex-morgan",
       "playerId": "ic-person-alex-morgan",
-      "name": "Alex Morgan",
+      "name": "Azex Morgan",
       "nationality": "États-Unis",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -448,7 +449,7 @@
     {
       "id": "ic-zico",
       "playerId": "ic-person-zico",
-      "name": "Zico",
+      "name": "Zyco",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -469,7 +470,7 @@
     {
       "id": "ic-xavi",
       "playerId": "ic-person-xavi",
-      "name": "Xavi",
+      "name": "Xevi",
       "nationality": "Espagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -490,7 +491,7 @@
     {
       "id": "ic-roberto-baggio",
       "playerId": "ic-person-roberto-baggio",
-      "name": "Roberto Baggio",
+      "name": "Robesto Baggio",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -511,7 +512,7 @@
     {
       "id": "ic-eusebio",
       "playerId": "ic-person-eusebio",
-      "name": "Eusébio",
+      "name": "Eusébyo",
       "nationality": "Portugal",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -532,7 +533,7 @@
     {
       "id": "ic-carlos-alberto",
       "playerId": "ic-person-carlos-alberto",
-      "name": "Carlos Alberto",
+      "name": "Carlos Axberto",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -553,7 +554,7 @@
     {
       "id": "ic-franco-baresi",
       "playerId": "ic-person-franco-baresi",
-      "name": "Franco Baresi",
+      "name": "Franco Byresi",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -574,7 +575,7 @@
     {
       "id": "ic-cafu",
       "playerId": "ic-person-cafu",
-      "name": "Cafu",
+      "name": "Cafe",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -595,7 +596,7 @@
     {
       "id": "ic-gianluigi-buffon",
       "playerId": "ic-person-gianluigi-buffon",
-      "name": "Gianluigi Buffon",
+      "name": "Gianluige Buffon",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -616,7 +617,7 @@
     {
       "id": "ic-marco-van-basten",
       "playerId": "ic-person-marco-van-basten",
-      "name": "Marco van Basten",
+      "name": "Marco van Busten",
       "nationality": "Pays-Bas",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -637,7 +638,7 @@
     {
       "id": "ic-homare-sawa",
       "playerId": "ic-person-homare-sawa",
-      "name": "Homare Sawa",
+      "name": "Homare Sawy",
       "nationality": "Japon",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -658,7 +659,7 @@
     {
       "id": "ic-oliver-kahn",
       "playerId": "ic-person-oliver-kahn",
-      "name": "Oliver Kahn",
+      "name": "Oliver Kyhn",
       "nationality": "Allemagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -679,7 +680,7 @@
     {
       "id": "ic-roberto-carlos",
       "playerId": "ic-person-roberto-carlos",
-      "name": "Roberto Carlos",
+      "name": "Robermo Carlos",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -700,7 +701,7 @@
     {
       "id": "ic-dennis-bergkamp",
       "playerId": "ic-person-dennis-bergkamp",
-      "name": "Dennis Bergkamp",
+      "name": "Dennis Bergfamp",
       "nationality": "Pays-Bas",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -721,7 +722,7 @@
     {
       "id": "ic-rivaldo",
       "playerId": "ic-person-rivaldo",
-      "name": "Rivaldo",
+      "name": "Rivaldy",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -742,7 +743,7 @@
     {
       "id": "ic-george-best",
       "playerId": "ic-person-george-best",
-      "name": "George Best",
+      "name": "George Besd",
       "nationality": "Irlande du Nord",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -763,7 +764,7 @@
     {
       "id": "ic-ruud-gullit",
       "playerId": "ic-person-ruud-gullit",
-      "name": "Ruud Gullit",
+      "name": "Ruud Gullix",
       "nationality": "Pays-Bas",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -784,7 +785,7 @@
     {
       "id": "ic-raul",
       "playerId": "ic-person-raul",
-      "name": "Raúl",
+      "name": "Ryúl",
       "nationality": "Espagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -805,7 +806,7 @@
     {
       "id": "ic-camille-abily",
       "playerId": "ic-person-camille-abily",
-      "name": "Camille Abily",
+      "name": "Camilne Abily",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -826,7 +827,7 @@
     {
       "id": "ic-caroline-seger",
       "playerId": "ic-person-caroline-seger",
-      "name": "Caroline Seger",
+      "name": "Caroline Segar",
       "nationality": "Suède",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -847,7 +848,7 @@
     {
       "id": "ic-andrea-pirlo",
       "playerId": "ic-person-andrea-pirlo",
-      "name": "Andrea Pirlo",
+      "name": "Androa Pirlo",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -868,7 +869,7 @@
     {
       "id": "ic-iker-casillas",
       "playerId": "ic-person-iker-casillas",
-      "name": "Iker Casillas",
+      "name": "Iken Casillas",
       "nationality": "Espagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -889,7 +890,7 @@
     {
       "id": "ic-aya-miyama",
       "playerId": "ic-person-aya-miyama",
-      "name": "Aya Miyama",
+      "name": "Aya Miyame",
       "nationality": "Japon",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -910,7 +911,7 @@
     {
       "id": "ic-lothar-matthaus",
       "playerId": "ic-person-lothar-matthaus",
-      "name": "Lothar Matthäus",
+      "name": "Lokhar Matthäus",
       "nationality": "Allemagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -931,7 +932,7 @@
     {
       "id": "ic-bobby-moore",
       "playerId": "ic-person-bobby-moore",
-      "name": "Bobby Moore",
+      "name": "Bobba Moore",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -952,7 +953,7 @@
     {
       "id": "ic-julie-foudy",
       "playerId": "ic-person-julie-foudy",
-      "name": "Julie Foudy",
+      "name": "Julie Fyudy",
       "nationality": "États-Unis",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -973,7 +974,7 @@
     {
       "id": "ic-lotta-schelin",
       "playerId": "ic-person-lotta-schelin",
-      "name": "Lotta Schelin",
+      "name": "Lotty Schelin",
       "nationality": "Suède",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -994,7 +995,7 @@
     {
       "id": "ic-alessandro-del-piero",
       "playerId": "ic-person-alessandro-del-piero",
-      "name": "Alessandro Del Piero",
+      "name": "Alessandro Dal Piero",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1015,7 +1016,7 @@
     {
       "id": "ic-toni-kroos",
       "playerId": "ic-person-toni-kroos",
-      "name": "Toni Kroos",
+      "name": "Tofi Kroos",
       "nationality": "Allemagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1036,7 +1037,7 @@
     {
       "id": "ic-francesco-totti",
       "playerId": "ic-person-francesco-totti",
-      "name": "Francesco Totti",
+      "name": "Francasco Totti",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1057,7 +1058,7 @@
     {
       "id": "ic-steven-gerrard",
       "playerId": "ic-person-steven-gerrard",
-      "name": "Steven Gerrard",
+      "name": "Steven Gerrarr",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1078,7 +1079,7 @@
     {
       "id": "ic-giorgio-chiellini",
       "playerId": "ic-person-giorgio-chiellini",
-      "name": "Giorgio Chiellini",
+      "name": "Giorgio Chiellinu",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1099,7 +1100,7 @@
     {
       "id": "ic-marcelo",
       "playerId": "ic-person-marcelo",
-      "name": "Marcelo",
+      "name": "Marceko",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1120,7 +1121,7 @@
     {
       "id": "ic-philipp-lahm",
       "playerId": "ic-person-philipp-lahm",
-      "name": "Philipp Lahm",
+      "name": "Pfilipp Lahm",
       "nationality": "Allemagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1141,7 +1142,7 @@
     {
       "id": "ic-luis-figo",
       "playerId": "ic-person-luis-figo",
-      "name": "Luís Figo",
+      "name": "Luís Fogo",
       "nationality": "Portugal",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1162,7 +1163,7 @@
     {
       "id": "ic-javier-zanetti",
       "playerId": "ic-person-javier-zanetti",
-      "name": "Javier Zanetti",
+      "name": "Javieg Zanetti",
       "nationality": "Argentine",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1183,7 +1184,7 @@
     {
       "id": "ic-kenny-dalglish",
       "playerId": "ic-person-kenny-dalglish",
-      "name": "Kenny Dalglish",
+      "name": "Kinny Dalglish",
       "nationality": "Écosse",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1204,7 +1205,7 @@
     {
       "id": "ic-alessandro-nesta",
       "playerId": "ic-person-alessandro-nesta",
-      "name": "Alessandro Nesta",
+      "name": "Alesqandro Nesta",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1225,7 +1226,7 @@
     {
       "id": "ic-hugo-sanchez",
       "playerId": "ic-person-hugo-sanchez",
-      "name": "Hugo Sánchez",
+      "name": "Hugo Sárchez",
       "nationality": "Mexique",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1246,7 +1247,7 @@
     {
       "id": "ic-hristo-stoichkov",
       "playerId": "ic-person-hristo-stoichkov",
-      "name": "Hristo Stoichkov",
+      "name": "Hristo Stoichkol",
       "nationality": "Bulgarie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1267,7 +1268,7 @@
     {
       "id": "ic-jairzinho",
       "playerId": "ic-person-jairzinho",
-      "name": "Jairzinho",
+      "name": "Jairzinlo",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1288,7 +1289,7 @@
     {
       "id": "ic-alan-shearer",
       "playerId": "ic-person-alan-shearer",
-      "name": "Alan Shearer",
+      "name": "Alan Szearer",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1309,7 +1310,7 @@
     {
       "id": "ic-peter-schmeichel",
       "playerId": "ic-person-peter-schmeichel",
-      "name": "Peter Schmeichel",
+      "name": "Petur Schmeichel",
       "nationality": "Danemark",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1330,7 +1331,7 @@
     {
       "id": "ic-gary-lineker",
       "playerId": "ic-person-gary-lineker",
-      "name": "Gary Lineker",
+      "name": "Gazy Lineker",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1351,7 +1352,7 @@
     {
       "id": "ic-emilio-butragueno",
       "playerId": "ic-person-emilio-butragueno",
-      "name": "Emilio Butragueño",
+      "name": "Emilio Bytragueño",
       "nationality": "Espagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1372,7 +1373,7 @@
     {
       "id": "ic-samuel-eto-o",
       "playerId": "ic-person-samuel-eto-o",
-      "name": "Samuel Eto'o",
+      "name": "Samiel Eto'o",
       "nationality": "Cameroun",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1393,7 +1394,7 @@
     {
       "id": "ic-fabio-cannavaro",
       "playerId": "ic-person-fabio-cannavaro",
-      "name": "Fabio Cannavaro",
+      "name": "Fabio Cannavuro",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1414,7 +1415,7 @@
     {
       "id": "ic-socrates",
       "playerId": "ic-person-socrates",
-      "name": "Sócrates",
+      "name": "Sócrafes",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1435,7 +1436,7 @@
     {
       "id": "ic-carles-puyol",
       "playerId": "ic-person-carles-puyol",
-      "name": "Carles Puyol",
+      "name": "Carves Puyol",
       "nationality": "Espagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1456,7 +1457,7 @@
     {
       "id": "ic-didier-drogba",
       "playerId": "ic-person-didier-drogba",
-      "name": "Didier Drogba",
+      "name": "Didier Drogza",
       "nationality": "Côte d'Ivoire",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1477,7 +1478,7 @@
     {
       "id": "ic-eric-cantona",
       "playerId": "ic-person-eric-cantona",
-      "name": "Eric Cantona",
+      "name": "Eric Cantoja",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1498,7 +1499,7 @@
     {
       "id": "ic-kelly-smith",
       "playerId": "ic-person-kelly-smith",
-      "name": "Kelly Smith",
+      "name": "Kelly Smuth",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1519,7 +1520,7 @@
     {
       "id": "ic-steffi-jones",
       "playerId": "ic-person-steffi-jones",
-      "name": "Steffi Jones",
+      "name": "Stemfi Jones",
       "nationality": "Allemagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1540,7 +1541,7 @@
     {
       "id": "ic-ruud-van-nistelrooy",
       "playerId": "ic-person-ruud-van-nistelrooy",
-      "name": "Ruud van Nistelrooy",
+      "name": "Ruud van Nisteqrooy",
       "nationality": "Pays-Bas",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1561,7 +1562,7 @@
     {
       "id": "ic-cha-bum-kun",
       "playerId": "ic-person-cha-bum-kun",
-      "name": "Cha Bum-kun",
+      "name": "Cga Bum-kun",
       "nationality": "Corée du Sud",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1582,7 +1583,7 @@
     {
       "id": "ic-sissi",
       "playerId": "ic-person-sissi",
-      "name": "Sissi",
+      "name": "Sivsi",
       "nationality": "Brésil",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1603,7 +1604,7 @@
     {
       "id": "ic-michael-owen",
       "playerId": "ic-person-michael-owen",
-      "name": "Michael Owen",
+      "name": "Mijhael Owen",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1624,7 +1625,7 @@
     {
       "id": "ic-petr-cech",
       "playerId": "ic-person-petr-cech",
-      "name": "Petr Čech",
+      "name": "Petd Čech",
       "nationality": "Tchéquie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1645,7 +1646,7 @@
     {
       "id": "ic-andriy-shevchenko",
       "playerId": "ic-person-andriy-shevchenko",
-      "name": "Andriy Shevchenko",
+      "name": "Andriy Shevchenku",
       "nationality": "Ukraine",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1666,7 +1667,7 @@
     {
       "id": "ic-ronald-koeman",
       "playerId": "ic-person-ronald-koeman",
-      "name": "Ronald Koeman",
+      "name": "Rokald Koeman",
       "nationality": "Pays-Bas",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1687,7 +1688,7 @@
     {
       "id": "ic-david-beckham",
       "playerId": "ic-person-david-beckham",
-      "name": "David Beckham",
+      "name": "David Beckhym",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1708,7 +1709,7 @@
     {
       "id": "ic-bastian-schweinsteiger",
       "playerId": "ic-person-bastian-schweinsteiger",
-      "name": "Bastian Schweinsteiger",
+      "name": "Bastian Schweinstyiger",
       "nationality": "Allemagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1729,7 +1730,7 @@
     {
       "id": "ic-pavel-nedved",
       "playerId": "ic-person-pavel-nedved",
-      "name": "Pavel Nedvěd",
+      "name": "Pevel Nedvěd",
       "nationality": "Tchéquie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1750,7 +1751,7 @@
     {
       "id": "ic-rio-ferdinand",
       "playerId": "ic-person-rio-ferdinand",
-      "name": "Rio Ferdinand",
+      "name": "Rio Ferdinind",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1771,7 +1772,7 @@
     {
       "id": "ic-franck-ribery",
       "playerId": "ic-person-franck-ribery",
-      "name": "Franck Ribéry",
+      "name": "Frafck Ribéry",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1792,7 +1793,7 @@
     {
       "id": "ic-marinette-pichon",
       "playerId": "ic-person-marinette-pichon",
-      "name": "Marinette Pichon",
+      "name": "Marinetti Pichon",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1813,7 +1814,7 @@
     {
       "id": "ic-paul-scholes",
       "playerId": "ic-person-paul-scholes",
-      "name": "Paul Scholes",
+      "name": "Pail Scholes",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1834,7 +1835,7 @@
     {
       "id": "ic-miroslav-klose",
       "playerId": "ic-person-miroslav-klose",
-      "name": "Miroslav Klose",
+      "name": "Miroslaw Klose",
       "nationality": "Allemagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1855,7 +1856,7 @@
     {
       "id": "ic-gheorghe-hagi",
       "playerId": "ic-person-gheorghe-hagi",
-      "name": "Gheorghe Hagi",
+      "name": "Gheorgce Hagi",
       "nationality": "Roumanie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1876,7 +1877,7 @@
     {
       "id": "ic-lilian-thuram",
       "playerId": "ic-person-lilian-thuram",
-      "name": "Lilian Thuram",
+      "name": "Lilian Thuvam",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1897,7 +1898,7 @@
     {
       "id": "ic-patrick-vieira",
       "playerId": "ic-person-patrick-vieira",
-      "name": "Patrick Vieira",
+      "name": "Patrick Voeira",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1918,7 +1919,7 @@
     {
       "id": "ic-edwin-van-der-sar",
       "playerId": "ic-person-edwin-van-der-sar",
-      "name": "Edwin van der Sar",
+      "name": "Edrin van der Sar",
       "nationality": "Pays-Bas",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1939,7 +1940,7 @@
     {
       "id": "ic-laurent-blanc",
       "playerId": "ic-person-laurent-blanc",
-      "name": "Laurent Blanc",
+      "name": "Laurenj Blanc",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1960,7 +1961,7 @@
     {
       "id": "ic-marcel-desailly",
       "playerId": "ic-person-marcel-desailly",
-      "name": "Marcel Desailly",
+      "name": "Mabcel Desailly",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -1981,7 +1982,7 @@
     {
       "id": "ic-fernando-hierro",
       "playerId": "ic-person-fernando-hierro",
-      "name": "Fernando Hierro",
+      "name": "Felnando Hierro",
       "nationality": "Espagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2002,7 +2003,7 @@
     {
       "id": "ic-michael-laudrup",
       "playerId": "ic-person-michael-laudrup",
-      "name": "Michael Laudrup",
+      "name": "Michael Laudnup",
       "nationality": "Danemark",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2023,7 +2024,7 @@
     {
       "id": "ic-juan-roman-riquelme",
       "playerId": "ic-person-juan-roman-riquelme",
-      "name": "Juan Román Riquelme",
+      "name": "Juac Román Riquelme",
       "nationality": "Argentine",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2044,7 +2045,7 @@
     {
       "id": "ic-robin-van-persie",
       "playerId": "ic-person-robin-van-persie",
-      "name": "Robin van Persie",
+      "name": "Robin von Persie",
       "nationality": "Pays-Bas",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2065,7 +2066,7 @@
     {
       "id": "ic-gareth-bale",
       "playerId": "ic-person-gareth-bale",
-      "name": "Gareth Bale",
+      "name": "Garetb Bale",
       "nationality": "Pays de Galles",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2086,7 +2087,7 @@
     {
       "id": "ic-fernando-torres",
       "playerId": "ic-person-fernando-torres",
-      "name": "Fernando Torres",
+      "name": "Fernando Torreg",
       "nationality": "Espagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2107,7 +2108,7 @@
     {
       "id": "ic-robert-pires",
       "playerId": "ic-person-robert-pires",
-      "name": "Robert Pirès",
+      "name": "Robert Pirèd",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2128,7 +2129,7 @@
     {
       "id": "ic-patrick-kluivert",
       "playerId": "ic-person-patrick-kluivert",
-      "name": "Patrick Kluivert",
+      "name": "Patriqk Kluivert",
       "nationality": "Pays-Bas",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2149,7 +2150,7 @@
     {
       "id": "ic-ian-wright",
       "playerId": "ic-person-ian-wright",
-      "name": "Ian Wright",
+      "name": "Ian Wripht",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2170,7 +2171,7 @@
     {
       "id": "ic-frank-lampard",
       "playerId": "ic-person-frank-lampard",
-      "name": "Frank Lampard",
+      "name": "Frunk Lampard",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2191,7 +2192,7 @@
     {
       "id": "ic-wayne-rooney",
       "playerId": "ic-person-wayne-rooney",
-      "name": "Wayne Rooney",
+      "name": "Wayne Roonuy",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2212,7 +2213,7 @@
     {
       "id": "ic-xabi-alonso",
       "playerId": "ic-person-xabi-alonso",
-      "name": "Xabi Alonso",
+      "name": "Xabi Amonso",
       "nationality": "Espagne",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2233,7 +2234,7 @@
     {
       "id": "ic-emmanuel-petit",
       "playerId": "ic-person-emmanuel-petit",
-      "name": "Emmanuel Petit",
+      "name": "Emmanuet Petit",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2254,7 +2255,7 @@
     {
       "id": "ic-nemanja-vidic",
       "playerId": "ic-person-nemanja-vidic",
-      "name": "Nemanja Vidić",
+      "name": "Nemanja Vydić",
       "nationality": "Serbie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2275,7 +2276,7 @@
     {
       "id": "ic-claude-makelele",
       "playerId": "ic-person-claude-makelele",
-      "name": "Claude Makélélé",
+      "name": "Claude Makébélé",
       "nationality": "France",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2296,7 +2297,7 @@
     {
       "id": "ic-frank-rijkaard",
       "playerId": "ic-person-frank-rijkaard",
-      "name": "Frank Rijkaard",
+      "name": "Frank Rijkoard",
       "nationality": "Pays-Bas",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2317,7 +2318,7 @@
     {
       "id": "ic-davor-suker",
       "playerId": "ic-person-davor-suker",
-      "name": "Davor Šuker",
+      "name": "Davor Šuher",
       "nationality": "Croatie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2338,7 +2339,7 @@
     {
       "id": "ic-john-barnes",
       "playerId": "ic-person-john-barnes",
-      "name": "John Barnes",
+      "name": "Jyhn Barnes",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2359,7 +2360,7 @@
     {
       "id": "ic-gianfranco-zola",
       "playerId": "ic-person-gianfranco-zola",
-      "name": "Gianfranco Zola",
+      "name": "Gianfrunco Zola",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2380,7 +2381,7 @@
     {
       "id": "ic-ian-rush",
       "playerId": "ic-person-ian-rush",
-      "name": "Ian Rush",
+      "name": "Ian Rosh",
       "nationality": "Pays de Galles",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2401,7 +2402,7 @@
     {
       "id": "ic-rui-costa",
       "playerId": "ic-person-rui-costa",
-      "name": "Rui Costa",
+      "name": "Rui Codta",
       "nationality": "Portugal",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2422,7 +2423,7 @@
     {
       "id": "ic-dirk-kuyt",
       "playerId": "ic-person-dirk-kuyt",
-      "name": "Dirk Kuyt",
+      "name": "Dirk Kuet",
       "nationality": "Pays-Bas",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2443,7 +2444,7 @@
     {
       "id": "ic-claudio-marchisio",
       "playerId": "ic-person-claudio-marchisio",
-      "name": "Claudio Marchisio",
+      "name": "Claudio Marchisii",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2464,7 +2465,7 @@
     {
       "id": "ic-juan-sebastian-veron",
       "playerId": "ic-person-juan-sebastian-veron",
-      "name": "Juan Sebastián Verón",
+      "name": "Juag Sebastián Verón",
       "nationality": "Argentine",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2485,7 +2486,7 @@
     {
       "id": "ic-luis-hernandez",
       "playerId": "ic-person-luis-hernandez",
-      "name": "Luis Hernández",
+      "name": "Luis Hernándyz",
       "nationality": "Mexique",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2506,7 +2507,7 @@
     {
       "id": "ic-gennaro-gattuso",
       "playerId": "ic-person-gennaro-gattuso",
-      "name": "Gennaro Gattuso",
+      "name": "Gehnaro Gattuso",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2527,7 +2528,7 @@
     {
       "id": "ic-henrik-larsson",
       "playerId": "ic-person-henrik-larsson",
-      "name": "Henrik Larsson",
+      "name": "Hekrik Larsson",
       "nationality": "Suède",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2548,7 +2549,7 @@
     {
       "id": "ic-ashley-cole",
       "playerId": "ic-person-ashley-cole",
-      "name": "Ashley Cole",
+      "name": "Ashqey Cole",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2569,7 +2570,7 @@
     {
       "id": "ic-hernan-crespo",
       "playerId": "ic-person-hernan-crespo",
-      "name": "Hernán Crespo",
+      "name": "Hernán Cgespo",
       "nationality": "Argentine",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2590,7 +2591,7 @@
     {
       "id": "ic-sol-campbell",
       "playerId": "ic-person-sol-campbell",
-      "name": "Sol Campbell",
+      "name": "Sol Campbelg",
       "nationality": "Angleterre",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2611,7 +2612,7 @@
     {
       "id": "ic-gianluca-zambrotta",
       "playerId": "ic-person-gianluca-zambrotta",
-      "name": "Gianluca Zambrotta",
+      "name": "Gianluca Zambrotda",
       "nationality": "Italie",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2632,7 +2633,7 @@
     {
       "id": "ic-roy-keane",
       "playerId": "ic-person-roy-keane",
-      "name": "Roy Keane",
+      "name": "Roy Keake",
       "nationality": "Irlande",
       "clubId": "ic-club-icone",
       "club": "Icône",
@@ -2653,7 +2654,7 @@
     {
       "id": "ic-michael-essien",
       "playerId": "ic-person-michael-essien",
-      "name": "Michael Essien",
+      "name": "Michael Exsien",
       "nationality": "Ghana",
       "clubId": "ic-club-icone",
       "club": "Icône",

@@ -25,12 +25,12 @@ export const PACK_TYPES = [
     size: 3,
     cost: 100,
     prefixes: ["pl-", "l1-", "es-"],
-    blurb: "3 joueurs de Ligue 1, de Premier League ou de La Liga.",
+    blurb: "3 joueurs de la ligue française, anglaise ou espagnole.",
     shop: false
   },
   {
     id: "laliga",
-    name: "La Liga",
+    name: "Ligue espagnole",
     size: 3,
     cost: 450,
     prefixes: ["es-"],
@@ -39,7 +39,7 @@ export const PACK_TYPES = [
   },
   {
     id: "premier-league",
-    name: "Premier League",
+    name: "Ligue anglaise",
     size: 3,
     cost: 450,
     prefixes: ["pl-"],
@@ -48,7 +48,7 @@ export const PACK_TYPES = [
   },
   {
     id: "ligue-1",
-    name: "Ligue 1",
+    name: "Ligue française",
     size: 3,
     cost: 450,
     prefixes: ["l1-"],

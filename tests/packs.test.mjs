@@ -38,7 +38,7 @@ const openRaw = (baseUrl, body) => fetch(`${baseUrl}/api/packs/open`, {
   body: JSON.stringify(body)
 });
 
-const LEAGUE_BY_PACK = { laliga: "La Liga", "premier-league": "Premier League", "ligue-1": "Ligue 1" };
+const LEAGUE_BY_PACK = { laliga: "Ligue espagnole", "premier-league": "Ligue anglaise", "ligue-1": "Ligue française" };
 
 test("each league pack holds three different players from that league only", async () => {
   const { baseUrl, db } = await startTestServer();
@@ -115,7 +115,7 @@ test("the Icônes extension holds every legend once, as Iconique cards of the cl
   assert.ok(cards.length >= 120);
   assert.equal(new Set(cards.map((card) => card.playerId)).size, cards.length);
   assert.ok(cards.every((card) => card.rarity === "ICONIC" && card.club === "Icône" && card.id.startsWith("ic-")));
-  for (const name of ["Pelé", "Diego Maradona", "Zinedine Zidane", "Lev Yashin"]) assert.ok(cards.some((card) => card.name === name), name);
+  for (const name of ["Palé", "Diego Muradona", "Zinediny Zidane", "Lev Yasnin"]) assert.ok(cards.some((card) => card.name === name), name);
 });
 
 test("a pack is debited at its own price, recorded, and refused when credits fall short", async () => {

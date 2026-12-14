@@ -3,6 +3,7 @@
 // squad-numbers.json is a list of { season, source_title, player, shirt_number } rows exported from the
 // OpenFootballBase-Data squad tables (the same release the rosters come from).
 import { readFileSync, writeFileSync } from "node:fs";
+import { CLUB_NICKNAMES } from "./fictionalize.mjs";
 
 const CLUB_COLOURS = {
   // La Liga
@@ -60,7 +61,7 @@ const missingClubs = new Set();
 for (const league of ["la-liga", "ligue-1", "premier-league"]) {
   const { cards } = JSON.parse(readFileSync(new URL(`../data/${league}-rosters-2016-2027.json`, import.meta.url), "utf8"));
   for (const card of cards) {
-    const pair = CLUB_COLOURS[card.club];
+    const pair = CLUB_COLOURS[card.club] || CLUB_COLOURS[Object.keys(CLUB_NICKNAMES).find((name) => CLUB_NICKNAMES[name] === card.club)];
     if (pair) colors[card.clubId] = pair;
     else missingClubs.add(card.club);
     const season = card.edition.split(" - ").pop();

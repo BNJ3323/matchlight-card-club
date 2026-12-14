@@ -4125,3 +4125,46 @@ ALTER TABLE public.lineup_teams ADD CONSTRAINT lineup_teams_formation_check CHEC
 -- (same position for every season of a player); scorer weights above accept both vocabularies.
 UPDATE public.cards SET position = CASE position WHEN 'DF' THEN 'CB' WHEN 'MF' THEN 'CM' WHEN 'FW' THEN 'ST' ELSE position END
  WHERE position IN ('DF','MF','FW');
+
+-- Fictional identities: one letter of every player name is changed (same rule as scripts/fictionalize.mjs).
+CREATE OR REPLACE FUNCTION public.matchlight_fiction_name(p_name text)
+RETURNS text
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_seed integer;
+  v_pos integer[] := '{}';
+  v_at integer;
+  v_letter text;
+  v_lower text;
+  v_list text;
+  v_step integer;
+  v_next text;
+  i integer;
+BEGIN
+  v_seed := ('x' || substr(md5(p_name), 1, 7))::bit(28)::integer;
+  FOR i IN 2..length(p_name) LOOP
+    IF substr(p_name, i, 1) ~ '^[A-Za-z]$' AND substr(p_name, i - 1, 1) ~ '^[A-Za-zÀ-ſ]$' THEN
+      v_pos := v_pos || i;
+    END IF;
+  END LOOP;
+  IF coalesce(cardinality(v_pos), 0) = 0 THEN
+    RETURN p_name;
+  END IF;
+  v_at := v_pos[(v_seed % cardinality(v_pos)) + 1];
+  v_letter := substr(p_name, v_at, 1);
+  v_lower := lower(v_letter);
+  v_list := CASE WHEN position(v_lower IN 'aeiouy') > 0 THEN 'aeiouy' ELSE 'bcdfghjklmnpqrstvwxz' END;
+  v_step := 1 + ((v_seed / 1000) % (length(v_list) - 1));
+  v_next := substr(v_list, ((position(v_lower IN v_list) - 1 + v_step) % length(v_list)) + 1, 1);
+  IF v_letter <> v_lower THEN v_next := upper(v_next); END IF;
+  RETURN substr(p_name, 1, v_at - 1) || v_next || substr(p_name, v_at + 1);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_fiction_name(text) FROM PUBLIC, anon, authenticated;
+-- Applied once on the live data (same result as `node scripts/fictionalize.mjs` on the JSON files):
+--   players.name   = matchlight_fiction_name(name)
+--   clubs.name     = club nickname, clubs.league = 'Ligue française' | 'Ligue anglaise' | 'Ligue espagnole'
+--   cards.edition  = same league names; cards.search_text refreshed by the trigger.

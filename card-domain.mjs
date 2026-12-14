@@ -112,7 +112,7 @@ export function presentCard(row) {
   return card;
 }
 
-export const LEAGUES = new Set(["Premier League", "Ligue 1", "La Liga", "Icônes"]);
+export const LEAGUES = new Set(["Ligue anglaise", "Ligue française", "Ligue espagnole", "Icônes"]);
 export const CATALOG_SORTS = new Set(["rating-desc", "rating-asc", "name"]);
 export const CATALOG_PAGE_MAX = 100;
 

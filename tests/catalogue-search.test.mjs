@@ -51,18 +51,18 @@ test("the local catalogue search pages, filters and ignores accents", async () =
   assert.notEqual(second.cards[0].id, all.cards[0].id);
   assert.equal(second.total, all.total);
 
-  const plain = await get("q=mbappe");
-  const accented = await get(`q=${encodeURIComponent("MBAPPÉ")}`);
+  const plain = await get("q=mjappe");
+  const accented = await get(`q=${encodeURIComponent("MJAPPÉ")}`);
   assert.ok(plain.total > 0);
   assert.equal(plain.total, accented.total);
-  assert.ok(plain.cards.every((card) => /mbapp/i.test(card.name.normalize("NFD").replace(/\p{M}/gu, ""))));
+  assert.ok(plain.cards.every((card) => /mjapp/i.test(card.name.normalize("NFD").replace(/\p{M}/gu, ""))));
 
-  const league = await get("league=Ligue%201&min=80&max=85&sort=rating-asc&limit=50");
+  const league = await get("league=Ligue%20fran%C3%A7aise&min=80&max=85&sort=rating-asc&limit=50");
   assert.ok(league.cards.length > 0);
-  assert.ok(league.cards.every((card) => card.rating >= 80 && card.rating <= 85 && card.league === "Ligue 1"));
+  assert.ok(league.cards.every((card) => card.rating >= 80 && card.rating <= 85 && card.league === "Ligue française"));
   assert.ok(league.cards[0].rating <= league.cards.at(-1).rating);
 
-  const words = await get("q=paris%20mbappe");
+  const words = await get("q=paris%20mjappe");
   assert.ok(words.total > 0 && words.total <= plain.total);
   assert.equal((await get("q=zzzzqqqq")).total, 0);
   assert.equal((await get("q=100%25_x")).total, 0);
@@ -90,11 +90,11 @@ test("the Supabase catalogue search calls the database function with sanitised a
   assert.equal((await fetch(`${base}/api/catalog/search`)).status, 401);
   const login = await fetch(`${base}/api/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: user.email, password: "example-password" }) });
   const access = login.headers.get("set-cookie").match(/matchlight_access=([^;,]+)/)[1];
-  const result = await (await fetch(`${base}/api/catalog/search?q=mbappe&position=XX&rarity=ELITE&league=La%20Liga&min=80&sort=drop&limit=999&offset=-1`, { headers: { Cookie: `matchlight_access=${access}` } })).json();
+  const result = await (await fetch(`${base}/api/catalog/search?q=mbappe&position=XX&rarity=ELITE&league=Ligue%20espagnole&min=80&sort=drop&limit=999&offset=-1`, { headers: { Cookie: `matchlight_access=${access}` } })).json();
   assert.equal(result.total, 15);
   assert.equal(result.cards[0].name, "Kylian Mbappé");
   assert.deepEqual(calls.find((entry) => entry.url.endsWith("/rpc/matchlight_catalog_search")).body, {
-    p_search: "mbappe", p_position: null, p_rarity: "ELITE", p_league: "La Liga", p_min_rating: 80, p_max_rating: null,
+    p_search: "mbappe", p_position: null, p_rarity: "ELITE", p_league: "Ligue espagnole", p_min_rating: 80, p_max_rating: null,
     p_sort: "rating-desc", p_limit: 100, p_offset: 0
   });
 });

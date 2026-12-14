@@ -133,7 +133,7 @@ test("Ligue 1 cards are seeded and can supply packs", async () => {
 
 test("La Liga cards are seeded and can supply packs", async () => {
   const { baseUrl, db } = await startTestServer();
-  const count = db.prepare("SELECT COUNT(*) AS count FROM cards WHERE id LIKE 'es-%' AND edition LIKE 'La Liga - 2026/%'").get().count;
+  const count = db.prepare("SELECT COUNT(*) AS count FROM cards WHERE id LIKE 'es-%' AND edition LIKE 'Ligue espagnole - 2026/%'").get().count;
   assert.ok(count > 0);
 
   db.exec("DELETE FROM cards WHERE id NOT LIKE 'es-%'");
@@ -141,7 +141,7 @@ test("La Liga cards are seeded and can supply packs", async () => {
   assert.equal(response.status, 201);
   const opened = await response.json();
   assert.equal(opened.cards.length, 3);
-  assert.equal(opened.cards.every((card) => card.id.startsWith("es-") && card.league === "La Liga"), true);
+  assert.equal(opened.cards.every((card) => card.id.startsWith("es-") && card.league === "Ligue espagnole"), true);
 });
 
 test("catalog import validates a batch and makes cards available to the pack loop", async () => {
@@ -228,7 +228,7 @@ test("roster rarity follows each card's rating and goalkeeper stats are semantic
   assert.ok(rarityCounts.ELITE > 0);
 
   const { baseUrl } = await startTestServer();
-  const query = new URLSearchParams({ search: "Danijel Subašić" });
+  const query = new URLSearchParams({ search: "Danimel Subašić" });
   const result = await (await fetch(`${baseUrl}/api/catalog?${query}`)).json();
   const keeper = result.cards.find((card) => card.position === "GK");
   assert.deepEqual(Object.keys(keeper.stats), ["diving", "handling", "kicking", "reflexes", "speed", "positioning"]);
