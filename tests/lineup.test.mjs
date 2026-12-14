@@ -235,3 +235,10 @@ test("autoLineup puts the best card of each position group in each slot, one car
   assert.equal(new Set(all.map((id) => byId.get(id).playerId)).size, all.length);
   assert.equal(autoLineup([], "4-3-3").starters.every((id) => id === null), true);
 });
+
+test("4-2-4 is an available formation with four forwards", () => {
+  assert.ok(FORMATIONS.includes("4-2-4"));
+  const slots = formationSlots("4-2-4");
+  assert.deepEqual(slots.map((slot) => slot.label), ["GB", "DG", "DC", "DC", "DD", "MC", "MC", "AG", "BU", "BU", "AD"]);
+  assert.equal(slots.filter((slot) => slot.group === "FW").length, 4);
+});
