@@ -36,6 +36,8 @@ body.rt-lock { overflow: hidden; }
 .rt-ghost { min-height: 44px; padding: 0 16px; border: 1px solid rgba(238, 243, 232, .35); background: rgba(7, 9, 11, .55); color: var(--chalk); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .rt-ghost:hover { border-color: var(--chalk); }
 .rt button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+/* The card in front keeps keyboard focus, but no ring is drawn around it. */
+.rt .rt-card .rt-back:focus-visible { outline: none; }
 
 .rt-stage { position: relative; z-index: 1; display: grid; place-items: center; min-height: 0; padding: 12vh 16px 0; }
 
