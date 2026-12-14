@@ -2129,7 +2129,8 @@ BEGIN
     ('foundation',      11, 'COMMON', 'RARE',  75, 80),
     ('foundation-plus', 22, 'COMMON', 'RARE',  0,  99),
     ('rare',            11, 'RARE',   'ELITE', 86, 90),
-    ('rare-plus',       22, 'RARE',   'ELITE', 0,  99)
+    ('rare-plus',       22, 'RARE',   'ELITE', 0,  99),
+    ('projector',       5,  'ELITE',  'ELITE', 0,  99)
   ) AS d(id, need, from_rarity, to_rarity, min_rating, max_rating)
   WHERE d.id = p_challenge;
   IF v_need IS NULL THEN
@@ -2148,7 +2149,7 @@ BEGIN
   LEFT JOIN public.cards AS c ON c.id = picked.card_id
   WHERE c.id IS NULL OR c.rarity <> v_from;
   IF v_bad > 0 THEN
-    RAISE EXCEPTION 'Toutes les cartes doivent être de rareté %.', CASE v_from WHEN 'COMMON' THEN 'Fondation' ELSE 'Rare' END USING ERRCODE = '22023';
+    RAISE EXCEPTION 'Toutes les cartes doivent être de rareté %.', CASE v_from WHEN 'COMMON' THEN 'Fondation' WHEN 'RARE' THEN 'Rare' ELSE 'Projecteur' END USING ERRCODE = '22023';
   END IF;
 
   -- Enough copies of every card handed in (the same card can only be used as often as you own it).
@@ -2170,7 +2171,7 @@ BEGIN
 
   SELECT c.id INTO v_reward
   FROM public.cards AS c
-  WHERE c.rarity = v_to AND c.rating BETWEEN v_min AND v_max AND c.id NOT LIKE 'ic-%'
+  WHERE c.rarity = v_to AND c.rating BETWEEN v_min AND v_max AND c.id NOT LIKE 'ic-%' AND c.id <> ALL (p_cards)
   ORDER BY random()
   LIMIT 1;
   IF v_reward IS NULL THEN

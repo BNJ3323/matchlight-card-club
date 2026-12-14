@@ -11,12 +11,13 @@ afterEach(async () => {
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-test("the four challenges ask for 11 or 22 cards and the SQL function applies the same rules", () => {
+test("the challenges ask for 5, 11 or 22 cards and the SQL function applies the same rules", () => {
   assert.deepEqual(CHALLENGES.map((c) => [c.id, c.need, c.from, c.to, c.min, c.max]), [
     ["foundation", 11, "COMMON", "RARE", 75, 80],
     ["foundation-plus", 22, "COMMON", "RARE", 0, 99],
     ["rare", 11, "RARE", "ELITE", 86, 90],
-    ["rare-plus", 22, "RARE", "ELITE", 0, 99]
+    ["rare-plus", 22, "RARE", "ELITE", 0, 99],
+    ["projector", 5, "ELITE", "ELITE", 0, 99]
   ]);
   const sql = readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8");
   const fn = sql.slice(sql.indexOf("FUNCTION public.matchlight_challenge_submit"));
