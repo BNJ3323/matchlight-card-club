@@ -606,10 +606,6 @@ async function openPack(source, packId = "standard") {
     elements.packScene.classList.add("has-reveal");
     elements.revealSection.hidden = false;
     setCue(4);
-    elements.revealSection.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      block: "start"
-    });
     if (refreshError) {
       setToast(`Pack ouvert, mais l’actualisation du club a échoué : ${refreshError.message}`, true);
     } else if (source === "daily") {
@@ -896,7 +892,6 @@ async function playChallengeReward(result, challenge, reward) {
     if (!played) return;
     shown.innerHTML = `<h2>${escapeHtml(challenge.name)} réussi !</h2><div class="card-stage">${cardMarkup(reward, 0, true)}</div>`;
     shown.hidden = false;
-    shown.scrollIntoView({ behavior: "smooth", block: "start" });
     setToast(`${challenge.name} réussi : ${reward.name} rejoint ta collection.`);
   } finally {
     isOpeningPack = false;
