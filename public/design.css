@@ -1,0 +1,93 @@
+/* Design des cartes appliqué au site : coins coupés, filet intérieur, bande diagonale, fines rayures.
+   Chargé après styles.css. Couleur du site : orange (--c1) et or (--c2). */
+:root {
+  --c1: #e0562a; --c2: #ffc94d;
+  --cobalt: #e0562a; --rose: #ffc94d; --dawn: #ffd9b8;
+  --black: #0b0706; --black-soft: #140d0a; --black-raised: #1c120e;
+  --cut: 14px;
+  --cut-poly: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+  --cut-in: polygon(calc(var(--cut) - 4px) 0, calc(100% - var(--cut) + 4px) 0, 100% calc(var(--cut) - 4px), 100% calc(100% - var(--cut) + 4px), calc(100% - var(--cut) + 4px) 100%, calc(var(--cut) - 4px) 100%, 0 calc(100% - var(--cut) + 4px), 0 calc(var(--cut) - 4px));
+  --cut-btn: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+body { background: #0b0706 repeating-linear-gradient(115deg, transparent 0 9px, rgba(255, 255, 255, .015) 9px 10px); }
+
+/* Panneaux : cadre couleur 1, panneau intérieur, filet couleur 2. */
+.shop-pack, .challenge-card, .market-row, .rail-status, .collection-total {
+  position: relative; isolation: isolate; border: 0; border-radius: 0; box-shadow: none;
+  background: var(--c1); clip-path: var(--cut-poly); padding: 26px;
+}
+.shop-pack::before, .challenge-card::before, .market-row::before, .rail-status::before, .collection-total::before {
+  content: ""; position: absolute; inset: 5px; z-index: -1; clip-path: var(--cut-in);
+  background:
+    linear-gradient(115deg, transparent 40%, color-mix(in srgb, var(--c2) 12%, transparent) 40% 55%, transparent 55%),
+    repeating-linear-gradient(115deg, transparent 0 7px, rgba(255, 255, 255, .025) 7px 8px),
+    linear-gradient(180deg, rgba(255, 255, 255, .07), transparent 30%),
+    linear-gradient(160deg, color-mix(in srgb, var(--c1) 30%, #0d0807), #0d0807 80%);
+}
+.shop-pack::after, .challenge-card::after, .market-row::after, .rail-status::after, .collection-total::after {
+  content: ""; position: absolute; inset: 8px; z-index: 1; clip-path: var(--cut-in);
+  border: 1.5px solid var(--c2); opacity: .8; pointer-events: none;
+}
+.market-row { --cut: 10px; padding: 14px 16px; }
+
+/* Packs de la boutique : couleurs de chaque championnat. */
+.shop-pack { --c1: #4a5870; --c2: #cfd6e6; }
+.shop-pack[data-source="daily"] { --c1: #e0562a; --c2: #ffc94d; background: var(--c1); }
+.shop-pack[data-pack="laliga"] { --c1: #c8102e; --c2: #f2b600; }
+.shop-pack[data-pack="premier-league"] { --c1: #e8ecf4; --c2: #c8102e; }
+.shop-pack[data-pack="ligue-1"] { --c1: #1f4fa0; --c2: #d11a2a; }
+.shop-pack[data-pack="ultimate"] { --c1: #14110a; --c2: #ffc94d; }
+.shop-pack[data-pack="icon"] { --c1: #0c6f86; --c2: #ffd978; background: var(--c1); }
+.shop-pack h3 { color: var(--c2); }
+.shop-pack[data-source="daily"] h3 { color: #ffd9b8; }
+.shop-pack[data-pack="premier-league"] h3 { color: #fff; }
+.shop-pack[data-pack="ligue-1"] h3 { color: #ff5a68; }
+.shop-pack[data-pack="ultimate"] h3 { color: #ffc94d; }
+.shop-pack[data-pack="icon"] h3 { color: #ffd978; }
+
+/* Défis : bleu pour Fondation, rouge vif pour Rare et au-dessus. */
+.challenge-card { --c1: #2a6fd0; --c2: #9fdcff; }
+.challenge-card[data-to="ELITE"] { --c1: #c8102e; --c2: #ffd2e4; }
+
+/* Marché : couleur de la rareté. */
+.market-row[data-rarity="RARE"] { --c1: #1f8f55; --c2: #bff5d4; }
+.market-row[data-rarity="ELITE"] { --c1: #c9961a; --c2: #fff1b8; }
+.market-row[data-rarity="ICONIC"] { --c1: #0c6f86; --c2: #d6fbff; }
+
+/* Barre du haut, menu, en-têtes. */
+.topbar { background: linear-gradient(180deg, rgba(224, 86, 42, .24), rgba(11, 7, 6, .92)); border-bottom: 3px solid var(--c1); box-shadow: 0 1px 0 var(--c2); }
+.cue-rail { background: linear-gradient(160deg, color-mix(in srgb, var(--c1) 22%, #0b0706), #0b0706 70%); border-right: 3px solid var(--c1); box-shadow: 1px 0 0 var(--c2); }
+.nav-button { border: 0; border-radius: 0; background: transparent; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.nav-button.is-active { background: linear-gradient(115deg, transparent 52%, color-mix(in srgb, var(--c2) 26%, transparent) 52% 66%, transparent 66%), var(--c1); box-shadow: inset 0 0 0 1.5px var(--c2); }
+.nav-button.is-active .nav-indicator { background: var(--c2); }
+.subpage-header {
+  background: linear-gradient(115deg, transparent 62%, color-mix(in srgb, var(--c2) 14%, transparent) 62% 74%, transparent 74%),
+    repeating-linear-gradient(115deg, transparent 0 7px, rgba(255, 255, 255, .025) 7px 8px),
+    linear-gradient(160deg, color-mix(in srgb, var(--c1) 38%, #0b0706), #0b0706 75%);
+  border-bottom: 3px solid var(--c1); box-shadow: 0 1px 0 var(--c2);
+}
+.phase-label, .section-overline { color: var(--c2); }
+.filters { background: color-mix(in srgb, var(--c1) 10%, #0b0706); border-bottom: 1px solid color-mix(in srgb, var(--c2) 40%, transparent); }
+
+/* Boutons et champs. */
+.primary-button { border: 0; border-radius: 0; clip-path: var(--cut-btn); box-shadow: inset 0 0 0 1.5px var(--c2);
+  background: linear-gradient(115deg, transparent 55%, rgba(255, 255, 255, .18) 55% 66%, transparent 66%), var(--c1); }
+.secondary-button, .logout-button, .catalogue-detail-button, .inspect-card, .friends-button, .market-tabs button, .league-tabs button {
+  border: 0; border-radius: 0; clip-path: var(--cut-btn);
+  background: color-mix(in srgb, var(--c1) 35%, #0b0706); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c2) 75%, transparent);
+}
+.market-tabs button.is-active, .league-tabs button.is-active { background: var(--c1); }
+input, select { border: 0; border-radius: 0; clip-path: var(--cut-btn); background: color-mix(in srgb, var(--c1) 14%, #0b0706); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c2) 55%, transparent); }
+.search-field, .filter-label { border: 0; border-radius: 0; background: transparent; box-shadow: none; clip-path: none; }
+.search-field input, .filter-label select { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c2) 55%, transparent); }
+/* Le clip-path couperait le contour de focus : il passe à l'intérieur. */
+button:focus-visible, input:focus-visible, select:focus-visible, .nav-button:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--dawn); }
+
+/* Catalogue : liseré selon la rareté. */
+.catalogue-row { border-radius: 0; border-left: 4px solid var(--c1); background: linear-gradient(90deg, color-mix(in srgb, var(--c1) 22%, transparent), transparent 60%); }
+.catalogue-row[data-rarity="RARE"] { border-left-color: #6fe39a; }
+.catalogue-row[data-rarity="ELITE"] { border-left-color: #ffc94d; }
+.catalogue-row[data-rarity="ICONIC"] { border-left-color: #9fefff; }
+
+/* Décor de l'accueil teinté en chaud. */
+.ambient, .cyclorama-art { filter: sepia(1) saturate(2.4) hue-rotate(-22deg) brightness(.95); }
