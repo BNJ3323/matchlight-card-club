@@ -1728,3 +1728,24 @@ img, svg, canvas, video { max-width: 100%; }
 
 .team-slot.is-selected .team-slot-face { border-color: var(--white); box-shadow: 0 0 0 3px rgba(255, 255, 255, .7), 0 0 18px rgba(255, 255, 255, .45); }
 .team-slot.is-selected { z-index: 3; }
+
+/* Collection sur mobile : deux colonnes, le contenu de la carte se réduit pour tenir dans sa colonne. */
+@media (max-width: 560px) {
+  .collection-grid .player-card, .collection-grid .player-card[data-rarity] {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto;
+    aspect-ratio: auto; gap: 7px; padding: 14px 11px 12px;
+    clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+  }
+  .collection-grid .card-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
+  .collection-grid .card-rating { font-size: 24px; gap: 4px; }
+  .collection-grid .card-position { min-width: 0; padding: 2px 4px; font-size: 8px; }
+  .collection-grid .card-rarity-mark { min-width: 0; padding: 3px 4px; gap: 3px; font-size: 6.5px; overflow: hidden; white-space: nowrap; }
+  .collection-grid .portrait { min-height: 0; aspect-ratio: 4 / 3; }
+  .collection-grid .player-card-main { flex-direction: column; align-items: stretch; gap: 6px; padding-top: 7px; }
+  .collection-grid .player-card-main h3 { font-size: 13px; }
+  .collection-grid .card-edition { font-size: 7px; }
+  .collection-grid .player-card-main p { font-size: 8px; }
+  .collection-grid .inspect-card { min-height: 28px; padding: 0 6px; font-size: 9px; }
+  .collection-grid .inspect-card span { display: none; }
+  .collection-grid .card-stats { gap: 2px; }
+}
