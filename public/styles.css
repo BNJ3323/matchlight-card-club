@@ -1603,3 +1603,52 @@ img, svg, canvas, video { max-width: 100%; }
   border-top-color: color-mix(in srgb, var(--c2) 70%, transparent);
   background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .28));
 }
+
+/* Joueurs de l'onglet Équipe (et des équipes de ligue) : mini-cartes aux couleurs du club,
+   même cadre et même bande diagonale que les grandes cartes. */
+.team-slot[data-club] {
+  --c1: #3a4258; --c2: #8f96ad; --m1: 40%; --m2: 30%; --club-dark: #0a0e1a;
+  --rarity-glow: rgba(49, 86, 255, .2);
+  position: absolute; display: block; width: clamp(58px, 15%, 76px); aspect-ratio: 74 / 100; flex: none;
+  background: var(--c1);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+}
+.team-slot[data-club][data-rarity="RARE"] { --rarity-glow: rgba(255, 193, 214, .18); }
+.team-slot[data-club][data-rarity="ELITE"] { --rarity-glow: rgba(255, 106, 174, .34); }
+.team-slot[data-club][data-rarity="ICONIC"] { --rarity-glow: rgba(159, 239, 255, .4); }
+.team-bench .team-slot[data-club] { position: relative; width: 74px; }
+.team-slot[data-club]::before {
+  content: ""; position: absolute; inset: 2.5px; z-index: 0;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 25%),
+    radial-gradient(ellipse at 50% 0, var(--rarity-glow), transparent 64%),
+    linear-gradient(115deg, transparent 38%, color-mix(in srgb, var(--c2) calc(var(--m2) + 6%), transparent) 38% 56%, transparent 56%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 7px),
+    linear-gradient(172deg, color-mix(in srgb, var(--c1) var(--m1), var(--club-dark)), color-mix(in srgb, var(--c1) 16%, var(--club-dark)) 62%, var(--club-dark));
+}
+.team-slot[data-club]::after {
+  content: ""; position: absolute; inset: 4.5px; z-index: 3; pointer-events: none; border: 1px solid var(--c2); opacity: .9;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+}
+.team-slot[data-club] .team-slot-face { display: contents; }
+.team-slot[data-club] .kit {
+  position: absolute; z-index: 1; left: 9%; right: 9%; top: 16%; width: auto; height: 52%; border-radius: 0; background: none;
+}
+.team-slot[data-club] .team-slot-rating {
+  position: absolute; z-index: 2; left: 13%; top: 7%; right: auto; min-width: 0; padding: 0; background: none; color: var(--white);
+  font: 400 17px/1 Impact, "Arial Narrow", sans-serif; text-shadow: 0 1px 4px rgba(0, 0, 0, .7);
+}
+.team-slot[data-club] .team-slot-pos {
+  position: absolute; z-index: 2; right: 13%; top: 11%; font-size: 7px; letter-spacing: .1em; color: #ffc1d6;
+}
+.team-slot[data-club].is-off-position .team-slot-pos { color: #ffcf6a; font-weight: 800; }
+.team-slot[data-club].is-off-position::after { border-color: #ffcf6a; border-style: dashed; }
+.team-slot[data-club] .team-slot-name {
+  position: absolute; z-index: 2; left: 4%; right: 4%; bottom: 6%; max-width: none; padding-top: 3px; text-align: center;
+  font-size: 9.5px; font-weight: 700; border-top: 1px solid color-mix(in srgb, var(--c2) 70%, transparent);
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .35));
+}
+.team-slot[data-club]:hover, .team-slot[data-club]:focus-visible, .team-slot[data-club].is-selected { filter: brightness(1.2); }
+.team-slot[data-club]:hover::after, .team-slot[data-club]:focus-visible::after, .team-slot[data-club].is-selected::after { border-color: #fff; opacity: 1; }
+.team-slot[data-club]:focus-visible { outline: none; }

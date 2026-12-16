@@ -73,11 +73,12 @@ export function flagMarkup(card) {
 // `crop: "bust"` zooms on the head and chest for small round avatars.
 export function kitMarkup(card, { crop = "full" } = {}) {
   const number = shirtNumber(card.id);
-  const viewBox = crop === "bust" ? "6 8 88 88" : "0 0 100 120";
-  const name = crop === "bust" ? "" : shirtName(card.name);
+  const viewBox = crop === "bust" ? "6 8 88 88" : crop === "mini" ? "8 10 84 84" : "0 0 100 120";
+  const full = crop === "full";
+  const name = full ? shirtName(card.name) : "";
   const nameLength = Math.min(34, name.length * 5.2);
   const nameText = name ? `<text class="kit-name" x="50" y="61" text-anchor="middle"${name.length * 5.2 > 34 ? ` textLength="${nameLength.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ""}>${name.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</text>` : "";
-  return `${crop === "bust" ? "" : flagMarkup(card)}<svg class="kit kit-${crop}" viewBox="${viewBox}" preserveAspectRatio="xMidYMax meet" data-kit-club="${card.clubId}" data-kit-card="${card.id}" ${paintAttributes(card)} aria-hidden="true" focusable="false">
+  return `${full ? flagMarkup(card) : ""}<svg class="kit kit-${crop}" viewBox="${viewBox}" preserveAspectRatio="xMidYMax meet" data-kit-club="${card.clubId}" data-kit-card="${card.id}" ${paintAttributes(card)} aria-hidden="true" focusable="false">
     <path class="kit-skin" d="M13 76 L22 80 L17 102 L8 98 Z M87 76 L78 80 L83 102 L92 98 Z"/>
     <rect class="kit-skin" x="44" y="33" width="12" height="14" rx="3"/>
     <circle class="kit-skin" cx="50" cy="23" r="13"/>
@@ -90,7 +91,7 @@ export function kitMarkup(card, { crop = "full" } = {}) {
 
 // Fills in the numbers and colours of silhouettes drawn before the data arrived.
 export function applyKits(root = document) {
-  for (const card of root.querySelectorAll(".player-card[data-club]")) {
+  for (const card of root.querySelectorAll(".player-card[data-club], .team-slot[data-club]")) {
     for (const [name, value] of Object.entries(cardThemeVars(card.dataset.club))) card.style.setProperty(name, value);
   }
   for (const svg of root.querySelectorAll("svg.kit")) {

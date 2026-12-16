@@ -1,4 +1,4 @@
-import { kitMarkup } from "./kit.js";
+import { cardThemeStyle, kitMarkup } from "./kit.js";
 import { positionLabel, fillPositionSelect } from "./positions.js";
 // "Équipe" tab: pick a formation, 11 starters and 7 substitutes from the collection.
 // The server stores card ids only; this module resolves them against the collection.
@@ -169,6 +169,12 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     return parts.length > 1 ? parts.slice(1).join(" ") : card.name;
   }
 
+  // Club colours of the mini card, appended to the slot's own position style.
+  function styled(style, card) {
+    const theme = cardThemeStyle(card.clubId);
+    return style ? style.replace(/"$/, `;${theme}"`) : ` style="${theme}"`;
+  }
+
   function slotMarkup(zone, index, slot, card) {
     const label = slot ? slot.label : `R${index + 1}`;
     const offPosition = Boolean(card && slot && groupOf(card.position) && groupOf(card.position) !== slot.group);
@@ -178,11 +184,11 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
       return `<button type="button" class="team-slot is-empty" data-zone="${zone}" data-index="${index}"${style} aria-label="Choisir un ${place}">
         <span class="team-slot-face" aria-hidden="true">+</span><span class="team-slot-name">${label}</span></button>`;
     }
-    return `<button type="button" class="team-slot${offPosition ? " is-off-position" : ""}" data-zone="${zone}" data-index="${index}" data-rarity="${escapeHtml(card.rarity)}"${style}
+    return `<button type="button" class="team-slot${offPosition ? " is-off-position" : ""}" data-zone="${zone}" data-index="${index}" data-rarity="${escapeHtml(card.rarity)}" data-club="${escapeHtml(card.clubId)}"${styled(style, card)}
         aria-label="${escapeHtml(card.name)}, ${card.rating}, ${place}${offPosition ? ", hors poste" : ""}. Modifier">
-      <span class="team-slot-face">${kitMarkup(card, { crop: "bust" })}<b class="team-slot-rating">${card.rating}</b></span>
+      <span class="team-slot-face">${kitMarkup(card, { crop: "mini" })}<b class="team-slot-rating">${card.rating}</b></span>
       <span class="team-slot-name">${escapeHtml(shortName(card))}</span>
-      <span class="team-slot-pos">${escapeHtml(positionLabel(card.position))}${offPosition ? " · hors poste" : ""}</span>
+      <span class="team-slot-pos">${escapeHtml(positionLabel(card.position))}</span>
     </button>`;
   }
 
