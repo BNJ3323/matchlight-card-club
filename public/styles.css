@@ -1652,3 +1652,40 @@ img, svg, canvas, video { max-width: 100%; }
 .team-slot[data-club]:hover, .team-slot[data-club]:focus-visible, .team-slot[data-club].is-selected { filter: brightness(1.2); }
 .team-slot[data-club]:hover::after, .team-slot[data-club]:focus-visible::after, .team-slot[data-club].is-selected::after { border-color: #fff; opacity: 1; }
 .team-slot[data-club]:focus-visible { outline: none; }
+
+/* Fiche détaillée : même design aux couleurs du club que les cartes (variables posées dans showPlayerDetail). */
+.detail-card, .detail-card[data-rarity] {
+  --c1: #3a4258; --c2: #8f96ad; --m1: 40%; --m2: 30%; --club-dark: #0a0e1a; --rarity-glow: rgba(49, 86, 255, .26);
+  padding: 28px 26px; border: 0; border-radius: 0; background: var(--c1);
+  clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% calc(100% - 26px), calc(100% - 26px) 100%, 26px 100%, 0 calc(100% - 26px), 0 26px);
+}
+.detail-card[data-rarity="RARE"] { --rarity-glow: rgba(255, 193, 214, .22); }
+.detail-card[data-rarity="ELITE"] { --rarity-glow: rgba(255, 106, 174, .36); }
+.detail-card[data-rarity="ICONIC"] { --rarity-glow: rgba(159, 239, 255, .4); }
+.detail-card::before {
+  inset: 6px; border: 0;
+  clip-path: polygon(21px 0, calc(100% - 21px) 0, 100% 21px, 100% calc(100% - 21px), calc(100% - 21px) 100%, 21px 100%, 0 calc(100% - 21px), 0 21px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 22%),
+    radial-gradient(ellipse at 50% 0, var(--rarity-glow), transparent 64%),
+    linear-gradient(115deg, transparent 40%, color-mix(in srgb, var(--c2) calc(var(--m2) + 6%), transparent) 40% 55%, transparent 55%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 9px),
+    linear-gradient(172deg, color-mix(in srgb, var(--c1) var(--m1), var(--club-dark)), color-mix(in srgb, var(--c1) 16%, var(--club-dark)) 62%, var(--club-dark));
+}
+.detail-card[data-rarity="ICONIC"]::before {
+  background:
+    linear-gradient(145deg, rgba(255, 233, 170, .22), rgba(159, 239, 255, .12) 52%, transparent),
+    linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 22%),
+    radial-gradient(ellipse at 50% 0, var(--rarity-glow), transparent 64%),
+    linear-gradient(115deg, transparent 40%, color-mix(in srgb, var(--c2) calc(var(--m2) + 6%), transparent) 40% 55%, transparent 55%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 9px),
+    linear-gradient(172deg, color-mix(in srgb, var(--c1) var(--m1), var(--club-dark)), color-mix(in srgb, var(--c1) 16%, var(--club-dark)) 62%, var(--club-dark));
+}
+.detail-card::after {
+  content: ""; position: absolute; z-index: 3; inset: 10px; pointer-events: none; border: 1.5px solid var(--c2); opacity: .9;
+  clip-path: polygon(17px 0, calc(100% - 17px) 0, 100% 17px, 100% calc(100% - 17px), calc(100% - 17px) 100%, 17px 100%, 0 calc(100% - 17px), 0 17px);
+}
+.detail-card > * { position: relative; z-index: 1; }
+.detail-card .detail-card-top strong, .detail-card .detail-card-bottom strong { text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
+.detail-card .detail-card-bottom { border-top-color: color-mix(in srgb, var(--c2) 70%, transparent); }
+.detail-card .detail-portrait { border-color: color-mix(in srgb, var(--c2) 45%, transparent); }

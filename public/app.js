@@ -13,7 +13,7 @@ import { createDiscordGate } from "./discord-gate.js";
 import { createTradesView } from "/trades-view.js";
 import { createChat } from "/chat.js";
 import { createDailyReward } from "/daily.js";
-import { cardThemeStyle, kitMarkup, loadKits } from "/kit.js";
+import { cardThemeStyle, cardThemeVars, kitMarkup, loadKits } from "/kit.js";
 import { positionLabel, fillPositionSelect } from "/positions.js";
 
 loadKits();
@@ -502,6 +502,7 @@ function applyCollectionFilters({ keepPage = false } = {}) {
 function showPlayerDetail(card) {
   const statLabels = card.position === "GK" ? GOALKEEPER_STATS : OUTFIELD_STATS;
   elements.detailCard.dataset.rarity = card.rarity;
+  for (const [name, value] of Object.entries(cardThemeVars(card.clubId))) elements.detailCard.style.setProperty(name, value);
   elements.detailRating.textContent = String(card.rating);
   elements.detailPosition.textContent = positionLabel(card.position);
   elements.detailPortrait.querySelectorAll(".kit, .flag-bg").forEach((node) => node.remove());
