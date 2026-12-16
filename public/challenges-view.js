@@ -44,7 +44,7 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
     grid.innerHTML = CHALLENGES.map((challenge) => {
       const have = available(challenge);
       const ready = have >= challenge.need;
-      return `<li class="challenge-card${active?.id === challenge.id ? " is-active" : ""}" data-to="${esc(challenge.to)}">
+      return `<li class="challenge-card${active?.id === challenge.id ? " is-active" : ""}" data-to="${esc(challenge.to)}" data-challenge="${esc(challenge.id)}">
         <h2>${esc(challenge.name)}</h2>
         <p class="challenge-need">Échange <strong>${challenge.need} joueurs ${esc(RARITY_LABELS[challenge.from])}</strong></p>
         <p class="challenge-reward">Reçois <strong>${esc(challenge.reward)}</strong></p>

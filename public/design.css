@@ -91,3 +91,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, .nav-button:foc
 
 /* Décor de l'accueil teinté en chaud. */
 .ambient, .cyclorama-art { filter: sepia(1) saturate(2.4) hue-rotate(-22deg) brightness(.95); }
+
+/* Défis : boutons alignés en bas de chaque carte, avec un espace au-dessus. */
+.challenge-card { display: flex; flex-direction: column; align-content: normal; gap: 8px; }
+.challenge-card > .primary-button { margin-top: auto; flex: none; width: 100%; }
+.challenge-card > p:last-of-type { margin-bottom: 14px; }
+.challenge-card[data-challenge="projector"] { --c1: #7a3fd1; --c2: #d9b8ff; }
+.challenge-card[data-challenge="projector"] h2 { color: #d9b8ff; }
