@@ -83,6 +83,15 @@ export function placeCard(lineup, zone, index, cardId) {
   return next;
 }
 
+// Swaps the cards of two slots (either can be empty).
+export function swapSlots(lineup, a, b) {
+  const next = { ...lineup, starters: [...lineup.starters], bench: [...lineup.bench] };
+  const held = next[a.zone][a.index];
+  next[a.zone][a.index] = next[b.zone][b.index];
+  next[b.zone][b.index] = held;
+  return next;
+}
+
 export function removeCard(lineup, zone, index) {
   const next = { ...lineup, starters: [...lineup.starters], bench: [...lineup.bench] };
   next[zone][index] = null;
@@ -152,6 +161,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
 
   let lineup = emptyLineup();
   let target = null;
+  let selected = null;
   let saving = Promise.resolve();
   let loaded = false;
   let teams = [];
@@ -184,7 +194,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
       return `<button type="button" class="team-slot is-empty" data-zone="${zone}" data-index="${index}"${style} aria-label="Choisir un ${place}">
         <span class="team-slot-face" aria-hidden="true">+</span><span class="team-slot-name">${label}</span></button>`;
     }
-    return `<button type="button" class="team-slot${offPosition ? " is-off-position" : ""}" data-zone="${zone}" data-index="${index}" data-rarity="${escapeHtml(card.rarity)}" data-club="${escapeHtml(card.clubId)}"${styled(style, card)}
+    return `<button type="button" class="team-slot${offPosition ? " is-off-position" : ""}${selected && selected.zone === zone && selected.index === index ? " is-selected" : ""}" aria-pressed="${Boolean(selected && selected.zone === zone && selected.index === index)}" data-zone="${zone}" data-index="${index}" data-rarity="${escapeHtml(card.rarity)}" data-club="${escapeHtml(card.clubId)}"${styled(style, card)}
         aria-label="${escapeHtml(card.name)}, ${card.rating}, ${place}${offPosition ? ", hors poste" : ""}. Modifier">
       <span class="team-slot-face">${kitMarkup(card, { crop: "mini" })}<b class="team-slot-rating">${card.rating}</b></span>
       <span class="team-slot-name">${escapeHtml(shortName(card))}</span>
@@ -247,6 +257,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   const currentTeam = () => teams.find((team) => team.id === currentId) || null;
 
   function adopt(saved) {
+    selected = null;
     const known = new Set(getCards().map((card) => card.id));
     const clean = (ids) => ids.map((id) => (known.has(id) ? id : null));
     lineup = { formation: saved.formation, starters: clean(saved.starters), bench: clean(saved.bench) };
@@ -290,6 +301,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   }
 
   function update(next) {
+    selected = null;
     lineup = next;
     render();
     persist();
@@ -362,7 +374,26 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   // --- events -----------------------------------------------------------------------
   root.addEventListener("click", (event) => {
     const slot = event.target.closest(".team-slot");
-    if (slot) openPicker(slot.dataset.zone, Number(slot.dataset.index));
+    if (!slot) return;
+    const zone = slot.dataset.zone;
+    const index = Number(slot.dataset.index);
+    if (selected && selected.zone === zone && selected.index === index) {
+      selected = null;
+      render();
+      openPicker(zone, index);
+    } else if (selected) {
+      const from = selected;
+      selected = null;
+      update(swapSlots(lineup, from, { zone, index }));
+    } else if (lineup[zone][index]) {
+      selected = { zone, index };
+      render();
+    } else {
+      openPicker(zone, index);
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && selected) { selected = null; render(); }
   });
   pickerList.addEventListener("click", (event) => {
     const pick = event.target.closest(".team-pick");
