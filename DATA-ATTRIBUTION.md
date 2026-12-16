@@ -17,3 +17,7 @@ When redistributing the derived roster, preserve the attribution and comply with
 ## Postes
 
 Les postes affichés (GB, DD, DC, DG, MDC, MC, MOC, MD, MG, AD, AG, BU) viennent de [Transfermarkt](https://www.transfermarkt.fr) (poste principal indiqué sur les effectifs de chaque club et saison), regroupés dans `data/player-positions.json`. Un joueur garde le même poste sur toutes ses saisons. Pour les joueurs introuvables sur Transfermarkt (environ un tiers, surtout des joueurs de centre de formation), le poste est estimé à partir de la ligne (gardien, défenseur, milieu, attaquant) de la source Wikipédia : DC, MC ou BU. Les données Transfermarkt ne sont pas sous licence CC BY-SA : elles ne sont ici qu'une information factuelle de poste, et leurs conditions d'utilisation restent à vérifier avant toute redistribution.
+
+## Drapeaux
+
+Les drapeaux de nationalité viennent du lot [flag-icons](https://github.com/lipis/flag-icons) (licence MIT, copie dans `public/flags/LICENSE`), convertis en WebP.
