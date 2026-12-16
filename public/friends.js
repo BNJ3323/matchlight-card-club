@@ -183,7 +183,11 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       stage.setMatch({
         seed, homeName: match.homeName, awayName: match.awayName,
         elapsed: () => (match ? matchElapsed(match, now()) : 0),
-        events: () => match?.events || [], incidents: () => match?.incidents || []
+        events: () => match?.events || [], incidents: () => match?.incidents || [],
+        lineups: () => ({
+          home: (match?.home?.starters || []).filter(Boolean).map((card) => ({ name: card.name, position: card.position })),
+          away: (match?.away?.starters || []).filter(Boolean).map((card) => ({ name: card.name, position: card.position }))
+        })
       });
       slot.appendChild(stage.element);
       stage.start();

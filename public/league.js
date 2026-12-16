@@ -427,7 +427,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     stage.setMatch({
       seed: liveSeed(), homeName: current().homeName, awayName: current().awayName,
       elapsed: () => (current() ? matchElapsed(current(), now()) : 0),
-      events: () => current()?.events || [], incidents: () => current()?.incidents || []
+      events: () => current()?.events || [], incidents: () => current()?.incidents || [], lineups: () => current()?.lineups
     });
     if (stage.element.parentElement !== slot) slot.appendChild(stage.element);
     stage.start();

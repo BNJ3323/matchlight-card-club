@@ -2,7 +2,9 @@
 // Goals, cards and injuries come from the server (they are the truth); the other attacks and the
 // defensive actions are only decoration, drawn from a seed so that everybody watching the same match
 // sees the very same actions.
-export const ACTION_SECONDS = 4;
+export const ACTION_SECONDS = 5;
+// Set pieces (free kick, penalty, corner) take longer: the run-up and the wall need to be seen.
+export const SET_PIECE_SECONDS = 7;
 export const CHANCE_SECONDS = ACTION_SECONDS;
 export const INCIDENT_SECONDS = 3;
 // Seconds the clock may stand still for actions in one match (a match lasts 200 seconds at most).
@@ -44,7 +46,8 @@ const toPitch = (side, p) => (side === "home" ? { x: p.u, y: p.v } : { x: 1 - p.
 
 function makeChance(rand, minute, side, outcome, kind, forcedStyle) {
   const sign = rand() < 0.5 ? -1 : 1;
-  const style = forcedStyle || STYLES[Math.floor(rand() * STYLES.length)];
+  const DEFENSE_STYLE = { interception: "attack", tackle: "long", block: "attack", clearance: "cross" };
+  const style = forcedStyle || (kind === "defense" ? DEFENSE_STYLE[outcome] : STYLES[Math.floor(rand() * STYLES.length)]);
   const targets = {
     goal: 0.5 + sign * (0.05 + rand() * 0.03),
     saved: 0.5 + (rand() - 0.5) * 0.14,
@@ -59,14 +62,14 @@ function makeChance(rand, minute, side, outcome, kind, forcedStyle) {
     freekick: { u: 0.76, v: 0.34 + rand() * 0.32 },
     corner: { u: 0.91, v: 0.5 + (rand() - 0.5) * 0.1 },
     long: { u: 0.7, v: 0.5 + (rand() - 0.5) * 0.3 },
-    penalty: { u: 0.88, v: 0.5 }
+    penalty: { u: 0.895, v: 0.5 }
   }[style];
   return {
     minute, side, outcome, kind, style, lane, shot,
     flip: lane < 0.5 ? 1 : -1,
     target: targets[outcome] ?? 0.5 + (rand() - 0.5) * 0.2,
     runner: Math.floor(rand() * 3),
-    defender: 1 + Math.floor(rand() * 4)
+    defender: outcome === "interception" || outcome === "tackle" ? 5 + Math.floor(rand() * 4) : 1 + Math.floor(rand() * 4)
   };
 }
 
@@ -115,7 +118,8 @@ function incidentAction(seed, incident) {
   };
 }
 
-const durationOf = (action) => (action.kind === "incident" ? INCIDENT_SECONDS : ACTION_SECONDS);
+const SET_PIECES = new Set(["freekick", "penalty", "corner"]);
+const durationOf = (action) => (action.kind === "incident" ? INCIDENT_SECONDS : SET_PIECES.has(action.style) ? SET_PIECE_SECONDS : ACTION_SECONDS);
 
 // The match as a timeline: every action stops the clock for a few seconds, and two actions never share
 // a minute. Goals and incidents come from the server, the rest from the seed; the rest is dropped when
@@ -128,9 +132,9 @@ export function buildTimeline(seed, goals, incidents = []) {
   let budget = STOPPAGE_BUDGET - mandatory.reduce((sum, action) => sum + durationOf(action), 0);
   const extras = [];
   for (const action of planActions(seed)) {
-    if (budget < ACTION_SECONDS) break;
+    if (budget < durationOf(action)) continue;
     extras.push(action);
-    budget -= ACTION_SECONDS;
+    budget -= durationOf(action);
   }
   const rank = (action) => (action.kind === "incident" ? 0 : action.kind === "goal" ? 1 : 2);
   const sorted = [...mandatory, ...extras].sort((a, b) => a.minute - b.minute || rank(a) - rank(b));
@@ -198,21 +202,12 @@ const ease = (t) => t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;
 const seg = (p, from, to) => ease(clamp01((p - from) / (to - from)));
 const mix = (a, b, t) => ({ u: lerp(a.u, b.u, t), v: lerp(a.v, b.v, t) });
+const at = (u, v) => ({ u, v });
+// Real distances: the pitch is 105 m by 68 m, so 9.15 m (the wall) is 0.087 along u and 0.135 across v.
+const WALL_U = 9.15 / 105;
 
-// The ball along a list of [time, u, v] waypoints.
-function along(path, p) {
-  if (p <= path[0][0]) return { u: path[0][1], v: path[0][2] };
-  for (let i = 1; i < path.length; i += 1) {
-    if (p <= path[i][0]) {
-      const [t0, u0, v0] = path[i - 1];
-      const [t1, u1, v1] = path[i];
-      return mix({ u: u0, v: v0 }, { u: u1, v: v1 }, seg(p, t0, t1));
-    }
-  }
-  const last = path[path.length - 1];
-  return { u: last[1], v: last[2] };
-}
-
+// Positions of the 11 players of each side at rest, in the frame of the team that attacks (u along the
+// attack, v across). Index 0 is the goalkeeper, 1-4 the defenders, 5-7 midfield, 8-10 the forwards.
 const BASE_ATT = [
   [0.03, 0.5],
   [0.22, 0.15], [0.22, 0.38], [0.22, 0.62], [0.22, 0.85],
@@ -226,78 +221,282 @@ const BASE_DEF = [
   [0.52, 0.35], [0.52, 0.65]
 ];
 
-const buildUp = {
-  attack: (c) => [[0, 0.46, 0.5], [0.2, 0.56, 0.3], [0.4, 0.7, 0.64], [0.55, c.shot.u, c.shot.v]],
-  counter: (c) => [[0, 0.2, 0.5], [0.25, 0.46, 0.34], [0.45, 0.72, 0.56], [0.55, c.shot.u, c.shot.v]],
-  cross: (c) => [[0, 0.5, 0.5], [0.2, 0.62, c.lane], [0.4, 0.92, c.lane], [0.55, c.shot.u, c.shot.v]],
-  freekick: (c) => [[0, c.shot.u, c.shot.v], [0.45, c.shot.u, c.shot.v], [0.55, c.shot.u, c.shot.v]],
-  corner: (c) => [[0, 1, c.lane < 0.5 ? 0.02 : 0.98], [0.4, 1, c.lane < 0.5 ? 0.02 : 0.98], [0.55, c.shot.u, c.shot.v]],
-  long: (c) => [[0, 0.5, 0.5], [0.3, 0.62, 0.4], [0.5, 0.68, 0.46], [0.55, c.shot.u, c.shot.v]],
-  penalty: (c) => [[0, c.shot.u, c.shot.v], [0.5, c.shot.u, c.shot.v], [0.55, c.shot.u, c.shot.v]]
-};
-
-// What happens to the ball once the attack reaches its last pass.
-function finish(chance, p, here) {
-  const out = chance.outcome;
-  const t = chance.target;
-  if (chance.kind === "defense") {
-    const stop = { u: here.u - 0.02, v: here.v + chance.flip * 0.04 };
-    if (out === "tackle" || out === "interception") return p < 0.62 ? mix(here, stop, seg(p, 0.55, 0.62)) : mix(stop, { u: stop.u - 0.2, v: stop.v - chance.flip * 0.12 }, seg(p, 0.62, 1));
-    if (out === "block") return p < 0.68 ? mix(here, { u: here.u + 0.04, v: lerp(here.v, 0.5, 0.5) }, seg(p, 0.55, 0.68)) : mix({ u: here.u + 0.04, v: lerp(here.v, 0.5, 0.5) }, { u: here.u - 0.07, v: here.v + chance.flip * 0.2 }, seg(p, 0.68, 1));
-    return p < 0.68 ? mix(here, { u: 0.93, v: 0.5 }, seg(p, 0.55, 0.68)) : mix({ u: 0.93, v: 0.5 }, { u: 0.55, v: 0.5 + chance.flip * 0.28 }, seg(p, 0.68, 1));
+// The ball goes through a list of players: each one receives it, keeps it for a moment, then passes it
+// on. `chain` is [{ p: player index, pos }]; the last one is the shooter (or the player who loses the ball).
+function chainOf(c) {
+  const lane = c.lane;
+  const sideMid = lane < 0.5 ? 5 : 7;
+  const wing = lane < 0.5 ? 8 : 10;
+  const shotAt = at(c.shot.u, c.shot.v);
+  switch (c.style) {
+    case "counter":
+      return [{ p: 2 + (c.runner % 2), pos: at(0.3, 0.5), lob: true }, { p: 6, pos: at(0.52, 0.45) }, { p: 9, pos: shotAt }];
+    case "cross":
+      return [{ p: sideMid, pos: at(0.56, lane < 0.5 ? 0.24 : 0.76) }, { p: wing, pos: at(0.87, lane), lob: true }, { p: 9, pos: shotAt }];
+    case "long":
+      return [{ p: 6, pos: shotAt, dribble: at(0.46, 0.5) }];
+    case "corner":
+      return [{ p: sideMid, pos: at(1, lane < 0.5 ? 0.015 : 0.985) }, { p: 9, pos: shotAt, lob: true }];
+    case "freekick":
+    case "penalty":
+      return [{ p: 7 - (c.runner % 2) * 2, pos: shotAt, runUp: true }];
+    default: // attack
+      return [{ p: 6, pos: at(0.46, 0.5) }, { p: sideMid, pos: at(0.6, lane < 0.5 ? 0.3 : 0.7) }, { p: 8 + (c.runner % 3), pos: shotAt }];
   }
-  const goalLine = { u: 1, v: t };
-  if (p < 0.85) return mix(here, out === "saved" ? { u: 0.985, v: t } : out === "off" ? { u: 1.04, v: t } : goalLine, seg(p, 0.6, 0.85));
-  if (out === "post") return mix({ u: 1, v: t }, { u: 0.93, v: t + (t > 0.5 ? 0.07 : -0.07) }, seg(p, 0.85, 1));
-  if (out === "saved") return mix({ u: 0.985, v: t }, { u: 0.92, v: t + chance.flip * 0.1 }, seg(p, 0.85, 1));
-  if (out === "goal") return mix(goalLine, { u: 1.03, v: t }, seg(p, 0.85, 1));
-  return mix({ u: 1.04, v: t }, { u: 1.05, v: t + (t > 0.5 ? 0.04 : -0.04) }, seg(p, 0.85, 1));
+}
+
+const strikeAt = (c) => (c.style === "freekick" || c.style === "penalty" || c.style === "corner" ? 0.56 : 0.58);
+const isSetPiece = (c) => c.style === "freekick" || c.style === "penalty";
+const LOBS = new Set(["cross", "counter", "corner"]);
+
+// Times (share of the action) at which each player of the chain receives the ball and passes it on.
+function timesOf(c, chain) {
+  const strike = strikeAt(c);
+  const n = chain.length;
+  if (isSetPiece(c) || n === 1) return [{ arrive: 0, leave: strike }];
+  const first = 0.04;
+  const length = (strike - 0.06 - first) / (n - 1);
+  return chain.map((_, k) => ({ arrive: k === 0 ? 0 : first + k * length, leave: k === n - 1 ? strike : first + k * length + 0.38 * length }));
+}
+
+// Where the shot ends (goal line height by outcome) and what the defender does on the way.
+function endOf(c) {
+  const t = c.target;
+  if (c.outcome === "saved") return at(0.985, t);
+  if (c.outcome === "off") return at(1.04, t);
+  if (c.outcome === "post") return at(1, t);
+  return at(1.025, t); // goal: into the net
+}
+
+// One player of the attacking side at progress p.
+function attackerAt(c, chain, times, i, p) {
+  const base = at(...BASE_ATT[i]);
+  const strike = strikeAt(c);
+  const k = chain.findIndex((node) => node.p === i);
+  let drift = i === 0 ? 0 : 0.04 * ease(p);
+  let pos = at(base.u + drift, base.v);
+  if (c.style === "penalty") {
+    if (k < 0 && i !== 0) return at(0.745 - (i % 2) * 0.03, 0.1 + ((i - 1) / 10) * 0.8); // outside the area and the arc
+  } else if (c.style === "freekick" && k < 0 && i !== 0) {
+    // two players wait beside the wall, three in the area, the rest back
+    if (i >= 8) return at(c.shot.u + 0.1 + (i - 8) * 0.03, 0.34 + (i - 8) * 0.16 + (c.shot.v - 0.5) * 0.2);
+    if (i >= 5) return at(Math.max(0.5, c.shot.u - 0.12), 0.25 + (i - 5) * 0.25);
+  } else if (c.style === "corner" && k < 0 && i !== 0) {
+    if (i >= 8) return at(0.92 + (i - 8) * 0.012, 0.36 + (i - 8) * 0.14);
+    if (i >= 1 && i <= 4) return at(0.84 + (i % 2) * 0.02, 0.3 + (i - 1) * 0.13); // defenders up for the corner
+    if (i >= 5) return at(0.7, 0.25 + (i - 5) * 0.25);
+  }
+  if (k < 0) {
+    // players without the ball move up and towards the ball a little
+    return pos;
+  }
+  const node = chain[k];
+  const { arrive, leave } = times[k];
+  const dir = at(1, 0);
+  if (node.runUp) {
+    const spot = node.pos;
+    const start = at(spot.u - (c.style === "penalty" ? 0.07 : 0.06), spot.v + c.flip * (c.style === "penalty" ? 0.1 : 0.12));
+    // slow walk back, then the run-up and the strike
+    if (p < 0.2) return mix(at(spot.u - 0.055, spot.v + c.flip * 0.1), start, seg(p, 0, 0.2));
+    if (p < strike) return mix(start, spot, seg(p, 0.3, strike - 0.02));
+    return at(spot.u + 0.015 * seg(p, strike, 1), spot.v);
+  }
+  const start = node.dribble || pos;
+  const target = node.pos;
+  if (p <= arrive) return start;
+  if (p < leave) {
+    const into = mix(start, target, seg(p, Math.max(0, arrive - 0.12), arrive + 0.001));
+    return into;
+  }
+  return at(target.u + 0.025 * seg(p, leave, 1) * dir.u, target.v);
+}
+
+function playerPath(c, chain, times, i, p) {
+  const k = chain.findIndex((node) => node.p === i);
+  if (k < 0) return attackerAt(c, chain, times, i, p);
+  const node = chain[k];
+  const { arrive, leave } = times[k];
+  const strike = strikeAt(c);
+  if (node.runUp) return attackerAt(c, chain, times, i, p);
+  const from = node.dribble || (c.style === "corner" && k > 0 ? at(node.pos.u - 0.03, node.pos.v + 0.05) : at(BASE_ATT[i][0], BASE_ATT[i][1]));
+  if (node.dribble) {
+    // the carrier brings the ball forward to the shooting spot
+    if (p < strike) return mix(node.dribble, node.pos, seg(p, 0.05, strike));
+    return at(node.pos.u + 0.02 * seg(p, strike, 1), node.pos.v);
+  }
+  // runs onto the ball: arrives exactly when the ball does, then carries it a few steps
+  const run = k === 0 ? at(lerp(from.u, node.pos.u, 1), lerp(from.v, node.pos.v, 1)) : mix(from, node.pos, 1);
+  let pos;
+  if (p <= arrive) pos = k === 0 ? at(node.pos.u - 0.015, node.pos.v) : mix(from, run, seg(p, Math.max(0, arrive - 0.2), arrive));
+  else pos = node.pos;
+  if (p > arrive && p < leave) pos = mix(node.pos, at(node.pos.u + 0.025, node.pos.v), seg(p, arrive, leave));
+  else if (p >= leave) pos = at(node.pos.u + 0.025 + 0.03 * seg(p, leave, 1), node.pos.v + (node.pos.v < 0.5 ? -0.01 : 0.01) * seg(p, leave, 1));
+  return pos;
+}
+
+// The ball, as a point and a height (0 on the ground, 1 at the top of a lob).
+function ballAt(c, chain, times, p, defenderBall) {
+  const strike = strikeAt(c);
+  const n = chain.length;
+  const last = chain[n - 1];
+  const shooterAt = (q) => playerPath(c, chain, times, last.p, q);
+  const feet = (pos) => at(pos.u + 0.012, pos.v);
+  // before the strike: along the chain
+  if (p < strike) {
+    if (isSetPiece(c)) return { pos: at(c.shot.u, c.shot.v), lift: 0 };
+    for (let k = 0; k < n; k += 1) {
+      const holdEnd = times[k].leave;
+      if (p <= holdEnd) return { pos: feet(playerPath(c, chain, times, chain[k].p, p)), lift: 0 };
+      if (k < n - 1) {
+        const next = times[k + 1].arrive;
+        if (p < next) {
+          const f = clamp01((p - holdEnd) / (next - holdEnd));
+          const from = feet(playerPath(c, chain, times, chain[k].p, holdEnd));
+          let to = feet(playerPath(c, chain, times, chain[k + 1].p, next));
+          if (c.kind === "defense" && c.outcome === "interception" && k === n - 2) to = interceptSpot(c, from, to);
+          const lob = chain[k + 1].lob || (LOBS.has(c.style) && k === n - 2 && c.style !== "attack");
+          return { pos: mix(from, to, ease(f)), lift: lob ? Math.sin(Math.PI * f) : 0 };
+        }
+      }
+    }
+    return { pos: feet(shooterAt(p)), lift: 0 };
+  }
+  const origin = feet(shooterAt(strike));
+  if (c.kind === "defense") return defenderBall(p, origin);
+  const end = endOf(c);
+  if (p < GOAL_LAND) {
+    const f = (p - strike) / (GOAL_LAND - strike);
+    const curve = c.style === "freekick" ? Math.sin(Math.PI * f) * 0.05 * c.flip : 0; // free kicks bend round the wall
+    const lift = c.style === "freekick" ? Math.sin(Math.PI * f) * 0.7 : c.style === "corner" || c.style === "cross" ? Math.sin(Math.PI * f) * 0.25 : 0;
+    const m = mix(origin, end, ease(clamp01(f * 1.0)));
+    return { pos: at(m.u, m.v + curve), lift };
+  }
+  const q = seg(p, GOAL_LAND, 1);
+  if (c.outcome === "post") return { pos: mix(end, at(0.93, end.v + (end.v > 0.5 ? 0.07 : -0.07)), q), lift: 0 };
+  if (c.outcome === "saved") return { pos: mix(end, at(0.92, end.v + c.flip * 0.1), q), lift: 0 };
+  if (c.outcome === "goal") return { pos: mix(end, at(1.03, end.v), q), lift: 0 };
+  return { pos: mix(end, at(1.05, end.v + (end.v > 0.5 ? 0.04 : -0.04)), q), lift: 0 };
+}
+
+// Where the defender cuts a pass: three quarters of the way, on the line of the pass.
+const interceptSpot = (c, from, to) => mix(from, to, 0.78);
+
+// The defending side: it follows the ball, marks the forwards and reacts to the action.
+function defenderAt(c, chain, times, ballNow, i, p, ballAtP) {
+  const base = at(...BASE_DEF[i]);
+  const strike = strikeAt(c);
+  if (i === 0) {
+    const reach = c.outcome === "saved" ? 1 : c.outcome === "goal" ? 0.78 : 0.5;
+    if (c.kind === "defense" && c.outcome !== "block") return at(0.97, lerp(0.5, ballNow.v, 0.15));
+    const dive = seg(p, strike, GOAL_LAND);
+    if (c.style === "penalty") {
+      // the keeper waits on the line, then dives to a side
+      const side = c.outcome === "goal" ? -c.flip * 0.1 * 1 : c.target - 0.5;
+      return at(0.972, lerp(0.5, 0.5 + (c.target - 0.5) * (c.outcome === "saved" ? 1 : c.outcome === "goal" ? -0.9 : 0.2) + (c.outcome === "goal" ? side * 0 : 0), dive));
+    }
+    return at(lerp(0.97, 0.985, dive), lerp(lerp(0.5, ballNow.v, 0.12), lerp(0.5, c.target, reach), dive));
+  }
+  if (c.style === "penalty") return at(0.79 - (i % 2) * 0.03, 0.14 + ((i - 1) / 10) * 0.74);
+  if (c.style === "corner") {
+    // marking inside the area
+    if (i <= 6) return at(0.9 + (i % 3) * 0.015, 0.34 + (i - 1) * 0.055);
+    return at(0.72, 0.2 + (i - 6) * 0.15);
+  }
+  if (c.style === "freekick" && i >= 1 && i <= 4) {
+    // the wall: 9.15 m from the ball on the line to the goal, shoulder to shoulder
+    const spot = at(c.shot.u, c.shot.v);
+    const toGoal = { u: 1 - spot.u, v: 0.5 - spot.v };
+    const len = Math.hypot(toGoal.u * 105, toGoal.v * 68) || 1;
+    const dirU = (toGoal.u * 105) / len;
+    const dirV = (toGoal.v * 68) / len;
+    const centre = at(spot.u + (dirU * 9.15) / 105, spot.v + (dirV * 9.15) / 68);
+    // shoulder to shoulder, across the line of the shot
+    const side = (i - 2.5) * 2.4;
+    return at(centre.u - (dirV * side) / 105, centre.v + (dirU * side) / 68);
+  }
+  // normal defending: compress towards the ball, mark the forwards, one presses the carrier
+  const ballU = ballAtP.pos.u;
+  const squeeze = (ballU - 0.6) * 0.3;
+  let pos = at(base.u + squeeze, lerp(base.v, ballAtP.pos.v, 0.16));
+  if (i >= 1 && i <= 4) {
+    const mark = at(...BASE_ATT[8 + ((i - 1) % 3)]);
+    pos = mix(pos, at(Math.min(0.97, mark.u + 0.07), mark.v), 0.5 * ease(p * 1.4));
+  }
+  if (c.kind === "defense" && i === c.defender) return defenseMove(c, chain, times, p, pos, ballAtP);
+  if (i === pressIndex(c)) {
+    const carrier = ballAtP.pos;
+    pos = mix(pos, at(carrier.u + 0.035, carrier.v), 0.8 * seg(p, 0.1, strike));
+  }
+  return pos;
+}
+const pressIndex = (c) => (c.kind === "defense" ? -1 : 5 + (c.runner % 4));
+
+// The defender who makes the play (tackle, interception, block, clearance).
+function defenseMove(c, chain, times, p, rest, ballP) {
+  const strike = strikeAt(c);
+  const lastNode = chain[chain.length - 1];
+  const meet = c.outcome === "interception"
+    ? mix(at(...[chain[chain.length - 2].pos.u, chain[chain.length - 2].pos.v]), at(lastNode.pos.u, lastNode.pos.v), 0.78)
+    : c.outcome === "tackle" ? at(lastNode.pos.u + 0.01, lastNode.pos.v)
+    : c.outcome === "block" ? at(lastNode.pos.u + 0.05, lerp(lastNode.pos.v, 0.5, 0.45))
+    : at(0.93, 0.5);
+  const arrive = c.outcome === "interception" ? times[chain.length - 1].arrive : c.outcome === "tackle" ? 0.5 : c.outcome === "block" ? strike + 0.03 : times[chain.length - 1].arrive;
+  const reach = mix(rest, meet, seg(p, Math.max(0, arrive - 0.35), arrive));
+  if (p <= arrive) return reach;
+  return mix(meet, at(meet.u - 0.06, meet.v - c.flip * 0.04), seg(p, arrive, 1));
 }
 
 const DEFENSE_LABELS = { tackle: "TACLE", interception: "INTERCEPTION", block: "BLOC", clearance: "DÉGAGEMENT", saved: "ARRÊT" };
 
 // The two teams for one action, in pitch coordinates (home attacks to the right). Each team has 11
-// dots, the goalkeeper first. `highlight` marks the defender (or goalkeeper) who makes a defensive play.
+// dots, the goalkeeper first. `lift` is the height of the ball for lobs; `highlight` marks the player
+// who makes a defensive play; `shooter` is the index of the attacker who strikes.
 export function scene(chance, progress) {
   const p = clamp01(progress);
   if (chance.kind === "incident") return incidentScene(chance, p);
-  const path = buildUp[chance.style](chance);
-  const here = along(path, Math.min(p, 0.6));
-  const ball = p < 0.55 ? along(path, p) : finish(chance, p, along(path, 0.55));
-  const lead = chance.runner; // which forward gets on the end of it
-
-  const attackers = BASE_ATT.map(([bu, bv], i) => {
-    if (i === 0) return { u: bu, v: bv };
-    const pull = i >= 8 ? 0.32 : i >= 5 ? 0.22 : 0.1;
-    let point = { u: bu + (here.u - 0.5) * pull * 1.2, v: lerp(bv, here.v, pull * 0.7) };
-    if (i === 8 + lead) point = mix(point, { u: Math.min(1, chance.shot.u + 0.01), v: chance.shot.v }, seg(p, 0.05, 0.55));
-    return point;
-  });
-  const defenders = BASE_DEF.map(([bu, bv], i) => {
-    if (i === 0) {
-      if (chance.kind === "defense" && chance.outcome !== "block" && chance.outcome !== "clearance") return { u: bu, v: bv };
-      const reach = chance.outcome === "saved" ? 1 : chance.outcome === "goal" ? 0.78 : 0.55;
-      const dive = seg(p, 0.62, 0.85);
-      return { u: lerp(0.97, 0.985, dive), v: lerp(0.5, lerp(0.5, chance.target, reach), dive) };
+  const chain = chainOf(chance);
+  const times = timesOf(chance, chain);
+  const strike = strikeAt(chance);
+  const shooterIndex = chain[chain.length - 1].p;
+  // what the ball does after the strike when a defender gets in the way
+  const defenderBall = (q, origin) => {
+    const lastNode = chain[chain.length - 1];
+    if (chance.outcome === "interception") {
+      const prev = chain[chain.length - 2];
+      const cutAt = mix(at(prev.pos.u + 0.012, prev.pos.v), at(lastNode.pos.u, lastNode.pos.v), 0.78);
+      return { pos: mix(cutAt, at(cutAt.u - 0.18, cutAt.v - chance.flip * 0.12), seg(q, 0.72, 1)), lift: 0 };
     }
-    const squeeze = (here.u - 0.6) * 0.25;
-    let point = { u: bu + squeeze, v: lerp(bv, here.v, 0.16) };
-    if (chance.style === "freekick" && i >= 5 && i <= 8) point = { u: chance.shot.u + 0.09, v: chance.shot.v + (i - 6.5) * 0.045 };
-    if (chance.kind === "defense" && i === chance.defender) {
-      const meet = chance.outcome === "clearance" ? { u: 0.93, v: 0.5 } : { u: here.u + 0.02, v: here.v + chance.flip * 0.01 };
-      point = mix(point, meet, seg(p, 0.25, 0.55));
-      if (p > 0.62) point = mix(meet, { u: meet.u - 0.05, v: meet.v - chance.flip * 0.05 }, seg(p, 0.62, 1));
+    if (chance.outcome === "tackle") {
+      const won = at(lastNode.pos.u - 0.02, lastNode.pos.v + chance.flip * 0.03);
+      return { pos: mix(won, at(won.u - 0.2, won.v - chance.flip * 0.15), seg(q, 0.7, 1)), lift: 0 };
     }
-    return point;
-  });
+    if (chance.outcome === "block") {
+      const hit = at(origin.u + 0.05, lerp(origin.v, 0.5, 0.45));
+      const to = at(hit.u - 0.07, hit.v + chance.flip * 0.2);
+      return { pos: q < 0.7 ? mix(origin, hit, seg(q, strike, 0.68)) : mix(hit, to, seg(q, 0.68, 1)), lift: 0 };
+    }
+    const head = at(0.93, 0.5);
+    return { pos: q < 0.7 ? mix(origin, head, seg(q, strike, 0.68)) : mix(head, at(0.62, 0.5 + chance.flip * 0.3), seg(q, 0.7, 1)), lift: q < 0.7 ? 0 : Math.sin(Math.PI * seg(q, 0.7, 1)) };
+  };
+  // For a defensive action, the chain stops at the moment the defender gets the ball: "strike" is then
+  // the moment of the tackle, block or interception.
+  const ballNow = ballAt(chance, chain, times, p, defenderBall);
+  const attackers = [];
+  const defenders = [];
+  for (let i = 0; i < 11; i += 1) attackers.push(playerPath(chance, chain, times, i, p));
+  for (let i = 0; i < 11; i += 1) defenders.push(defenderAt(chance, chain, times, ballNow.pos, i, p, ballNow));
+  // A tackled carrier is knocked off balance.
+  if (chance.kind === "defense" && chance.outcome === "tackle" && p > 0.5) {
+    const j = attackers[shooterIndex];
+    attackers[shooterIndex] = at(j.u - 0.012 * seg(p, 0.5, 0.7), j.v + chance.flip * 0.03 * seg(p, 0.5, 0.7));
+  }
   let highlight = null;
-  if (chance.kind === "defense") highlight = { team: "def", index: chance.defender, label: DEFENSE_LABELS[chance.outcome], show: p > 0.5 };
+  if (chance.kind === "defense") highlight = { team: "def", index: chance.defender, label: DEFENSE_LABELS[chance.outcome], show: p > 0.45 };
   else if (chance.outcome === "saved") highlight = { team: "def", index: 0, label: DEFENSE_LABELS.saved, show: p > 0.8 };
-  const shooter = 8 + lead;
-  const place = (list, side) => list.map((point) => toPitch(side, point));
+  const place = (list) => list.map((point) => toPitch(chance.side, point));
   return {
-    attackers: place(attackers, chance.side), defenders: place(defenders, chance.side), ball: toPitch(chance.side, ball),
-    highlight, shooter, attackingSide: chance.side
+    attackers: place(attackers), defenders: place(defenders), ball: toPitch(chance.side, ballNow.pos), lift: ballNow.lift,
+    highlight, shooter: shooterIndex, striking: p >= strike - 0.02, attackingSide: chance.side, setPiece: isSetPiece(chance) || chance.style === "corner"
   };
 }
 
