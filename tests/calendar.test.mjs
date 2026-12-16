@@ -18,6 +18,7 @@ async function start() {
     if (url.endsWith("/auth/v1/user")) return json(user);
     if (url.endsWith("/rpc/matchlight_league_calendar")) return json({ league: true, rounds: [] });
     if (url.includes("/rpc/matchlight_league_live_now") || url.includes("/rpc/matchlight_league_watch")) return json({ live: false, matches: [] });
+    if (url.includes("/rpc/matchlight_match_pause")) return json({ ok: true });
     if (url.includes("/rpc/matchlight_chat_list")) return json([]);
     if (url.includes("/rpc/matchlight_chat_post")) return json(JSON.parse(options.body).p_body === "secret-ban-test" ? { ban: 60 } : { id: 1 });
     throw new Error(`Unexpected Supabase request: ${url}`);
@@ -52,6 +53,20 @@ test("any live match of my league can be listed and followed", async () => {
   assert.deepEqual(calls.at(-1).body, { p_match_id: 42 });
   const before = calls.length;
   assert.notEqual((await send("/api/league/watch/abc", "GET")).status, 200);
+  assert.equal(calls.slice(before).filter((call) => call.url.includes("/rpc/")).length, 0);
+});
+
+test("a player can pause and resume a live match, and bad requests never reach the database", async () => {
+  const { send, calls } = await start();
+  assert.equal((await send("/api/match/pause", "POST", { kind: "league", id: 42, action: "pause" })).status, 200);
+  assert.ok(calls.at(-1).url.endsWith("/rpc/matchlight_match_pause"));
+  assert.deepEqual(calls.at(-1).body, { p_kind: "league", p_id: 42, p_action: "pause" });
+  assert.equal((await send("/api/match/pause", "POST", { kind: "friendly", id: 7, action: "resume" })).status, 200);
+  assert.deepEqual(calls.at(-1).body, { p_kind: "friendly", p_id: 7, p_action: "resume" });
+  const before = calls.length;
+  for (const body of [{ kind: "cup", id: 1, action: "pause" }, { kind: "league", id: 1, action: "stop" }, { kind: "league", id: "x", action: "pause" }, {}]) {
+    assert.equal((await send("/api/match/pause", "POST", body)).status, 400);
+  }
   assert.equal(calls.slice(before).filter((call) => call.url.includes("/rpc/")).length, 0);
 });
 
