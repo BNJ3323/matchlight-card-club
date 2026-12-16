@@ -1700,7 +1700,7 @@ img, svg, canvas, video { max-width: 100%; }
 .detail-card .detail-portrait { border-color: color-mix(in srgb, var(--c2) 45%, transparent); }
 
 /* Settings */
-.settings-button { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line-strong); background: transparent; color: var(--white); cursor: pointer; }
+.settings-button { position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; margin-left: 4px; border: 1px solid var(--line-strong); background: transparent; color: var(--white); cursor: pointer; }
 .settings-button:hover { border-color: var(--rose); }
 .settings-dialog { width: min(92vw, 480px); }
 .settings-body { display: grid; gap: 18px; }
@@ -1719,3 +1719,8 @@ img, svg, canvas, video { max-width: 100%; }
 .settings-section form { display: grid; gap: 10px; }
 .danger-button { border-color: #ff5a68; color: #ff8a93; }
 .danger-button[disabled] { opacity: .45; cursor: default; }
+@media (max-width: 520px) {
+  .friends-button, .settings-button { width: 30px; height: 30px; margin-left: 2px; }
+  .topbar .wordmark span:last-child { font-size: 13px; letter-spacing: .06em; }
+}
+@media (max-width: 380px) { .topbar .wordmark span:last-child { display: none; } }
