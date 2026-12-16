@@ -114,7 +114,6 @@ export function createChanceStage() {
     const height = (element.clientWidth * H) / W;
     element.style.height = `${Math.round(presence * height)}px`;
     element.style.opacity = String(Math.min(1, presence * 1.4));
-    element.style.marginBlock = `${(presence * 12).toFixed(1)}px`;
     element.dataset.open = presence > 0.02 ? "true" : "false";
   }
 
