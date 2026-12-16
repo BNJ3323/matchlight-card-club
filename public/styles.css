@@ -1568,6 +1568,7 @@ img, svg, canvas, video { max-width: 100%; }
 
 /* Cartes plus petites : le nombre de colonnes dépend de la largeur de l'écran, pas de la taille de la carte. */
 .collection-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 250px)); justify-content: center; }
+@media (max-width: 560px) { .collection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-inline: 12px; } }
 @media (min-width: 1081px) { .card-stage { grid-template-columns: repeat(3, 270px); justify-content: center; } }
 @media (min-width: 861px) and (max-width: 1080px) { .card-stage { grid-template-columns: repeat(2, 270px); justify-content: center; } }
 
