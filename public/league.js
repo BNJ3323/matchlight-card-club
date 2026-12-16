@@ -1,7 +1,7 @@
 // "Ligue" tab: waiting queue, the next match with the opposing team, standings and fixtures.
 // All rules (schedule, freeze one hour before the match, simulation) live in the database; this file only displays them.
 import { formationSlots } from "/team.js";
-import { kitMarkup } from "./kit.js";
+import { cardThemeStyle, kitMarkup } from "./kit.js";
 import { positionLabel } from "./positions.js";
 import { createChanceStage } from "./chance-stage.js";
 import { liveState } from "./chances.js";
@@ -101,8 +101,8 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     if (!card) {
       return `<div class="team-slot is-static is-empty"${style}><span class="team-slot-face" aria-hidden="true">–</span><span class="team-slot-name">${esc(label)}</span></div>`;
     }
-    return `<div class="team-slot is-static is-clickable" role="button" tabindex="0" data-card-id="${esc(card.id)}" aria-label="Voir la fiche de ${esc(card.name)}" data-rarity="${esc(card.rarity)}"${style}>
-      <span class="team-slot-face">${kitMarkup(card, { crop: "bust" })}<b class="team-slot-rating">${card.rating}</b></span>
+    return `<div class="team-slot is-static is-clickable" role="button" tabindex="0" data-card-id="${esc(card.id)}" aria-label="Voir la fiche de ${esc(card.name)}" data-rarity="${esc(card.rarity)}" data-club="${esc(card.clubId)}" style="${slot ? `left:${slot.x}%;top:${slot.y}%;` : ""}${cardThemeStyle(card.clubId)}">
+      <span class="team-slot-face">${kitMarkup(card, { crop: "mini" })}<b class="team-slot-rating">${card.rating}</b></span>
       <span class="team-slot-name">${esc(shortName(card.name))}</span>
       <span class="team-slot-pos">${esc(positionLabel(card.position))}</span></div>`;
   }
