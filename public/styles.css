@@ -1398,11 +1398,11 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .challenge-result h2 { margin: 0; font-size: 22px; }
 
 /* Big chances (dots on a pitch) */
-.chance-slot { position: relative; display: block; height: 0; z-index: 5; }
-/* The pitch only shows while something happens: its height and opacity follow the action (see chance-stage.js). */
-.chance-stage { position: absolute; top: 8px; left: 0; right: 0; display: block; width: 100%; max-width: 800px; height: 0; margin: 0 auto; overflow: hidden; opacity: 0; pointer-events: none; box-shadow: 0 14px 40px rgba(0, 0, 0, .6); }
-.chance-stage[data-open="false"] { visibility: hidden; }
-.chance-canvas { display: block; width: 100%; height: auto; aspect-ratio: 800 / 520; border: 1px solid var(--line-strong); background: #0c3a29; }
+.chance-slot { display: none; }
+/* The pitch is a pop-up centred on the screen: it never moves or covers the match page for good. */
+.chance-stage { position: fixed; left: 50%; top: 50%; z-index: 2000; width: min(94vw, 780px); margin: 0; overflow: hidden; opacity: 0; transform: translate(-50%, -50%) scale(.9); pointer-events: none; border: 1px solid var(--line-strong); background: #0c3a29; box-shadow: 0 24px 80px rgba(0, 0, 0, .85), 0 0 0 100vmax rgba(0, 0, 0, .35); }
+.chance-stage[data-open="false"] { visibility: hidden; box-shadow: none; }
+.chance-canvas { display: block; width: 100%; height: auto; aspect-ratio: 800 / 520; background: #0c3a29; }
 .match-pause { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 10px 0; }
 .match-pause.is-active { padding: 10px 14px; border: 1px solid var(--c2, #ffc94d); background: rgba(255, 201, 77, .1); }
 .match-pause.is-active p { margin: 0; }

@@ -47,7 +47,7 @@ function drawPitch(ctx) {
   }
 }
 
-function dot(ctx, point, color, { radius = 10, keeper = false, ring = "rgba(255,255,255,.92)" } = {}) {
+function dot(ctx, point, color, { radius = 11, keeper = false, ring = "rgba(255,255,255,.92)" } = {}) {
   ctx.beginPath();
   ctx.arc(px(point.x), py(point.y), radius, 0, Math.PI * 2);
   ctx.fillStyle = color;
@@ -125,11 +125,12 @@ export function createChanceStage() {
   let presence = 0;
   let shown = null; // the action still on the pitch while it folds away: { chance, progress }
 
+  // The pitch is a pop-up over the match: it grows and fades in just before an action, and folds away after.
   function setPresence(next) {
     presence = next;
-    const height = (element.clientWidth * H) / W;
-    element.style.height = `${Math.round(presence * height)}px`;
-    element.style.opacity = String(Math.min(1, presence * 1.4));
+    const eased = presence * presence * (3 - 2 * presence);
+    element.style.opacity = String(eased);
+    element.style.transform = `translate(-50%, -50%) scale(${(0.9 + 0.1 * eased).toFixed(3)})`;
     element.dataset.open = presence > 0.02 ? "true" : "false";
   }
 
@@ -230,8 +231,8 @@ export function createChanceStage() {
     }
     if (target) shown = { chance: target, progress };
     const goal = target ? 1 : 0;
-    const step = dt / 0.35;
-    setPresence(Math.min(1, Math.max(0, presence + (goal > presence ? step : -step))));
+    const step = dt / 0.3;
+    setPresence(goal > presence ? Math.min(goal, presence + step) : Math.max(goal, presence - step));
     if (presence <= 0.02) { shown = null; return; }
     if (shown) drawAction(shown.chance, shown.progress, time / 1000);
   }
