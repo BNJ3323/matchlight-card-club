@@ -3236,8 +3236,7 @@ GRANT EXECUTE ON FUNCTION public.matchlight_ranking(text) TO authenticated;
 -- A player offers up to 5 cards of theirs for up to 5 cards of a friend ("offer" / "ask" sides).
 -- The friend accepts or declines; accepting swaps the copies in one transaction. Declined and
 -- cancelled trades are deleted, accepted ones stay as history. A pending trade expires after 7 days.
--- The same protection as the market applies: the last copy of a card that plays in the league
--- team cannot be given away.
+-- A card that plays in a team can be traded: when its last copy leaves, its slot in the team sheets is emptied.
 CREATE TABLE IF NOT EXISTS trades (
   id bigserial PRIMARY KEY,
   proposer_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -3450,6 +3449,7 @@ DECLARE
   v_trade public.trades%ROWTYPE;
   v_row record;
   v_owned integer;
+  v_giver uuid;
 BEGIN
   SELECT * INTO v_trade FROM public.trades WHERE id = p_id AND recipient_id = v_user_id AND status = 'pending' FOR UPDATE;
   IF NOT FOUND THEN
@@ -3479,15 +3479,6 @@ BEGIN
         THEN 'Ton ami ne possède plus toutes les cartes de cet échange.'
         ELSE 'Tu ne possèdes plus toutes les cartes demandées.' END USING ERRCODE = 'P0001';
     END IF;
-    IF v_owned <= v_row.quantity AND EXISTS (
-      SELECT 1 FROM public.lineups AS l
-      WHERE l.account_id = CASE WHEN v_row.side = 'offer' THEN v_trade.proposer_id ELSE v_user_id END
-        AND v_row.card_id = ANY (l.starters || l.bench)
-    ) THEN
-      RAISE EXCEPTION '%', CASE WHEN v_row.side = 'offer'
-        THEN 'Une des cartes proposées joue dans l''équipe de ton ami : il doit la remplacer avant l''échange.'
-        ELSE 'Une des cartes demandées est dans ton équipe de ligue. Remplace-la avant d''accepter.' END USING ERRCODE = 'P0001';
-    END IF;
   END LOOP;
 
   -- Move the most recent copies; the receiver gets them as new copies (not tied to the other's pack).
@@ -3502,6 +3493,18 @@ BEGIN
       ORDER BY cc.acquired_at DESC, cc.id DESC
       LIMIT v_row.quantity
     );
+  END LOOP;
+  -- A card that left the club with its last copy leaves the team sheets too: its slot is simply emptied.
+  FOR v_row IN SELECT t.card_id, t.side FROM public.trade_cards AS t WHERE t.trade_id = v_trade.id LOOP
+    v_giver := CASE WHEN v_row.side = 'offer' THEN v_trade.proposer_id ELSE v_user_id END;
+    IF NOT EXISTS (SELECT 1 FROM public.collection_cards WHERE account_id = v_giver AND card_id = v_row.card_id) THEN
+      UPDATE public.lineups
+      SET starters = array_replace(starters, v_row.card_id, NULL), bench = array_replace(bench, v_row.card_id, NULL), updated_at = now()
+      WHERE account_id = v_giver AND v_row.card_id = ANY (starters || bench);
+      UPDATE public.lineup_teams
+      SET starters = array_replace(starters, v_row.card_id, NULL), bench = array_replace(bench, v_row.card_id, NULL), updated_at = now()
+      WHERE account_id = v_giver AND v_row.card_id = ANY (starters || bench);
+    END IF;
   END LOOP;
   UPDATE public.trades SET status = 'accepted', resolved_at = now() WHERE id = v_trade.id;
   RETURN jsonb_build_object('status', 'accepted', 'id', v_trade.id);
