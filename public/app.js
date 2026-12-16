@@ -13,7 +13,7 @@ import { createDiscordGate } from "./discord-gate.js";
 import { createTradesView } from "/trades-view.js";
 import { createChat } from "/chat.js";
 import { createDailyReward } from "/daily.js";
-import { kitMarkup, loadKits } from "/kit.js";
+import { cardThemeStyle, kitMarkup, loadKits } from "/kit.js";
 import { positionLabel, fillPositionSelect } from "/positions.js";
 
 loadKits();
@@ -365,7 +365,7 @@ function cardMarkup(card, index = 0, isPackPull = false) {
   const cardClass = isPackPull ? "player-card is-pack-pull" : "player-card";
   const cardStyle = isPackPull ? `--reveal-delay:${index * 250}ms` : `animation-delay:${Math.min(index, 4) * 90}ms`;
   return `
-    <article class="${cardClass}" data-rarity="${escapeHtml(card.rarity)}" style="${cardStyle}">
+    <article class="${cardClass}" data-rarity="${escapeHtml(card.rarity)}" data-club="${escapeHtml(card.clubId)}" style="${cardStyle};${cardThemeStyle(card.clubId)}">
       <div class="card-head">
         <div class="card-rating">${card.rating}<span class="card-position">${escapeHtml(positionLabel(card.position))}</span></div>
         <span class="card-rarity-mark"><span class="rarity-star" aria-hidden="true"></span>${RARITY_LABELS[card.rarity] || card.rarity}</span>

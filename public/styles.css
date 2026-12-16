@@ -1561,3 +1561,45 @@ img, svg, canvas, video { max-width: 100%; }
 .collection-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 250px)); justify-content: center; }
 @media (min-width: 1081px) { .card-stage { grid-template-columns: repeat(3, 270px); justify-content: center; } }
 @media (min-width: 861px) and (max-width: 1080px) { .card-stage { grid-template-columns: repeat(2, 270px); justify-content: center; } }
+
+/* Carte aux couleurs du club : cadre double (couleur 1 dehors, filet couleur 2 dedans) et fond dégradé
+   traversé d'une bande diagonale couleur 2, comme la bande d'un maillot. Variables posées par cardThemeStyle (kit.js). */
+.player-card, .player-card[data-rarity] {
+  --c1: #3a4258; --c2: #8f96ad; --m1: 40%; --m2: 30%; --club-dark: #0a0e1a;
+  padding: 22px 21px;
+  border: 0;
+  background: var(--c1);
+  box-shadow: none;
+  clip-path: polygon(20px 0, calc(100% - 20px) 0, 100% 20px, 100% calc(100% - 20px), calc(100% - 20px) 100%, 20px 100%, 0 calc(100% - 20px), 0 20px);
+}
+.player-card::before {
+  inset: 5px; border: 0;
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 22%),
+    radial-gradient(ellipse at 50% 0, var(--rarity-glow), transparent 64%),
+    linear-gradient(115deg, transparent 40%, color-mix(in srgb, var(--c2) calc(var(--m2) + 6%), transparent) 40% 55%, transparent 55%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 9px),
+    linear-gradient(172deg, color-mix(in srgb, var(--c1) var(--m1), var(--club-dark)), color-mix(in srgb, var(--c1) 16%, var(--club-dark)) 62%, var(--club-dark));
+}
+.player-card[data-rarity="ICONIC"]::before {
+  background:
+    linear-gradient(145deg, rgba(255, 233, 170, .22), rgba(159, 239, 255, .12) 52%, transparent),
+    linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 22%),
+    radial-gradient(ellipse at 50% 0, var(--rarity-glow), transparent 64%),
+    linear-gradient(115deg, transparent 40%, color-mix(in srgb, var(--c2) calc(var(--m2) + 6%), transparent) 40% 55%, transparent 55%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 9px),
+    linear-gradient(172deg, color-mix(in srgb, var(--c1) var(--m1), var(--club-dark)), color-mix(in srgb, var(--c1) 16%, var(--club-dark)) 62%, var(--club-dark));
+}
+.player-card::after {
+  inset: 8px; height: auto; transform: none; z-index: 2;
+  border: 1.5px solid var(--c2); background: none; opacity: .9;
+  clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 13px, 100% calc(100% - 13px), calc(100% - 13px) 100%, 13px 100%, 0 calc(100% - 13px), 0 13px);
+}
+.player-card .card-rating, .player-card h3 { text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
+.player-card .player-card-main { border-top-color: color-mix(in srgb, var(--c2) 70%, transparent); }
+.player-card .card-stats {
+  margin-inline: -4px; padding-inline: 4px; padding-bottom: 2px;
+  border-top-color: color-mix(in srgb, var(--c2) 70%, transparent);
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .28));
+}

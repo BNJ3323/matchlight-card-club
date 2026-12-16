@@ -25,6 +25,18 @@ export function kitColors(clubId) {
   return { primary, secondary, numberColor };
 }
 
+// Colours of a card: frame and sash from the club's two shirt colours. Light colours get a weaker tint
+// so the text stays readable on the dark background.
+export function cardThemeVars(clubId) {
+  const { primary, secondary } = kitColors(clubId);
+  const tint = (hex) => (luminance(hex) < 0.2 ? 52 : luminance(hex) < 0.5 ? 34 : 24);
+  return { "--c1": primary, "--c2": secondary, "--m1": `${tint(primary)}%`, "--m2": `${tint(secondary)}%` };
+}
+
+export function cardThemeStyle(clubId) {
+  return Object.entries(cardThemeVars(clubId)).map(([name, value]) => `${name}:${value}`).join(";");
+}
+
 export function shirtNumber(cardId) {
   return numberByKey?.get(String(cardId).slice(-(kits?.keyLength || 10))) ?? null;
 }
@@ -78,6 +90,9 @@ export function kitMarkup(card, { crop = "full" } = {}) {
 
 // Fills in the numbers and colours of silhouettes drawn before the data arrived.
 export function applyKits(root = document) {
+  for (const card of root.querySelectorAll(".player-card[data-club]")) {
+    for (const [name, value] of Object.entries(cardThemeVars(card.dataset.club))) card.style.setProperty(name, value);
+  }
   for (const svg of root.querySelectorAll("svg.kit")) {
     const { primary, secondary, numberColor } = kitColors(svg.dataset.kitClub);
     svg.style.setProperty("--kit-primary", primary);
