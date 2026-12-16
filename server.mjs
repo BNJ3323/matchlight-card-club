@@ -44,7 +44,8 @@ const MIME_TYPES = {
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
-  ".png": "image/png"
+  ".png": "image/png",
+  ".webp": "image/webp"
 };
 
 function getLocalDayKey(date = new Date()) {
@@ -707,7 +708,7 @@ function serveStatic(response, pathname) {
   response.writeHead(200, {
     "Content-Type": contentType,
     "X-Content-Type-Options": "nosniff",
-    "Cache-Control": "no-cache"
+    "Cache-Control": extname(filePath) === ".webp" ? "public, max-age=86400" : "no-cache"
   });
   response.end(readFileSync(filePath));
 }

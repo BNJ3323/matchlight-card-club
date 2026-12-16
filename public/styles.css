@@ -1515,3 +1515,33 @@ img, svg, canvas, video { max-width: 100%; }
 @media (hover: none) {
   .nav-button, .team-tab { min-height: 40px; }
 }
+
+/* Drapeau de la nationalité qui flotte derrière le joueur (voir flagMarkup dans kit.js). */
+.flag-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: .85; }
+.flag-bg i {
+  position: absolute; top: -16%; bottom: -16%; width: var(--strip-w);
+  background-image: var(--flag); background-repeat: no-repeat; background-size: var(--strip-bg) 100%;
+  transform: translateY(calc(var(--a) * var(--k) * 6.5%));
+}
+.flag-shade {
+  position: absolute; top: 0; bottom: 0; left: -120.8%; width: 362.4%;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,0.28) 0.00%, rgba(255,255,255,0.24) 2.08%, rgba(255,255,255,0.14) 4.17%, rgba(255,255,255,0.04) 6.25%, rgba(255,255,255,0.00) 8.33%, rgba(0,0,0,0.19) 10.42%, rgba(0,0,0,0.35) 12.50%, rgba(0,0,0,0.46) 14.58%, rgba(0,0,0,0.50) 16.67%, rgba(0,0,0,0.46) 18.75%, rgba(0,0,0,0.35) 20.83%, rgba(0,0,0,0.19) 22.92%, rgba(0,0,0,0.00) 25.00%, rgba(255,255,255,0.04) 27.08%, rgba(255,255,255,0.14) 29.17%, rgba(255,255,255,0.24) 31.25%, rgba(255,255,255,0.28) 33.33%);
+}
+@keyframes flag-wave {
+  0%, 50%, 100% { transform: translateY(0); }
+  25% { transform: translateY(calc(var(--a) * -6.5%)); }
+  75% { transform: translateY(calc(var(--a) * 6.5%)); }
+}
+@keyframes flag-shade { to { transform: translateX(33.333%); } }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.player-card:hover, .player-card:focus-within, .player-card.is-pack-pull, .detail-portrait, .league-card-portrait, .rt-face) .flag-bg i {
+    animation: flag-wave 3.2s ease-in-out infinite; animation-delay: var(--d);
+  }
+  :is(.player-card:hover, .player-card:focus-within, .player-card.is-pack-pull, .detail-portrait, .league-card-portrait, .rt-face) .flag-shade {
+    animation: flag-shade 3.2s linear infinite;
+  }
+}
+.league-card-portrait, .detail-portrait, .portrait { position: relative; }
+.kit .kit-name { fill: var(--kit-number); font-family: Impact, "Arial Narrow", sans-serif; font-size: 7px; letter-spacing: .06em; }
+.kit .kit-shirt { stroke: rgba(0, 0, 0, .35); stroke-width: .8; }
+.league-card-portrait .kit { position: relative; z-index: 1; }

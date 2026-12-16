@@ -504,7 +504,7 @@ function showPlayerDetail(card) {
   elements.detailCard.dataset.rarity = card.rarity;
   elements.detailRating.textContent = String(card.rating);
   elements.detailPosition.textContent = positionLabel(card.position);
-  elements.detailPortrait.querySelector(".kit")?.remove();
+  elements.detailPortrait.querySelectorAll(".kit, .flag-bg").forEach((node) => node.remove());
   elements.detailPortrait.insertAdjacentHTML("afterbegin", kitMarkup(card));
   elements.detailCardName.textContent = card.name;
   elements.detailRarity.textContent = RARITY_LABELS[card.rarity] || card.rarity;
