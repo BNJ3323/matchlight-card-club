@@ -73,7 +73,7 @@ export function flagMarkup(card) {
 // `crop: "bust"` zooms on the head and chest for small round avatars.
 export function kitMarkup(card, { crop = "full" } = {}) {
   const number = shirtNumber(card.id);
-  const viewBox = crop === "bust" ? "6 8 88 88" : crop === "mini" ? "8 10 84 84" : "0 0 100 120";
+  const viewBox = crop === "bust" ? "6 8 88 88" : crop === "mini" ? "8 10 84 106" : "0 0 100 120";
   const full = crop === "full";
   const name = full ? shirtName(card.name) : "";
   const nameLength = Math.min(34, name.length * 5.2);
