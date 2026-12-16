@@ -1633,7 +1633,7 @@ img, svg, canvas, video { max-width: 100%; }
 }
 .team-slot[data-club] .team-slot-face { display: contents; }
 .team-slot[data-club] .kit {
-  position: absolute; z-index: 1; left: 9%; right: 9%; top: 16%; width: auto; height: 52%; border-radius: 0; background: none;
+  position: absolute; z-index: 1; left: 9%; top: 20%; width: 82%; height: calc(74% - 17px); border-radius: 0; background: none;
 }
 .team-slot[data-club] .team-slot-rating {
   position: absolute; z-index: 2; left: 13%; top: 7%; right: auto; min-width: 0; padding: 0; background: none; color: var(--white);
@@ -1645,7 +1645,7 @@ img, svg, canvas, video { max-width: 100%; }
 .team-slot[data-club].is-off-position .team-slot-pos { color: #ffcf6a; font-weight: 800; }
 .team-slot[data-club].is-off-position::after { border-color: #ffcf6a; border-style: dashed; }
 .team-slot[data-club] .team-slot-name {
-  position: absolute; z-index: 2; left: 4%; right: 4%; bottom: 6%; max-width: none; padding-top: 3px; text-align: center;
+  position: absolute; z-index: 2; left: 4%; right: 4%; bottom: 6%; max-width: none; box-sizing: border-box; height: 17px; padding-top: 3px; line-height: 13px; text-align: center;
   font-size: 9.5px; font-weight: 700; border-top: 1px solid color-mix(in srgb, var(--c2) 70%, transparent);
   background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .35));
 }
