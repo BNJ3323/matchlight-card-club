@@ -15,6 +15,11 @@ test("the site colours are valid and distinct", () => {
     assert.match(theme.c1, /^#[0-9a-f]{6}$/i);
     assert.match(theme.c2, /^#[0-9a-f]{6}$/i);
   }
+  for (const theme of THEMES) {
+    assert.match(theme.bg, /^#[0-9a-f]{6}$/i);
+    assert.match(theme.bg2, /^#[0-9a-f]{6}$/i);
+  }
+  assert.equal(THEMES[0].bg, "#0b0706", "the orange background is the current one");
   assert.equal(THEMES[0].c1, "#e0562a", "orange stays the default");
 });
 
