@@ -14,9 +14,12 @@ import { createTradesView } from "/trades-view.js";
 import { createChat } from "/chat.js";
 import { createDailyReward } from "/daily.js";
 import { cardThemeStyle, cardThemeVars, kitMarkup, loadKits } from "/kit.js";
+import { initLanguage } from "/i18n.js";
+import { createSettings, loadTheme } from "/settings.js";
 import { positionLabel, fillPositionSelect } from "/positions.js";
 
 loadKits();
+loadTheme();
 
 const PACK_COST = findPackType("standard").cost;
 const DAILY_PACK_LIMIT = 5;
@@ -57,6 +60,7 @@ const elements = {
   authSwitchPrompt: document.querySelector("#authSwitchPrompt"),
   authSwitch: document.querySelector("#authSwitch"),
   logoutButton: document.querySelector("#logoutButton"),
+  settingsButton: document.querySelector("#settingsButton"),
   creditCount: document.querySelector("#creditCount"),
   collectionNavCount: document.querySelector("#collectionNavCount"),
   packShop: document.querySelector("#packShop"),
@@ -173,6 +177,7 @@ function showAuth(feedback = "", isError = false) {
   elements.gameApp.hidden = true;
   elements.authView.hidden = false;
   elements.logoutButton.hidden = true;
+  elements.settingsButton.hidden = true;
   if (typeof friendsView !== "undefined") friendsView.disable();
   if (typeof rankingView !== "undefined") rankingView.disable();
   if (typeof tradesView !== "undefined") tradesView.disable();
@@ -187,6 +192,7 @@ async function showGame() {
   elements.authView.hidden = true;
   elements.gameApp.hidden = false;
   elements.logoutButton.hidden = !authEnabled;
+  elements.settingsButton.hidden = !authEnabled;
   if (authEnabled && discordEnabled && !(await discordGate.ensureLinked())) return;
   try {
     await refreshClub();
@@ -816,6 +822,17 @@ const profileDialog = createProfileDialog({
   escapeHtml,
   onChange: () => { if (!document.querySelector("#leagueView").hidden) leagueView.show(); }
 });
+createSettings({
+  requestJson,
+  setToast,
+  onDeleted: async () => {
+    try { await requestJson("/api/auth/logout", { method: "POST", body: "{}" }); } catch { /* the account is gone, the cookies are cleared anyway */ }
+    teamView.reset();
+    authMode = "login";
+    showAuth("Ton compte a été supprimé.");
+  }
+});
+initLanguage();
 const friendsView = createFriendsView({ requestJson, setToast, escapeHtml });
 const rankingView = createRankingView({ requestJson, escapeHtml });
 const leagueView = createLeagueView({

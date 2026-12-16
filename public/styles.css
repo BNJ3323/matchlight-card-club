@@ -1698,3 +1698,24 @@ img, svg, canvas, video { max-width: 100%; }
 .detail-card .detail-card-top strong, .detail-card .detail-card-bottom strong { text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
 .detail-card .detail-card-bottom { border-top-color: color-mix(in srgb, var(--c2) 70%, transparent); }
 .detail-card .detail-portrait { border-color: color-mix(in srgb, var(--c2) 45%, transparent); }
+
+/* Settings */
+.settings-button { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line-strong); background: transparent; color: var(--white); cursor: pointer; }
+.settings-button:hover { border-color: var(--rose); }
+.settings-dialog { width: min(92vw, 480px); }
+.settings-body { display: grid; gap: 18px; }
+.settings-body h2 { margin: 0; font-family: Impact, "Arial Narrow", sans-serif; font-size: 30px; font-weight: 400; text-transform: uppercase; }
+.settings-section { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line-strong); }
+.settings-section h3 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.settings-section h3 label { margin: 0; color: inherit; font-size: inherit; }
+.theme-swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.theme-swatch { display: grid; gap: 6px; justify-items: center; padding: 8px 4px; border: 1px solid var(--line-strong); background: transparent; color: var(--white); font-size: 12px; cursor: pointer; }
+.theme-swatch i { display: block; width: 100%; height: 22px; background: linear-gradient(115deg, var(--sw1) 60%, var(--sw2) 60%); }
+.theme-swatch[aria-pressed="true"] { border-color: var(--sw2); box-shadow: inset 0 0 0 1px var(--sw2); }
+.settings-dialog select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 0; background: #0b0f19; color: var(--white); font-size: 15px; }
+.settings-volume { display: flex; align-items: center; gap: 12px; }
+.settings-volume input[type="range"] { flex: 1; min-height: 0; padding: 0; border: 0; background: transparent; accent-color: var(--c1); }
+.settings-volume output { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+.settings-section form { display: grid; gap: 10px; }
+.danger-button { border-color: #ff5a68; color: #ff8a93; }
+.danger-button[disabled] { opacity: .45; cursor: default; }

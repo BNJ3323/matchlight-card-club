@@ -85,6 +85,9 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
             <b class="friends-badge" id="friendsBadge" hidden>0</b>
           </button>
         </div>
+        <button class="settings-button" id="settingsButton" type="button" aria-label="Paramètres" title="Paramètres" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M10.3 3h3.4l.5 2.4c.5.2 1 .5 1.4.8l2.3-.8 1.7 2.9-1.8 1.6c.1.5.1 1.1 0 1.6l1.8 1.6-1.7 2.9-2.3-.8c-.4.3-.9.6-1.4.8l-.5 2.4h-3.4l-.5-2.4c-.5-.2-1-.5-1.4-.8l-2.3.8-1.7-2.9 1.8-1.6a6 6 0 0 1 0-1.6L4.4 8.3l1.7-2.9 2.3.8c.4-.3.9-.6 1.4-.8z"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        </button>
         <button class="logout-button" id="logoutButton" type="button" hidden>Déconnexion</button>
       </header>
 
@@ -572,6 +575,40 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
           <button type="button" class="text-button" id="profileKeep" hidden></button>
         </div>
       </form>
+    </dialog>
+    <dialog class="league-dialog profile-dialog settings-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
+      <button type="button" class="team-picker-close" data-close aria-label="Fermer">✕</button>
+      <div class="settings-body">
+        <h2 id="settingsTitle">Paramètres</h2>
+        <section class="settings-section">
+          <h3>Thème</h3>
+          <div class="theme-swatches" id="settingsThemes" role="group" aria-label="Couleur du site"></div>
+        </section>
+        <section class="settings-section">
+          <h3><label for="settingsLanguage">Langue</label></h3>
+          <select id="settingsLanguage" data-no-translate>
+            <option value="fr">Français</option>
+            <option value="en">English</option>
+          </select>
+        </section>
+        <section class="settings-section">
+          <h3><label for="settingsVolume">Son</label></h3>
+          <div class="settings-volume">
+            <input id="settingsVolume" type="range" min="0" max="100" step="1" aria-label="Volume du site">
+            <output id="settingsVolumeValue" for="settingsVolume">70 %</output>
+          </div>
+        </section>
+        <section class="settings-section is-danger">
+          <h3>Compte</h3>
+          <button type="button" class="secondary-button danger-button" id="settingsDeleteStart">Supprimer mon compte</button>
+          <form id="settingsDeleteForm" hidden>
+            <p class="league-copy">Cette action est définitive : ta collection, tes crédits, tes équipes et tes amis seront perdus.</p>
+            <label for="settingsDeleteInput">Écris SUPPRIMER pour confirmer</label>
+            <input id="settingsDeleteInput" type="text" autocomplete="off" spellcheck="false" data-no-translate>
+            <button type="submit" class="secondary-button danger-button" id="settingsDeleteSubmit" disabled>Supprimer définitivement</button>
+          </form>
+        </section>
+      </div>
     </dialog>
   </body>
 </html>

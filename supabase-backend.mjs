@@ -496,6 +496,12 @@ export function createSupabaseApiHandler({
       return response.end();
     }
 
+    if (request.method === "POST" && url.pathname === "/api/account/delete") {
+      const payload = await readJson(request);
+      if (payload?.confirm !== "SUPPRIMER") throw Object.assign(new Error("Écris SUPPRIMER pour confirmer."), { status: 400 });
+      return sendJson(response, 200, await rpc("matchlight_account_delete", { p_confirm: payload.confirm }, { accessToken }));
+    }
+
     if (url.pathname === "/api/profile") {
       if (request.method === "GET") {
         return sendJson(response, 200, await rpc("matchlight_profile", {}, { accessToken }));
