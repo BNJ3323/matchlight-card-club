@@ -19,6 +19,7 @@ async function start() {
     if (url.endsWith("/rpc/matchlight_league_calendar")) return json({ league: true, rounds: [] });
     if (url.includes("/rpc/matchlight_league_live_now") || url.includes("/rpc/matchlight_league_watch")) return json({ live: false, matches: [] });
     if (url.includes("/rpc/matchlight_match_pause")) return json({ ok: true });
+    if (url.includes("/rpc/matchlight_account_delete")) return json({ deleted: true });
     if (url.includes("/rpc/matchlight_chat_list")) return json([]);
     if (url.includes("/rpc/matchlight_chat_post")) return json(JSON.parse(options.body).p_body === "secret-ban-test" ? { ban: 60 } : { id: 1 });
     throw new Error(`Unexpected Supabase request: ${url}`);
@@ -68,6 +69,17 @@ test("a player can pause and resume a live match, and bad requests never reach t
     assert.equal((await send("/api/match/pause", "POST", body)).status, 400);
   }
   assert.equal(calls.slice(before).filter((call) => call.url.includes("/rpc/")).length, 0);
+});
+
+test("deleting the account needs the typed confirmation", async () => {
+  const { send, calls } = await start();
+  const before = calls.length;
+  assert.equal((await send("/api/account/delete", "POST", { confirm: "oui" })).status, 400);
+  assert.equal((await send("/api/account/delete", "POST", {})).status, 400);
+  assert.equal(calls.slice(before).filter((call) => call.url.includes("/rpc/")).length, 0);
+  assert.equal((await send("/api/account/delete", "POST", { confirm: "SUPPRIMER" })).status, 200);
+  assert.ok(calls.at(-1).url.endsWith("/rpc/matchlight_account_delete"));
+  assert.deepEqual(calls.at(-1).body, { p_confirm: "SUPPRIMER" });
 });
 
 test("the chat lists and posts messages through the database", async () => {

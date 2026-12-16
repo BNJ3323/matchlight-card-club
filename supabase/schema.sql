@@ -4376,3 +4376,28 @@ REVOKE ALL ON FUNCTION public.matchlight_pause_info(timestamptz, timestamptz, ti
 REVOKE ALL ON FUNCTION public.matchlight_league_incidents(bigint, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_match_pause(text, bigint, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_match_pause(text, bigint, text) TO authenticated;
+
+-- Account deletion (settings): removes the sign-in account; everything that belongs to it (collection,
+-- wallet, teams, friends, trades, league entries...) goes with it through the foreign keys.
+CREATE OR REPLACE FUNCTION public.matchlight_account_delete(p_confirm text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_user_id uuid := auth.uid();
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Connecte-toi pour supprimer ton compte.' USING ERRCODE = '28000';
+  END IF;
+  IF p_confirm IS DISTINCT FROM 'SUPPRIMER' THEN
+    RAISE EXCEPTION 'Écris SUPPRIMER pour confirmer.' USING ERRCODE = '22023';
+  END IF;
+  DELETE FROM public.migration_runs WHERE target_user_id = v_user_id;
+  DELETE FROM auth.users WHERE id = v_user_id;
+  RETURN jsonb_build_object('deleted', true);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_account_delete(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_account_delete(text) TO authenticated;
