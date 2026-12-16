@@ -3,14 +3,24 @@ import { getLanguage, setLanguage, t } from "./i18n.js";
 import { getVolume, playTone, setVolume } from "./sound.js";
 
 export const THEMES = [
-  { id: "orange", name: "Orange", c1: "#e0562a", c2: "#ffc94d" },
-  { id: "red", name: "Rouge", c1: "#c8102e", c2: "#f2b600" },
-  { id: "blue", name: "Bleu", c1: "#2a6fd0", c2: "#9fdcff" },
-  { id: "green", name: "Vert", c1: "#1f8f55", c2: "#bff5d4" },
-  { id: "purple", name: "Violet", c1: "#7a3fd1", c2: "#d9b8ff" },
-  { id: "gold", name: "Or", c1: "#b8860b", c2: "#ffe08a" }
+  { id: "orange", name: "Orange", c1: "#e0562a", c2: "#ffc94d", bg: "#0b0706", bg2: "#0b0f19" },
+  { id: "red", name: "Rouge", c1: "#c8102e", c2: "#f2b600", bg: "#0d0607", bg2: "#130a0d" },
+  { id: "blue", name: "Bleu", c1: "#2a6fd0", c2: "#9fdcff", bg: "#060a14", bg2: "#0a1020" },
+  { id: "green", name: "Vert", c1: "#1f8f55", c2: "#bff5d4", bg: "#050d09", bg2: "#09130e" },
+  { id: "purple", name: "Violet", c1: "#7a3fd1", c2: "#d9b8ff", bg: "#0a0613", bg2: "#100a1d" },
+  { id: "gold", name: "Or", c1: "#b8860b", c2: "#ffe08a", bg: "#0d0a04", bg2: "#150f06" }
 ];
 const THEME_KEY = "matchlight.theme";
+
+// Hue of a colour in degrees, to tint the stadium picture (which is drawn in a sepia tone).
+function hueOf(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  if (!d) return 0;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
 
 export function applyTheme(id, { save = true } = {}) {
   const theme = THEMES.find((entry) => entry.id === id) || THEMES[0];
@@ -19,6 +29,9 @@ export function applyTheme(id, { save = true } = {}) {
   style.setProperty("--c2", theme.c2);
   style.setProperty("--cobalt", theme.c1);
   style.setProperty("--rose", theme.c2);
+  style.setProperty("--bg", theme.bg);
+  style.setProperty("--bg2", theme.bg2);
+  style.setProperty("--hero-filter", `sepia(1) saturate(2.4) hue-rotate(${Math.round(hueOf(theme.c1) - 36)}deg) brightness(.95)`);
   style.setProperty("--dawn", `color-mix(in srgb, ${theme.c2} 55%, white)`);
   document.documentElement.dataset.theme = theme.id;
   if (save) try { localStorage.setItem(THEME_KEY, theme.id); } catch { /* private mode */ }
