@@ -2594,7 +2594,7 @@ BEGIN
     'iAmHome', v_match.home_id = v_user_id,
     'homeName', (SELECT name FROM public.accounts WHERE id = v_match.home_id),
     'awayName', (SELECT name FROM public.accounts WHERE id = v_match.away_id),
-    'events', v_events, 'incidents', coalesce((SELECT jsonb_agg(i) FROM jsonb_array_elements(public.matchlight_league_incidents(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS i WHERE (i ->> 'minute')::integer <= v_minute), '[]'::jsonb), 'pause', public.matchlight_pause_info(v_match.home_pause_start, v_match.home_pause_end, v_match.away_pause_start, v_match.away_pause_end), 'others', v_others
+    'lineups', public.matchlight_lineup_names(v_match.home_lineup, v_match.away_lineup), 'events', v_events, 'incidents', coalesce((SELECT jsonb_agg(i) FROM jsonb_array_elements(public.matchlight_league_incidents(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS i WHERE (i ->> 'minute')::integer <= v_minute), '[]'::jsonb), 'pause', public.matchlight_pause_info(v_match.home_pause_start, v_match.home_pause_end, v_match.away_pause_start, v_match.away_pause_end), 'others', v_others
   );
 END;
 $function$;
@@ -3737,7 +3737,7 @@ BEGIN
     'iAmHome', v_match.home_id = v_user_id,
     'homeName', (SELECT name FROM public.accounts WHERE id = v_match.home_id),
     'awayName', (SELECT name FROM public.accounts WHERE id = v_match.away_id),
-    'events', v_events, 'incidents', coalesce((SELECT jsonb_agg(i) FROM jsonb_array_elements(public.matchlight_league_incidents(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS i WHERE (i ->> 'minute')::integer <= v_minute), '[]'::jsonb), 'pause', public.matchlight_pause_info(v_match.home_pause_start, v_match.home_pause_end, v_match.away_pause_start, v_match.away_pause_end), 'others', '[]'::jsonb
+    'lineups', public.matchlight_lineup_names(v_match.home_lineup, v_match.away_lineup), 'events', v_events, 'incidents', coalesce((SELECT jsonb_agg(i) FROM jsonb_array_elements(public.matchlight_league_incidents(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS i WHERE (i ->> 'minute')::integer <= v_minute), '[]'::jsonb), 'pause', public.matchlight_pause_info(v_match.home_pause_start, v_match.home_pause_end, v_match.away_pause_start, v_match.away_pause_end), 'others', '[]'::jsonb
   );
 END;
 $function$;
@@ -4401,3 +4401,19 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.matchlight_account_delete(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_account_delete(text) TO authenticated;
+
+-- Names and positions of the starters of both sides, so the live view can name the players who take
+-- free kicks and penalties.
+CREATE OR REPLACE FUNCTION public.matchlight_lineup_names(p_home jsonb, p_away jsonb)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog
+AS $function$
+  SELECT jsonb_build_object(
+    'home', coalesce((SELECT jsonb_agg(jsonb_build_object('name', c ->> 'name', 'position', c ->> 'position')) FROM jsonb_array_elements(coalesce(p_home -> 'starters', '[]'::jsonb)) AS c WHERE jsonb_typeof(c) = 'object'), '[]'::jsonb),
+    'away', coalesce((SELECT jsonb_agg(jsonb_build_object('name', c ->> 'name', 'position', c ->> 'position')) FROM jsonb_array_elements(coalesce(p_away -> 'starters', '[]'::jsonb)) AS c WHERE jsonb_typeof(c) = 'object'), '[]'::jsonb)
+  );
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_lineup_names(jsonb, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.matchlight_lineup_names(jsonb, jsonb) TO authenticated;

@@ -57,10 +57,17 @@ function dot(ctx, point, color, { radius = 10, keeper = false, ring = "rgba(255,
   ctx.stroke();
 }
 
-function ball(ctx, point, alpha = 1, radius = 6.5) {
+function ball(ctx, point, alpha = 1, radius = 6.5, lift = 0) {
   ctx.globalAlpha = alpha;
+  if (lift > 0.02) {
+    // a lob: the ball is drawn higher and bigger, its shadow stays on the grass
+    ctx.beginPath();
+    ctx.ellipse(px(point.x), py(point.y) + 3, radius * 0.9, radius * 0.4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0,0,0,.35)";
+    ctx.fill();
+  }
   ctx.beginPath();
-  ctx.arc(px(point.x), py(point.y), radius, 0, Math.PI * 2);
+  ctx.arc(px(point.x), py(point.y) - lift * 16, radius * (1 + lift * 0.45), 0, Math.PI * 2);
   ctx.fillStyle = "#fff";
   ctx.fill();
   ctx.lineWidth = 1.5;
@@ -104,6 +111,15 @@ export function createChanceStage() {
   element.appendChild(canvas);
   const ctx = canvas.getContext("2d");
   let info = null;
+  // The name of the player who takes the shot: the scorer, or a forward of the line-up when it is known.
+  const shooterNameOf = (chance) => {
+    if (chance.name) return chance.name;
+    const squad = info?.lineups?.()?.[chance.side];
+    if (!squad?.length) return null;
+    const forwards = squad.filter((player) => /^(ST|CF|LW|RW|CAM|LM|RM|CM|CDM|FW|MF|AM)$/.test(player.position));
+    const pool = forwards.length ? forwards : squad.filter((player) => player.position !== "GK");
+    return pool.length ? pool[(chance.minute * 7 + chance.runner) % pool.length].name : null;
+  };
   let raf = 0;
   let last = 0;
   let presence = 0;
@@ -163,15 +179,22 @@ export function createChanceStage() {
       halo(ctx, target, time, "#7ee0ff");
       text(ctx, view.highlight.label, px(target.x), py(target.y) - 28, 15, "#7ee0ff");
     }
-    for (let i = 3; i >= 1; i -= 1) ball(ctx, scene(chance, Math.max(0, progress - i * 0.025)).ball, 0.14 * (4 - i), 3.5 + (3 - i));
-    ball(ctx, view.ball);
-    if (chance.name && progress > 0.5) text(ctx, chance.name, px(attacker.x), py(attacker.y) + 30, 15);
+    for (let i = 3; i >= 1; i -= 1) {
+      const earlier = scene(chance, Math.max(0, progress - i * 0.025));
+      if (Math.hypot(earlier.ball.x - view.ball.x, earlier.ball.y - view.ball.y) > 0.004) ball(ctx, earlier.ball, 0.14 * (4 - i), 3.5 + (3 - i), earlier.lift);
+    }
+    ball(ctx, view.ball, 1, 6.5, view.lift);
+    const shooterName = shooterNameOf(chance);
+    if (shooterName && (view.setPiece || progress > 0.35)) {
+      halo(ctx, attacker, time, GOLD);
+      text(ctx, shooterName, px(attacker.x), py(attacker.y) + 32, 15);
+    }
     const outcomeLabel = OUTCOME_LABELS[chance.outcome];
     if (chance.kind === "defense") {
       if (progress < 0.55) label("ACTION DÉFENSIVE", "#7ee0ff", 22);
       else label(outcomeLabel, "#7ee0ff", 24);
       text(ctx, team, W / 2, H - 14, 17);
-    } else if (progress < 0.62) {
+    } else if (!view.striking) {
       const head = { penalty: "PENALTY", freekick: "COUP FRANC", corner: "CORNER", counter: "CONTRE-ATTAQUE", cross: "CENTRE", long: "FRAPPE DE LOIN" }[chance.style] || "GROSSE OCCASION";
       label(head, GOLD, 22);
       text(ctx, team, W / 2, H - 14, 17);
@@ -223,11 +246,13 @@ export function createChanceStage() {
   return {
     canvas,
     element,
-    // info: { seed, homeName, awayName, elapsed(), events(), incidents() }
+    // info: { seed, homeName, awayName, elapsed(), events(), incidents(), lineups() }
     setMatch(next) { info = next; },
     start() { if (!raf) raf = requestAnimationFrame(frame); },
     stop() { cancelAnimationFrame(raf); raf = 0; setPresence(0); shown = null; },
-    draw
+    draw,
+    // draws one action at a given progress, without the timeline (used to check the scenes)
+    drawChance(chance, progress, time = 0) { drawAction(chance, progress, time); }
   };
 }
 export { ACTION_SECONDS as CHANCE_SECONDS };

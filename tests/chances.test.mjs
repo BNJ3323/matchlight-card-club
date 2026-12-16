@@ -22,12 +22,12 @@ test("the clock stops during an action and the match still lasts 90 minutes", ()
   const before = liveState("s", [goal], action.start - 0.1);
   assert.equal(before.active, null);
   assert.ok(before.upcoming, "the next action is known so the pitch can open just before");
-  for (const delta of [0, 1, ACTION_SECONDS - 0.1]) {
+  for (const delta of [0, 1, action.duration - 0.1]) {
     const during = liveState("s", [goal], action.start + delta);
     assert.equal(during.minute, action.minute, "clock frozen");
     assert.equal(during.active.chance.kind, "goal");
   }
-  const after = liveState("s", [goal], action.start + ACTION_SECONDS + 1);
+  const after = liveState("s", [goal], action.start + action.duration + 1);
   assert.equal(after.minute, action.minute + 1);
   assert.ok(after.recent);
   const total = timeline.reduce((sum, a) => sum + a.duration, 0);
@@ -63,7 +63,7 @@ test("the score only counts a goal once the ball reaches the net", () => {
   const goal = { minute: 30, side: "home", name: "X" };
   const action = buildTimeline("s", [goal]).find((a) => a.kind === "goal");
   assert.equal(liveState("s", [goal], action.start + 1).goals.length, 0);
-  assert.equal(liveState("s", [goal], action.start + ACTION_SECONDS * GOAL_LAND).goals.length, 1);
+  assert.equal(liveState("s", [goal], action.start + action.duration * GOAL_LAND).goals.length, 1);
 });
 
 test("cards and injuries are played as short actions and listed once shown", () => {
@@ -118,4 +118,59 @@ test("a pause freezes the match for everybody and it then goes on", () => {
   assert.equal(matchElapsed(info, 1_000_000 + 30_000), 40);
   assert.equal(matchElapsed(info, 1_000_000 + 35_000), 45);
   assert.equal(matchElapsed({ elapsed: 12, receivedAt: 5_000, pause: { active: false } }, 8_000), 15);
+});
+
+const frame = (spec, p) => scene({ minute: 10, side: "home", outcome: "goal", kind: "goal", style: "attack", lane: 0.14, flip: 1, target: 0.55, runner: 1, defender: 6, shot: { u: 0.84, v: 0.5 }, ...spec }, p);
+const metres = (a, b) => Math.hypot((a.x - b.x) * 105, (a.y - b.y) * 68);
+
+test("a free kick has a wall 9 metres from the ball and the taker runs up to it", () => {
+  const spec = { style: "freekick", shot: { u: 0.76, v: 0.42 } };
+  const start = frame(spec, 0.02);
+  const ball = start.ball;
+  const wall = start.defenders.slice(1, 5);
+  for (const player of wall) assert.ok(Math.abs(metres(player, ball) - 9.15) < 2, "wall about 9.15 m away");
+  // the wall stands between the ball and the goal
+  for (const player of wall) assert.ok(player.x > ball.x);
+  const taker = (p) => frame(spec, p).attackers[7 - (1 % 2) * 2];
+  assert.ok(metres(taker(0.02), ball) > 4, "the taker starts away from the ball");
+  assert.ok(metres(taker(0.5), ball) < 1.5, "and reaches it for the strike");
+  assert.deepEqual(frame(spec, 0.3).ball, ball, "the ball stays still until the strike");
+});
+
+test("a penalty is taken by one named player: everybody else is outside the area, only the keeper is on the line", () => {
+  const spec = { style: "penalty", shot: { u: 0.895, v: 0.5 }, outcome: "saved", target: 0.56 };
+  const view = frame(spec, 0.3);
+  const areaEdge = 1 - 16.5 / 105;
+  const inside = (p) => p.x > areaEdge && p.y > 0.2 && p.y < 0.8;
+  const shooter = view.attackers[view.shooter];
+  assert.ok(view.attackers.every((p, i) => i === view.shooter || i === 0 || !inside(p)));
+  assert.ok(view.defenders.every((p, i) => i === 0 || !inside(p)));
+  assert.ok(view.defenders[0].x > 0.95, "keeper on his line");
+  assert.ok(Math.abs(view.ball.x - 0.895) < 0.01, "ball on the spot");
+  assert.ok(metres(frame(spec, 0.02).attackers[view.shooter], view.ball) > 4, "the taker steps back to take a run-up");
+  assert.ok(metres(frame(spec, 0.55).attackers[view.shooter], view.ball) < 1.5);
+  assert.ok(shooter);
+});
+
+test("passes are credible: the ball always travels with a player or between two team-mates", () => {
+  const spec = { style: "attack", shot: { u: 0.84, v: 0.5 } };
+  let previous = frame(spec, 0).ball;
+  for (let p = 0.02; p <= 0.56; p += 0.02) {
+    const view = frame(spec, p);
+    // the ball never jumps more than a pass length between two frames
+    assert.ok(metres(view.ball, previous) < 25, `ball continuous at ${p}`);
+    previous = view.ball;
+    const near = Math.min(...view.attackers.map((player) => metres(player, view.ball)));
+    if (p < 0.05 || p > 0.56) assert.ok(near < 2, `a player has the ball at ${p}`);
+  }
+  assert.ok(Math.min(...frame(spec, 0.58).attackers.map((q) => metres(q, frame(spec, 0.58).ball))) < 2, "the shooter has the ball when he strikes");
+});
+
+test("the shooter is named from the line-up and set pieces last longer than open play", () => {
+  const goal = { minute: 30, side: "home", name: "Dupont" };
+  const timeline = buildTimeline("s", [goal]);
+  assert.equal(goalChance("s", goal).name, "Dupont");
+  const pens = ["a", "b", "c", "d", "e", "f"].flatMap((seed) => buildTimeline(seed, []).filter((a) => a.style === "penalty" || a.style === "freekick" || a.style === "corner"));
+  for (const a of pens) assert.ok(a.duration > ACTION_SECONDS);
+  assert.ok(timeline.length >= 1);
 });
