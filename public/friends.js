@@ -189,7 +189,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
           away: (match?.away?.starters || []).filter(Boolean).map((card) => ({ name: card.name, position: card.position }))
         })
       });
-      slot.appendChild(stage.element);
+      if (stage.element.parentElement !== friendly) friendly.appendChild(stage.element);
       stage.start();
     } else {
       stage.stop();

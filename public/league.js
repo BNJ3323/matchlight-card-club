@@ -429,7 +429,8 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       elapsed: () => (current() ? matchElapsed(current(), now()) : 0),
       events: () => current()?.events || [], incidents: () => current()?.incidents || [], lineups: () => current()?.lineups
     });
-    if (stage.element.parentElement !== slot) slot.appendChild(stage.element);
+    const host = slot.closest("dialog") || document.body;
+    if (stage.element.parentElement !== host) host.appendChild(stage.element);
     stage.start();
   }
 
