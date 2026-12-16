@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAppServer } from "../server.mjs";
 import { FORMATIONS, emptyLineup, normalizeLineup } from "../lineup-domain.mjs";
-import { autoLineup, formationSlots, placeCard, regroupLineup, removeCard, findCard } from "../public/team.js";
+import { autoLineup, formationSlots, placeCard, swapSlots, regroupLineup, removeCard, findCard } from "../public/team.js";
 
 const running = [];
 afterEach(async () => {
@@ -241,4 +241,15 @@ test("4-2-4 is an available formation with four forwards", () => {
   const slots = formationSlots("4-2-4");
   assert.deepEqual(slots.map((slot) => slot.label), ["GB", "DG", "DC", "DC", "DD", "MC", "MC", "AG", "BU", "BU", "AD"]);
   assert.equal(slots.filter((slot) => slot.group === "FW").length, 4);
+});
+
+test("swapSlots échange deux cases, même vides, sans modifier l'original", () => {
+  const base = { formation: "4-4-2", starters: ["a", "b", ...Array(9).fill(null)], bench: ["c", ...Array(6).fill(null)] };
+  const swapped = swapSlots(base, { zone: "starters", index: 0 }, { zone: "bench", index: 0 });
+  assert.equal(swapped.starters[0], "c");
+  assert.equal(swapped.bench[0], "a");
+  const toEmpty = swapSlots(base, { zone: "starters", index: 1 }, { zone: "starters", index: 5 });
+  assert.equal(toEmpty.starters[1], null);
+  assert.equal(toEmpty.starters[5], "b");
+  assert.equal(base.starters[0], "a");
 });
