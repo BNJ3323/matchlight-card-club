@@ -43,15 +43,17 @@ body.rt-lock { overflow: hidden; }
 
 /* The pack: matte foil, a zig-zag tear line near the top and a grip to pull. */
 .rt-pack { position: relative; width: min(56vw, 240px); aspect-ratio: 3 / 4.5; transition: opacity .5s ease, transform .6s cubic-bezier(.2,.7,.2,1); filter: drop-shadow(0 24px 40px rgba(0, 0, 0, .7)); }
-.rt-pack-body, .rt-strip { position: absolute; left: 0; width: 100%; background: linear-gradient(160deg, #3a424a 0%, #171b1f 48%, #262d33 100%); }
-.rt-pack-body { top: 14.0%; bottom: 0; clip-path: polygon(0% 0.00%, 5% 2.79%, 10% 0.00%, 15% 2.79%, 20% 0.00%, 25% 2.79%, 30% 0.00%, 35% 2.79%, 40% 0.00%, 45% 2.79%, 50% 0.00%, 55% 2.79%, 60% 0.00%, 65% 2.79%, 70% 0.00%, 75% 2.79%, 80% 0.00%, 85% 2.79%, 90% 0.00%, 95% 2.79%, 100% 0.00%, 100% 100%, 0 100%); display: grid; align-content: space-between; padding: 22% 14% 10%; overflow: hidden; }
-.rt-pack-body::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 56%, transparent 0 22%, rgba(238, 243, 232, .22) 22% 22.8%, transparent 22.8%), linear-gradient(rgba(238, 243, 232, .22) 0 0) 0 56% / 100% 1px no-repeat, repeating-linear-gradient(115deg, transparent 0 18px, rgba(255, 255, 255, .035) 18px 36px); }
-.rt[data-pack="laliga"] { --accent: #ff7a59; }
-.rt[data-pack="premier-league"] { --accent: #b995ff; }
-.rt[data-pack="ligue-1"] { --accent: #62c9ff; }
-.rt[data-pack="ultimate"] { --accent: #ffc94d; }
-.rt[data-pack="icon"] { --accent: #9fefff; }
-.rt-pack-name { position: relative; margin: 0; font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif; font-weight: 900; font-size: clamp(22px, 7vmin, 34px); line-height: .95; letter-spacing: -.01em; text-transform: uppercase; color: var(--accent, var(--chalk)); overflow-wrap: anywhere; }
+.rt-pack-body, .rt-strip { position: absolute; left: 0; width: 100%; background: var(--c1); }
+.rt-pack-body { top: 14.0%; bottom: 0; clip-path: polygon(0% 0.00%, 5% 2.79%, 10% 0.00%, 15% 2.79%, 20% 0.00%, 25% 2.79%, 30% 0.00%, 35% 2.79%, 40% 0.00%, 45% 2.79%, 50% 0.00%, 55% 2.79%, 60% 0.00%, 65% 2.79%, 70% 0.00%, 75% 2.79%, 80% 0.00%, 85% 2.79%, 90% 0.00%, 95% 2.79%, 100% 0.00%, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px)); display: grid; align-content: space-between; padding: 22% 14% 10%; overflow: hidden; }
+.rt-pack-body::before { content: ""; position: absolute; inset: 6px; background: linear-gradient(115deg, transparent 40%, color-mix(in srgb, var(--c2) 28%, transparent) 40% 55%, transparent 55%), repeating-linear-gradient(115deg, transparent 0 7px, rgba(255, 255, 255, .03) 7px 8px), linear-gradient(180deg, rgba(255, 255, 255, .1), transparent 34%), linear-gradient(160deg, color-mix(in srgb, var(--c1) var(--m, 38%), #0a0e1a), #0a0e1a 78%); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px)); }
+.rt-pack-body::after { content: ""; position: absolute; inset: 10px; border: 1.5px solid var(--c2); opacity: .85; pointer-events: none; }
+.rt { --c1: #4a5870; --c2: #cfd6e6; --name: #eef3e8; }
+.rt[data-pack="laliga"] { --accent: #ff7a59; --c1: #c8102e; --c2: #f2b600; --name: #ffd23f; }
+.rt[data-pack="premier-league"] { --accent: #b995ff; --c1: #e8ecf4; --c2: #c8102e; --name: #ffffff; --m: 14%; }
+.rt[data-pack="ligue-1"] { --accent: #62c9ff; --c1: #1f4fa0; --c2: #d11a2a; --name: #ff5a68; }
+.rt[data-pack="ultimate"] { --accent: #ffc94d; --c1: #14110a; --c2: #ffc94d; --name: #ffc94d; --m: 100%; }
+.rt[data-pack="icon"] { --accent: #9fefff; --c1: #0c6f86; --c2: #ffd978; --name: #ffd978; }
+.rt-pack-name { position: relative; margin: 0; font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif; font-weight: 900; font-size: clamp(22px, 7vmin, 34px); line-height: .95; letter-spacing: -.01em; text-transform: uppercase; color: var(--name, var(--chalk)); overflow-wrap: anywhere; }
 .rt-pack-foot { position: relative; display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: var(--steel); text-transform: uppercase; }
 .rt-pack-leak { position: absolute; left: 4%; right: 4%; top: 14.2%; height: 5px; background: var(--glow); box-shadow: 0 0 28px 12px color-mix(in srgb, var(--glow) 70%, transparent); opacity: calc(var(--tear) * 1.4); z-index: 0; }
 .rt-strip { top: 0; height: 16.4%; clip-path: polygon(0 0, 100% 0, 100% 85.37%, 95% 100.00%, 90% 85.37%, 85% 100.00%, 80% 85.37%, 75% 100.00%, 70% 85.37%, 65% 100.00%, 60% 85.37%, 55% 100.00%, 50% 85.37%, 45% 100.00%, 40% 85.37%, 35% 100.00%, 30% 85.37%, 25% 100.00%, 20% 85.37%, 15% 100.00%, 10% 85.37%, 5% 100.00%, 0% 85.37%); z-index: 2; cursor: grab; touch-action: none; display: flex; align-items: center; padding: 0 5%; transform-origin: 100% 100%; transform: translateY(calc(var(--tear) * -8px)) rotate(calc(var(--tear) * -14deg)); transition: transform .32s cubic-bezier(.3,1.4,.5,1); }
@@ -73,18 +75,24 @@ body.rt-lock { overflow: hidden; }
 .rt-card.is-flipped .rt-face::after { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .5) 47%, color-mix(in srgb, var(--glow) 60%, transparent) 53%, transparent 70%) 160% 0 / 260% 100% no-repeat; animation: rt-face-sheen 1.3s .45s ease-out forwards; }
 .rt-card[data-rarity="COMMON"].is-flipped .rt-face::after { display: none; }
 .rt-back, .rt-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.rt-back { padding: 0; border: 2px solid rgba(238, 243, 232, .28); cursor: pointer; font: inherit; color: inherit;
+.rt-back { padding: 0; border: 0; cursor: pointer; font: inherit; color: inherit; background: var(--c1); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
+.rt-back::before { content: ""; position: absolute; inset: 5px; clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
   background:
-    radial-gradient(circle at 50% 50%, transparent 0 17%, rgba(238, 243, 232, .3) 17% 17.8%, transparent 17.8%),
-    linear-gradient(rgba(238, 243, 232, .3) 0 0) 0 50% / 100% 2px no-repeat,
-    linear-gradient(rgba(238, 243, 232, .3) 0 0) 8% 6% / 2px 88% no-repeat,
-    linear-gradient(160deg, #2c343b, #14181c 60%, #20272d);
-  box-shadow: 0 0 0 1px #000, 0 18px 40px rgba(0, 0, 0, .65), 0 0 34px -4px var(--edge, transparent); }
+    radial-gradient(circle at 50% 50%, transparent 0 17%, color-mix(in srgb, var(--c2) 55%, transparent) 17% 18%, transparent 18%),
+    linear-gradient(color-mix(in srgb, var(--c2) 55%, transparent) 0 0) 0 50% / 100% 1.5px no-repeat,
+    linear-gradient(115deg, transparent 40%, color-mix(in srgb, var(--c2) 24%, transparent) 40% 55%, transparent 55%),
+    repeating-linear-gradient(115deg, transparent 0 7px, rgba(255, 255, 255, .03) 7px 8px),
+    linear-gradient(180deg, rgba(255, 255, 255, .1), transparent 34%),
+    linear-gradient(160deg, color-mix(in srgb, var(--c1) var(--m, 38%), #0a0e1a), #0a0e1a 78%);
+  box-shadow: inset 0 0 18px -4px var(--edge, transparent); }
+.rt-back::after { content: ""; position: absolute; inset: 9px; border: 1.5px solid var(--c2); opacity: .85; pointer-events: none; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
+.rt-emblem { position: absolute; z-index: 1; left: 50%; top: 50%; width: 24%; aspect-ratio: 1; transform: translate(-50%, -50%); display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--c2); background: color-mix(in srgb, var(--c2) 22%, #0a0e1a); color: var(--c2); font-size: clamp(14px, 3.4vmin, 24px); line-height: 1; }
+.rt-wordmark { position: absolute; z-index: 1; left: 0; right: 0; bottom: 12%; text-align: center; color: var(--c2); font-size: 9px; font-weight: 800; letter-spacing: .3em; opacity: .85; }
 .rt-card[data-rarity="COMMON"] { --edge: rgba(238, 243, 232, .5); }
 .rt-card[data-rarity="RARE"] { --edge: rgba(111, 227, 154, .75); }
 .rt-card[data-rarity="ELITE"] { --edge: rgba(255, 201, 77, .95); }
 .rt-card[data-rarity="ICONIC"] { --edge: rgba(159, 239, 255, 1); }
-.rt-card.is-top:not(.is-flipped) .rt-back { animation: rt-breathe 1.6s ease-in-out infinite; }
+.rt-card.is-top:not(.is-flipped) .rt-back::before { animation: rt-breathe 1.6s ease-in-out infinite; }
 .rt-face { transform: rotateY(180deg); }
 .rt-face .player-card { width: 100%; height: 100%; margin: 0; animation: none; transform: none; border-radius: 0; }
 .rt-face .player-card:hover { transform: none; }
@@ -123,7 +131,7 @@ body.rt-lock { overflow: hidden; }
 @keyframes rt-face-sheen { to { background-position: -80% 0; } }
 @keyframes rt-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
 @keyframes rt-throb { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.06); } }
-@keyframes rt-breathe { 0%, 100% { box-shadow: 0 0 0 1px #000, 0 18px 40px rgba(0, 0, 0, .65), 0 0 24px -4px var(--edge, transparent); } 50% { box-shadow: 0 0 0 1px #000, 0 18px 40px rgba(0, 0, 0, .65), 0 0 46px 2px var(--edge, transparent); } }
+@keyframes rt-breathe { 0%, 100% { box-shadow: inset 0 0 14px -4px var(--edge, transparent); } 50% { box-shadow: inset 0 0 30px -2px var(--edge, transparent); } }
 @keyframes rt-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
 @keyframes rt-shake { 0%, 100% { transform: translate(0); } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, -2px); } 80% { transform: translate(3px, 3px); } }
 

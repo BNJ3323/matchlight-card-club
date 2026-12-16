@@ -190,7 +190,7 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
     deck.innerHTML = state.cards.map((card, index) => `
       <div class="rt-card" data-index="${index}" data-rarity="${card.rarity}">
         <div class="rt-inner">
-          <button type="button" class="rt-back" aria-label="Retourner la carte ${index + 1} sur ${state.cards.length}"></button>
+          <button type="button" class="rt-back" aria-label="Retourner la carte ${index + 1} sur ${state.cards.length}"><span class="rt-emblem" aria-hidden="true">\u2605</span><span class="rt-wordmark" aria-hidden="true">MATCHLIGHT</span></button>
           <div class="rt-face" aria-hidden="true">${renderCard(card)}</div>
         </div>
       </div>`).join("");
