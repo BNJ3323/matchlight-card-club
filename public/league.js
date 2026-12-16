@@ -4,7 +4,8 @@ import { formationSlots } from "/team.js";
 import { cardThemeStyle, kitMarkup } from "./kit.js";
 import { positionLabel } from "./positions.js";
 import { createChanceStage } from "./chance-stage.js";
-import { liveState } from "./chances.js";
+import { liveState, matchElapsed } from "./chances.js";
+import { eventsMarkup as factsMarkup, pauseMarkup } from "./match-ui.js";
 import { capitalize, formatCountdown, readinessMessage } from "/league-domain.js";
 
 const TIME_ZONE = "Europe/Paris";
@@ -199,7 +200,20 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
   const liveSeed = () => `league:${current().matchId}:${current().homeName}:${current().awayName}`;
   // The clock stops during every action, so the state (minute, goals, end) comes from the timeline.
   function liveClock() {
-    return liveState(liveSeed(), current().events, Math.max(0, (now() - Date.parse(current().kickoffAt)) / 1000));
+    return liveState(liveSeed(), current().events, matchElapsed(current(), now()), current().incidents || []);
+  }
+
+  // Only the two players can pause their match, not the ones who watch it.
+  const canPause = () => Boolean(live && current() === live) || Boolean(watched && liveNow.some((m) => m.id === watched.matchId && m.mine));
+
+  async function sendPause(action) {
+    const match = current();
+    try {
+      await requestJson("/api/match/pause", { method: "POST", body: JSON.stringify({ kind: "league", id: match.matchId, action }) });
+    } catch (error) {
+      setToast(error.message, true);
+    }
+    if (watched === match) await pollWatch(); else await pollLive();
   }
 
   function liveListMarkup() {
@@ -223,7 +237,8 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       <p class="league-live-clock"><b>${over ? "90’" : `${minute}’`}</b></p>
       <div class="league-live-bar" role="progressbar" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${minute}"><i style="width:${(minute / 90) * 100}%"></i></div>
       <div class="chance-slot" data-chance-slot></div>
-      ${eventsMarkup(shown, live.homeName, live.awayName) || `<p class="league-copy">Aucun but pour l’instant.</p>`}
+      ${over ? "" : pauseMarkup(live, now(), { canPause: canPause(), iAmHome: live.iAmHome })}
+      ${factsMarkup(shown, clock.incidents, live.homeName, live.awayName) || `<p class="league-copy">Aucun but pour l’instant.</p>`}
       ${watched ? `<button type="button" class="secondary-button" data-action="unwatch">${live === watched && data?.nextMatch && liveNow.some((m) => m.mine) ? "Revenir à mon match" : "Fermer le direct"}</button>` : ""}
     </article>${liveListMarkup()}`;
   }
@@ -249,7 +264,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       const result = await requestJson(`/api/league/watch/${id}`);
       clockOffset = Date.parse(result.now) - Date.now();
       if (watched?.matchId === id) {
-        if (result.live) watched = result;
+        if (result.live) watched = { ...result, receivedAt: now() };
         else unwatch();
       }
     } catch {
@@ -276,7 +291,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       setToast("Ce match n’est pas (ou plus) en direct.", true);
       return;
     }
-    watched = result;
+    watched = { ...result, receivedAt: now() };
     clearInterval(watchTimer);
     watchTimer = setInterval(() => { pollWatch(); if (watched) render(); }, 1000);
     render();
@@ -289,7 +304,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       const result = await requestJson("/api/league/live");
       clockOffset = Date.parse(result.now) - Date.now();
       if (result.live) {
-        live = result;
+        live = { ...result, receivedAt: now() };
       } else if (live) {
         stopLive();
         await load();
@@ -316,7 +331,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     const match = data?.nextMatch;
     if (live || !match || match.status === "scheduled" && Date.parse(match.lockAt) > now()) return;
     const elapsed = now() - Date.parse(match.kickoffAt);
-    if (elapsed < 0 || elapsed >= 160_000) return;
+    if (elapsed < 0 || elapsed >= 200_000) return;
     pollLive().then(() => {
       if (!live || liveTimer) return;
       liveTimer = setInterval(() => { if (live) render(); }, 1000);
@@ -410,11 +425,11 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     const slot = body.querySelector("[data-chance-slot]");
     if (!slot || !current()) return stage.stop();
     stage.setMatch({
-      seed: liveSeed(),
-      kickoffAt: current().kickoffAt, homeName: current().homeName, awayName: current().awayName,
-      now, events: () => current()?.events || []
+      seed: liveSeed(), homeName: current().homeName, awayName: current().awayName,
+      elapsed: () => (current() ? matchElapsed(current(), now()) : 0),
+      events: () => current()?.events || [], incidents: () => current()?.incidents || []
     });
-    if (stage.canvas.parentElement !== slot) slot.appendChild(stage.canvas);
+    if (stage.element.parentElement !== slot) slot.appendChild(stage.element);
     stage.start();
   }
 
@@ -475,6 +490,8 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       return;
     }
     const action = event.target.closest("[data-action]")?.dataset.action;
+    const pause = event.target.closest("[data-pause]");
+    if (pause) return sendPause(pause.dataset.pause);
     if (action === "unwatch") return unwatch();
     if (action === "team") return openTeam();
     if (action === "pseudo") return profile.open();

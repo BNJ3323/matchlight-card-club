@@ -1399,7 +1399,16 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 
 /* Big chances (dots on a pitch) */
 .chance-slot { display: block; }
-.chance-canvas { display: block; width: 100%; max-width: 720px; height: auto; margin: 12px auto; aspect-ratio: 720 / 540; border: 1px solid var(--line-strong); background: #0c3a29; }
+/* The pitch only shows while something happens: its height and opacity follow the action (see chance-stage.js). */
+.chance-stage { display: block; width: 100%; max-width: 800px; height: 0; margin: 0 auto; overflow: hidden; opacity: 0; }
+.chance-stage[data-open="false"] { visibility: hidden; }
+.chance-canvas { display: block; width: 100%; height: auto; aspect-ratio: 800 / 520; border: 1px solid var(--line-strong); background: #0c3a29; }
+.match-pause { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 10px 0; }
+.match-pause.is-active { padding: 10px 14px; border: 1px solid var(--c2, #ffc94d); background: rgba(255, 201, 77, .1); }
+.match-pause.is-active p { margin: 0; }
+.match-pause button[disabled] { opacity: .5; cursor: default; }
+.league-event.is-yellow b, .league-event.is-red b { color: var(--c2, #ffc94d); }
+.league-event.is-red b { color: #ff5a68; }
 
 .discord-gate { max-width: 460px; }
 .discord-gate .primary-button { display: inline-flex; justify-content: center; text-decoration: none; }

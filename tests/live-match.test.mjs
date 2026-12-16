@@ -11,14 +11,14 @@ afterEach(async () => {
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const sql = readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8");
 const body = (name) => {
-  const start = sql.indexOf(`FUNCTION public.${name}(`);
+  const start = sql.lastIndexOf(`CREATE OR REPLACE FUNCTION public.${name}(`);
   assert.ok(start >= 0, `${name} exists`);
   return sql.slice(start, sql.indexOf("$function$;", sql.indexOf("$function$", start) + 10));
 };
 
-test("a match lasts 160 seconds: it is only played once the live window is over", () => {
+test("a match lasts 200 seconds of play, pauses excluded: it is only played once the live window is over", () => {
   const tick = body("matchlight_league_tick");
-  assert.equal((tick.match(/kickoff_at \+ interval '160 seconds' <= now\(\)/g) || []).length, 2);
+  assert.equal((tick.match(/matchlight_league_elapsed\(league_matches\) >= 200/g) || []).length, 2);
   assert.ok(!/status = 'locked' AND kickoff_at <= now\(\)/.test(tick));
   assert.match(tick, /matchlight_league_events\(v_match\.id, v_match\.home_lineup, v_match\.away_lineup\)/);
   assert.match(tick, /events = v_events/);
@@ -27,7 +27,8 @@ test("a match lasts 160 seconds: it is only played once the live window is over"
 test("the live view never reveals goals that have not been reached", () => {
   const live = body("matchlight_league_live");
   assert.match(live, /\(e ->> 'minute'\)::integer <= v_minute/);
-  assert.match(live, /m\.kickoff_at \+ interval '160 seconds'/);
+  assert.match(live, /matchlight_league_elapsed\(m\) < 200/);
+  assert.match(live, /'incidents'/);
   assert.ok(!live.includes("home_score"), "the live function does not read the final score");
 });
 

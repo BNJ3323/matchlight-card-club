@@ -1,58 +1,63 @@
-// Draws the big chances of a live match on a small canvas (dots on a pitch).
-import { CHANCE_SECONDS, GOAL_LAND, OUTCOME_LABELS, liveState, scene } from "./chances.js";
+// Draws the actions of a live match on a small canvas (dots on a full pitch). The pitch only shows while
+// something happens (an attack, a tackle, a card): it opens just before the action and folds away after it.
+import { ACTION_SECONDS, GOAL_LAND, INCIDENT_LABELS, OUTCOME_LABELS, liveState, scene } from "./chances.js";
 
-const W = 720;
-const H = 540;
-const PAD_TOP = 74; // room for the goal and its net
+const W = 800;
+const H = 520;
 const PAD = 22;
 const HOME = "#4f74ff";
 const AWAY = "#ff4fa3";
-const KEEPER = "#ffd23f";
+const GOLD = "#ffd23f";
 
 const px = (x) => PAD + x * (W - PAD * 2);
-const py = (y) => PAD_TOP + y * (H - PAD_TOP - PAD);
+const py = (y) => PAD + y * (H - PAD * 2);
 
 function drawPitch(ctx) {
   ctx.fillStyle = "#0c3a29";
   ctx.fillRect(0, 0, W, H);
-  for (let i = 0; i < 9; i += 1) {
+  const stripe = (W - PAD * 2) / 14;
+  for (let i = 0; i < 14; i += 1) {
     ctx.fillStyle = i % 2 ? "rgba(255,255,255,.035)" : "rgba(0,0,0,.05)";
-    ctx.fillRect(0, PAD_TOP + (i * (H - PAD_TOP)) / 9, W, (H - PAD_TOP) / 9);
+    ctx.fillRect(PAD + i * stripe, PAD, stripe, H - PAD * 2);
   }
-  ctx.strokeStyle = "rgba(255,255,255,.7)";
+  ctx.strokeStyle = "rgba(255,255,255,.75)";
   ctx.lineWidth = 2;
   ctx.strokeRect(px(0), py(0), px(1) - px(0), py(1) - py(0));
-  ctx.strokeRect(px(0.2), py(0), px(0.8) - px(0.2), py(0.34) - py(0));
-  ctx.strokeRect(px(0.36), py(0), px(0.64) - px(0.36), py(0.13) - py(0));
-  ctx.beginPath();
-  ctx.arc(px(0.5), py(0.34), 52, 0.2 * Math.PI, 0.8 * Math.PI);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(px(0.5), py(1), 66, Math.PI, 2 * Math.PI);
-  ctx.stroke();
-  // goal and net
-  ctx.fillStyle = "rgba(255,255,255,.08)";
-  ctx.fillRect(px(0.4), py(0) - 24, px(0.6) - px(0.4), 24);
-  ctx.strokeStyle = "rgba(255,255,255,.35)";
-  ctx.lineWidth = 1;
-  for (let x = px(0.4); x <= px(0.6); x += 8) { ctx.beginPath(); ctx.moveTo(x, py(0) - 24); ctx.lineTo(x, py(0)); ctx.stroke(); }
-  for (let y = py(0) - 24; y < py(0); y += 8) { ctx.beginPath(); ctx.moveTo(px(0.4), y); ctx.lineTo(px(0.6), y); ctx.stroke(); }
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(px(0.4), py(0) - 24, px(0.6) - px(0.4), 24);
+  ctx.beginPath(); ctx.moveTo(px(0.5), py(0)); ctx.lineTo(px(0.5), py(1)); ctx.stroke();
+  ctx.beginPath(); ctx.arc(px(0.5), py(0.5), 54, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(px(0.5), py(0.5), 3, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.fill();
+  for (const side of [0, 1]) {
+    const dir = side ? -1 : 1;
+    const edge = px(side);
+    ctx.strokeRect(side ? px(0.84) : px(0), py(0.22), px(0.16) - px(0), py(0.78) - py(0.22));
+    ctx.strokeRect(side ? px(0.945) : px(0), py(0.37), px(0.055) - px(0), py(0.63) - py(0.37));
+    ctx.beginPath(); ctx.arc(px(side ? 0.9 : 0.1), py(0.5), 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px(side ? 0.84 : 0.16), py(0.5), 52, side ? Math.PI * 0.62 : -Math.PI * 0.38, side ? Math.PI * 1.38 : Math.PI * 0.38); ctx.stroke();
+    // goal and net
+    ctx.fillStyle = "rgba(255,255,255,.08)";
+    ctx.fillRect(side ? edge : edge - 16, py(0.43), 16, py(0.57) - py(0.43));
+    ctx.strokeStyle = "rgba(255,255,255,.35)";
+    ctx.lineWidth = 1;
+    for (let y = py(0.43); y <= py(0.57); y += 7) { ctx.beginPath(); ctx.moveTo(edge, y); ctx.lineTo(edge + dir * 16, y); ctx.stroke(); }
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(side ? edge : edge - 16, py(0.43), 16, py(0.57) - py(0.43));
+    ctx.strokeStyle = "rgba(255,255,255,.75)";
+    ctx.lineWidth = 2;
+  }
 }
 
-function dot(ctx, point, color, radius = 12) {
+function dot(ctx, point, color, { radius = 10, keeper = false, ring = "rgba(255,255,255,.92)" } = {}) {
   ctx.beginPath();
   ctx.arc(px(point.x), py(point.y), radius, 0, Math.PI * 2);
   ctx.fillStyle = color;
   ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "rgba(255,255,255,.92)";
+  ctx.lineWidth = keeper ? 3 : 2.5;
+  ctx.strokeStyle = keeper ? GOLD : ring;
   ctx.stroke();
 }
 
-function ball(ctx, point, alpha = 1, radius = 7) {
+function ball(ctx, point, alpha = 1, radius = 6.5) {
   ctx.globalAlpha = alpha;
   ctx.beginPath();
   ctx.arc(px(point.x), py(point.y), radius, 0, Math.PI * 2);
@@ -68,94 +73,162 @@ function text(ctx, value, x, y, size, color = "#fff", align = "center") {
   ctx.font = `800 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
   ctx.textAlign = align;
   ctx.lineWidth = 5;
-  ctx.strokeStyle = "rgba(0,0,0,.65)";
+  ctx.strokeStyle = "rgba(0,0,0,.7)";
+  ctx.lineJoin = "round";
   ctx.strokeText(value, x, y);
   ctx.fillStyle = color;
   ctx.fillText(value, x, y);
 }
 
-// A calm defensive shape between the big chances.
-function idleScene(elapsed) {
-  const sway = Math.sin(elapsed * 1.3) * 0.015;
-  const line = (xs, y, color) => xs.map((x, i) => ({ x: x + sway * (i % 2 ? 1 : -1), y }));
-  return {
-    attackers: [...line([0.3, 0.7], 0.62), ...line([0.2, 0.5, 0.8], 0.78)],
-    defenders: line([0.22, 0.38, 0.5, 0.62, 0.78], 0.24),
-    keeper: { x: 0.5 + sway, y: 0.045 },
-    ball: { x: 0.5 + sway * 2, y: 0.6 }
-  };
+// A ring that pulses around the player who makes the play (a defender, a goalkeeper, a booked player).
+function halo(ctx, point, time, color = GOLD) {
+  const pulse = 1 + Math.sin(time * 9) * 0.12;
+  ctx.beginPath();
+  ctx.arc(px(point.x), py(point.y), 19 * pulse, 0, Math.PI * 2);
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = 0.9;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
 }
 
 export function createChanceStage() {
+  const element = document.createElement("div");
+  element.className = "chance-stage";
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   canvas.className = "chance-canvas";
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", "Simulation des grosses occasions du match");
+  canvas.setAttribute("aria-label", "Actions du match sur le terrain");
+  element.appendChild(canvas);
   const ctx = canvas.getContext("2d");
   let info = null;
   let raf = 0;
   let last = 0;
+  let presence = 0;
+  let shown = null; // the action still on the pitch while it folds away: { chance, progress }
 
-  function draw() {
-    if (!info) return;
-    const elapsed = (info.now() - Date.parse(info.kickoffAt)) / 1000;
-    const state = liveState(info.seed, info.events(), Math.max(0, elapsed));
-    const active = state.active;
+  function setPresence(next) {
+    presence = next;
+    const height = (element.clientWidth * H) / W;
+    element.style.height = `${Math.round(presence * height)}px`;
+    element.style.opacity = String(Math.min(1, presence * 1.4));
+    element.style.marginBlock = `${(presence * 12).toFixed(1)}px`;
+    element.dataset.open = presence > 0.02 ? "true" : "false";
+  }
+
+  function drawAction(chance, progress, time) {
+    const view = scene(chance, progress);
+    const attackColor = view.attackingSide === "home" ? HOME : AWAY;
+    const defendColor = view.attackingSide === "home" ? AWAY : HOME;
     drawPitch(ctx);
-    const view = active ? scene(active.chance, active.progress) : idleScene(elapsed);
-    const attacking = active ? active.chance.side : null;
-    const colorFor = (isAttacker) => {
-      const home = attacking ? (attacking === "home") === isAttacker : isAttacker;
-      return home ? HOME : AWAY;
-    };
-    view.defenders.forEach((p) => dot(ctx, p, colorFor(false)));
-    view.attackers.forEach((p) => dot(ctx, p, colorFor(true)));
-    dot(ctx, view.keeper, KEEPER, 10);
-    if (active) {
-      const p = active.progress;
-      for (let i = 3; i >= 1; i -= 1) {
-        const before = scene(active.chance, Math.max(0, p - i * 0.025)).ball;
-        ball(ctx, before, 0.14 * (4 - i), 4 + (3 - i));
+    view.defenders.forEach((p, i) => dot(ctx, p, defendColor, { keeper: i === 0 }));
+    view.attackers.forEach((p, i) => dot(ctx, p, attackColor, { keeper: i === 0 }));
+    const team = view.attackingSide === "home" ? info.homeName : info.awayName;
+    const label = (value, color, size = 24) => text(ctx, value, W / 2, 40, size, color);
+
+    if (chance.kind === "incident") {
+      const player = view.attackers[view.highlight.index];
+      halo(ctx, player, time, chance.outcome === "red" ? "#ff4d5e" : GOLD);
+      dot(ctx, view.referee, "#111", { radius: 7, ring: GOLD });
+      ball(ctx, view.ball, 0.9, 5);
+      const rise = view.rise;
+      const cx = px(player.x);
+      const cy = py(player.y) - 38 - rise * 14;
+      if (chance.outcome === "injury") {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(cx - 14, cy - 14, 28, 28);
+        ctx.fillStyle = "#e11d2e";
+        ctx.fillRect(cx - 4, cy - 11, 8, 22);
+        ctx.fillRect(cx - 11, cy - 4, 22, 8);
+      } else {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.12 + rise * 0.12);
+        ctx.fillStyle = chance.outcome === "red" ? "#e11d2e" : GOLD;
+        ctx.fillRect(-11, -16, 22, 32);
+        ctx.restore();
       }
-      ball(ctx, view.ball);
-      const name = active.chance.name;
-      if (name && p > 0.5) text(ctx, name, px(view.attackers[1].x), py(view.attackers[1].y) + 30, 15);
-      const team = active.chance.side === "home" ? info.homeName : info.awayName;
-      if (p < 0.62) {
-        text(ctx, "GROSSE OCCASION", W / 2, 30, 20, "#ffd23f");
-        text(ctx, team, W / 2, H - 14, 17);
-      } else if (p >= GOAL_LAND) {
-        const out = active.chance.outcome;
-        const pulse = 1 + Math.sin((p - GOAL_LAND) * 40) * 0.04;
-        if (out === "goal") {
-          ctx.fillStyle = `rgba(255,255,255,${0.22 * (1 - (p - GOAL_LAND) / (1 - GOAL_LAND))})`;
-          ctx.fillRect(0, 0, W, H);
-        }
-        text(ctx, OUTCOME_LABELS[out], W / 2, 34, Math.round((out === "goal" ? 34 : 24) * pulse), out === "goal" ? "#ffd23f" : "#fff");
-        text(ctx, team, W / 2, H - 14, 17);
-      }
-    } else {
-      ball(ctx, view.ball);
-      text(ctx, state.over ? "Fin du match" : `${state.minute}’ · le jeu continue`, W / 2, 30, 17, "rgba(255,255,255,.8)");
+      const title = chance.outcome === "red" && chance.second ? "DEUXIÈME JAUNE : EXPULSÉ" : INCIDENT_LABELS[chance.outcome];
+      label(title, chance.outcome === "red" ? "#ff6b78" : GOLD, 26);
+      text(ctx, chance.name || "", W / 2, 72, 19);
+      if (chance.outcome === "injury" && chance.sub && progress > 0.55) text(ctx, `Remplacé par ${chance.sub.name}`, W / 2, H - 38, 17, "#9fefff");
+      text(ctx, team, W / 2, H - 14, 17);
+      return;
     }
+
+    const attacker = view.attackers[view.shooter];
+    if (view.highlight?.show) {
+      const target = view.highlight.team === "def" ? view.defenders[view.highlight.index] : view.attackers[view.highlight.index];
+      halo(ctx, target, time, "#7ee0ff");
+      text(ctx, view.highlight.label, px(target.x), py(target.y) - 28, 15, "#7ee0ff");
+    }
+    for (let i = 3; i >= 1; i -= 1) ball(ctx, scene(chance, Math.max(0, progress - i * 0.025)).ball, 0.14 * (4 - i), 3.5 + (3 - i));
+    ball(ctx, view.ball);
+    if (chance.name && progress > 0.5) text(ctx, chance.name, px(attacker.x), py(attacker.y) + 30, 15);
+    const outcomeLabel = OUTCOME_LABELS[chance.outcome];
+    if (chance.kind === "defense") {
+      if (progress < 0.55) label("ACTION DÉFENSIVE", "#7ee0ff", 22);
+      else label(outcomeLabel, "#7ee0ff", 24);
+      text(ctx, team, W / 2, H - 14, 17);
+    } else if (progress < 0.62) {
+      const head = { penalty: "PENALTY", freekick: "COUP FRANC", corner: "CORNER", counter: "CONTRE-ATTAQUE", cross: "CENTRE", long: "FRAPPE DE LOIN" }[chance.style] || "GROSSE OCCASION";
+      label(head, GOLD, 22);
+      text(ctx, team, W / 2, H - 14, 17);
+    } else if (progress >= GOAL_LAND || chance.outcome === "saved") {
+      const pulse = 1 + Math.sin((progress - GOAL_LAND) * 40) * 0.04;
+      if (chance.outcome === "goal") {
+        ctx.fillStyle = `rgba(255,255,255,${0.22 * Math.max(0, 1 - Math.max(0, progress - GOAL_LAND) / (1 - GOAL_LAND))})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      if (progress >= GOAL_LAND - 0.02) label(outcomeLabel, chance.outcome === "goal" ? GOLD : "#fff", Math.round((chance.outcome === "goal" ? 36 : 24) * pulse));
+      text(ctx, team, W / 2, H - 14, 17);
+    } else {
+      text(ctx, team, W / 2, H - 14, 17);
+    }
+  }
+
+  let lastTime = 0;
+  function draw(time = performance.now()) {
+    if (!info) return;
+    const dt = Math.min(0.1, Math.max(0, (time - lastTime) / 1000));
+    lastTime = time;
+    const state = liveState(info.seed, info.events(), info.elapsed(), info.incidents?.() || []);
+    let target = null;
+    let progress = 0;
+    if (state.active) {
+      target = state.active.chance;
+      progress = state.active.progress;
+    } else if (state.upcoming && state.upcoming.in < 0.7) {
+      target = state.upcoming.chance;
+    } else if (state.recent && state.recent.since < 0.9) {
+      target = state.recent.chance;
+      progress = 0.999;
+    }
+    if (target) shown = { chance: target, progress };
+    const goal = target ? 1 : 0;
+    const step = dt / 0.35;
+    setPresence(Math.min(1, Math.max(0, presence + (goal > presence ? step : -step))));
+    if (presence <= 0.02) { shown = null; return; }
+    if (shown) drawAction(shown.chance, shown.progress, time / 1000);
   }
 
   function frame(time) {
     raf = requestAnimationFrame(frame);
     if (time - last < 33) return; // ~30 images per second is plenty
     last = time;
-    draw();
+    draw(time);
   }
 
   return {
     canvas,
-    // info: { seed, kickoffAt, homeName, awayName, now(), events() }
+    element,
+    // info: { seed, homeName, awayName, elapsed(), events(), incidents() }
     setMatch(next) { info = next; },
     start() { if (!raf) raf = requestAnimationFrame(frame); },
-    stop() { cancelAnimationFrame(raf); raf = 0; },
+    stop() { cancelAnimationFrame(raf); raf = 0; setPresence(0); shown = null; },
     draw
   };
 }
-export { CHANCE_SECONDS };
+export { ACTION_SECONDS as CHANCE_SECONDS };

@@ -2,7 +2,8 @@
 // pending requests to accept or decline. The rules and limits live in the database.
 import { createChanceStage } from "./chance-stage.js";
 import { positionLabel } from "./positions.js";
-import { liveState } from "./chances.js";
+import { liveState, matchElapsed } from "./chances.js";
+import { eventsMarkup as factsMarkup, pauseMarkup } from "./match-ui.js";
 
 const BADGE_REFRESH_MS = 60_000;
 
@@ -160,31 +161,31 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     if (!match) return;
     const playing = match.status === "playing";
     const seed = `friendly:${match.id}:${match.homeName}:${match.awayName}`;
-    const clock = playing ? liveState(seed, match.events, Math.max(0, (now() - Date.parse(match.kickoffAt)) / 1000)) : null;
+    const clock = playing ? liveState(seed, match.events, matchElapsed(match, now()), match.incidents || []) : null;
     const minute = clock ? clock.minute : 90;
     const shown = clock ? clock.goals : match.events;
     const goals = (side) => shown.filter((goal) => goal.side === side).length;
     const over = !playing || clock.over;
-    const events = shown.length ? `<ol class="league-events" aria-label="Buts du match">${shown.map((goal) => `
-      <li class="league-event is-${esc(goal.side)}"><b>${goal.minute}’</b><span>⚽ ${esc(goal.name)}</span><small>${esc(goal.side === "home" ? match.homeName : match.awayName)}</small></li>`).join("")}</ol>`
-      : `<p class="league-copy">Aucun but pour l’instant.</p>`;
+    const events = factsMarkup(shown, clock ? clock.incidents : match.incidents || [], match.homeName, match.awayName)
+      || `<p class="league-copy">Aucun but pour l’instant.</p>`;
     friendlyBody.innerHTML = `<article class="league-card league-live" aria-live="polite">
       <p class="league-kicker">${over ? "MATCH AMICAL · FIN DU MATCH" : `<span class="live-dot"></span> MATCH AMICAL · EN DIRECT`}</p>
       <p class="league-scoreline league-live-score"><span>${esc(match.homeName)}</span><strong>${goals("home")} - ${goals("away")}</strong><span>${esc(match.awayName)}</span></p>
       <p class="league-live-clock"><b>${over ? "90’" : `${minute}’`}</b></p>
       <div class="league-live-bar" role="progressbar" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${minute}"><i style="width:${(minute / 90) * 100}%"></i></div>
       <div class="chance-slot" data-chance-slot></div>
+      ${over ? "" : pauseMarkup(match, now(), { canPause: true, iAmHome: match.iAmChallenger })}
       ${events}
     </article>
     <div class="friendly-lineups">${lineupList(match.home)}${lineupList(match.away)}</div>`;
     const slot = friendlyBody.querySelector("[data-chance-slot]");
     if (playing && slot) {
       stage.setMatch({
-        seed,
-        kickoffAt: match.kickoffAt, homeName: match.homeName, awayName: match.awayName,
-        now, events: () => match?.events || []
+        seed, homeName: match.homeName, awayName: match.awayName,
+        elapsed: () => (match ? matchElapsed(match, now()) : 0),
+        events: () => match?.events || [], incidents: () => match?.incidents || []
       });
-      slot.appendChild(stage.canvas);
+      slot.appendChild(stage.element);
       stage.start();
     } else {
       stage.stop();
@@ -198,7 +199,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     try {
       const result = await requestJson(`/api/friendly/${match.id}`);
       clockOffset = Date.parse(result.now) - Date.now();
-      match = result;
+      match = { ...result, receivedAt: now() };
       if (result.status !== "playing") {
         clearInterval(matchTimer);
         clearInterval(matchPoll);
@@ -221,6 +222,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       return setToast(error.message, true);
     }
     clockOffset = Date.parse(match.now) - Date.now();
+    match = { ...match, receivedAt: now() };
     renderMatch();
     if (!friendly.open) friendly.showModal();
     if (match.status === "playing") {
@@ -229,7 +231,16 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     }
   }
 
-  friendly.addEventListener("click", (event) => {
+  friendly.addEventListener("click", async (event) => {
+    const pause = event.target.closest("[data-pause]");
+    if (pause && match) {
+      try {
+        await requestJson("/api/match/pause", { method: "POST", body: JSON.stringify({ kind: "friendly", id: match.id, action: pause.dataset.pause }) });
+      } catch (error) {
+        setToast(error.message, true);
+      }
+      return pollMatch();
+    }
     if (event.target === friendly || event.target.closest("[data-close]")) friendly.close();
   });
   friendly.addEventListener("close", stopMatch);

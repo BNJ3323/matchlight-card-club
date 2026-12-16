@@ -259,6 +259,16 @@ export function createSupabaseApiHandler({
     if (request.method === "GET" && watchRoute) {
       return sendJson(response, 200, await rpc("matchlight_league_watch", { p_match_id: Number(watchRoute[1]) }, { accessToken }));
     }
+    if (request.method === "POST" && url.pathname === "/api/match/pause") {
+      const payload = await readJson(request);
+      const kind = payload?.kind;
+      const action = payload?.action;
+      const id = Number(payload?.id);
+      if (!["league", "friendly"].includes(kind) || !["pause", "resume"].includes(action) || !Number.isSafeInteger(id) || id < 1) {
+        throw Object.assign(new Error("Demande invalide."), { status: 400 });
+      }
+      return sendJson(response, 200, await rpc("matchlight_match_pause", { p_kind: kind, p_id: id, p_action: action }, { accessToken }));
+    }
     if (request.method === "GET" && url.pathname === "/api/league/live") {
       return sendJson(response, 200, await rpc("matchlight_league_live", {}, { accessToken }));
     }
@@ -550,7 +560,7 @@ export function createSupabaseApiHandler({
       return handleTeams(request, response, url, accessToken);
     }
 
-    if (url.pathname === "/api/league" || url.pathname.startsWith("/api/league/")) {
+    if (url.pathname === "/api/league" || url.pathname.startsWith("/api/league/") || url.pathname === "/api/match/pause") {
       return handleLeague(request, response, url, accessToken);
     }
 

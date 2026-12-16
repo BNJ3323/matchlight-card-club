@@ -1109,7 +1109,7 @@ BEGIN
   IF NOT (
     (SELECT count(*) >= 20 FROM public.league_queue)
     OR EXISTS (SELECT 1 FROM public.league_matches WHERE status = 'scheduled' AND lock_at <= now())
-    OR EXISTS (SELECT 1 FROM public.league_matches WHERE status = 'locked' AND kickoff_at + interval '160 seconds' <= now())
+    OR EXISTS (SELECT 1 FROM public.league_matches WHERE status = 'locked' AND public.matchlight_league_elapsed(league_matches) >= 200)
     OR EXISTS (
       SELECT 1 FROM public.leagues AS l
       WHERE l.status = 'active'
@@ -1171,7 +1171,7 @@ BEGIN
   -- 3. Play the matches whose kick-off has passed, from the frozen teams.
   FOR v_match IN
     SELECT * FROM public.league_matches
-    WHERE status = 'locked' AND kickoff_at + interval '160 seconds' <= now()
+    WHERE status = 'locked' AND public.matchlight_league_elapsed(league_matches) >= 200
     ORDER BY kickoff_at, id FOR UPDATE
   LOOP
     v_home_ok := coalesce((v_match.home_lineup ->> 'complete')::boolean, false);
@@ -2543,67 +2543,7 @@ AS $function$
   SELECT (hashtextextended(p_seed, 0) & 9007199254740991)::double precision / 9007199254740992.0;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.matchlight_league_events(p_id bigint, p_home jsonb, p_away jsonb)
-RETURNS jsonb
-LANGUAGE plpgsql
-IMMUTABLE
-SET search_path = pg_catalog, public
-AS $function$
-DECLARE
-  v_diff double precision;
-  v_side text;
-  v_lineup jsonb;
-  v_lambda double precision;
-  v_goals integer;
-  v_product double precision;
-  v_events jsonb := '[]'::jsonb;
-  v_i integer;
-  v_minute integer;
-  v_total double precision;
-  v_roll double precision;
-  v_card jsonb;
-  v_chosen jsonb;
-  v_weight double precision;
-BEGIN
-  v_diff := least(25, greatest(-25,
-    (p_home ->> 'strength')::double precision - (p_away ->> 'strength')::double precision));
-  FOREACH v_side IN ARRAY ARRAY['home', 'away'] LOOP
-    v_lineup := CASE WHEN v_side = 'home' THEN p_home -> 'starters' ELSE p_away -> 'starters' END;
-    v_lambda := CASE WHEN v_side = 'home' THEN 1.4 * 1.08 * exp(0.05 * v_diff) ELSE 1.4 * exp(-0.05 * v_diff) END;
-    v_goals := 0;
-    v_product := public.matchlight_league_u(p_id || ':' || v_side || ':p0');
-    WHILE v_product > exp(-v_lambda) AND v_goals < 9 LOOP
-      v_goals := v_goals + 1;
-      v_product := v_product * public.matchlight_league_u(p_id || ':' || v_side || ':p' || v_goals);
-    END LOOP;
-    FOR v_i IN 1..v_goals LOOP
-      v_minute := 1 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':m' || v_i) * 90)::integer;
-      -- Scorer: strikers score most, then midfielders, then defenders; better players score more.
-      v_total := 0;
-      FOR v_card IN SELECT * FROM jsonb_array_elements(v_lineup) LOOP
-        v_total := v_total + CASE WHEN v_card ->> 'position' IN ('FW','ST','LW','RW') THEN 6.0 WHEN v_card ->> 'position' IN ('MF','CAM','CM','CDM','LM','RM') THEN 2.5 WHEN v_card ->> 'position' IN ('DF','CB','LB','RB') THEN 1.0 ELSE 0.02 END
-          * power((v_card ->> 'rating')::double precision / 80.0, 3);
-      END LOOP;
-      v_roll := public.matchlight_league_u(p_id || ':' || v_side || ':s' || v_i) * v_total;
-      v_chosen := NULL;
-      FOR v_card IN SELECT * FROM jsonb_array_elements(v_lineup) LOOP
-        v_weight := CASE WHEN v_card ->> 'position' IN ('FW','ST','LW','RW') THEN 6.0 WHEN v_card ->> 'position' IN ('MF','CAM','CM','CDM','LM','RM') THEN 2.5 WHEN v_card ->> 'position' IN ('DF','CB','LB','RB') THEN 1.0 ELSE 0.02 END
-          * power((v_card ->> 'rating')::double precision / 80.0, 3);
-        v_chosen := v_card;
-        v_roll := v_roll - v_weight;
-        EXIT WHEN v_roll <= 0;
-      END LOOP;
-      v_events := v_events || jsonb_build_array(jsonb_build_object(
-        'minute', v_minute, 'side', v_side, 'cardId', v_chosen ->> 'id',
-        'playerId', v_chosen ->> 'playerId', 'name', v_chosen ->> 'name', 'position', v_chosen ->> 'position'));
-    END LOOP;
-  END LOOP;
-  RETURN coalesce((
-    SELECT jsonb_agg(e ORDER BY (e ->> 'minute')::integer, e ->> 'side') FROM jsonb_array_elements(v_events) AS e
-  ), '[]'::jsonb);
-END;
-$function$;
-
+-- (matchlight_league_events is defined further down, with the cards and injuries.)
 -- My match while it is being played: the clock, the goals reached so far and the other scores.
 CREATE OR REPLACE FUNCTION public.matchlight_league_live()
 RETURNS jsonb
@@ -2623,14 +2563,14 @@ BEGIN
   PERFORM public.matchlight_league_tick();
   SELECT m.* INTO v_match
   FROM public.league_matches AS m
-  WHERE m.status = 'locked' AND m.kickoff_at <= now() AND now() < m.kickoff_at + interval '160 seconds'
+  WHERE m.status = 'locked' AND m.kickoff_at <= now() AND public.matchlight_league_elapsed(m) < 200
     AND (m.home_id = v_user_id OR m.away_id = v_user_id)
     AND coalesce((m.home_lineup ->> 'complete')::boolean, false) AND coalesce((m.away_lineup ->> 'complete')::boolean, false)
   LIMIT 1;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('now', now(), 'live', false);
   END IF;
-  v_elapsed := extract(epoch FROM now() - v_match.kickoff_at);
+  v_elapsed := public.matchlight_league_elapsed(v_match);
   v_minute := least(90, floor(v_elapsed)::integer);
   v_events := coalesce((
     SELECT jsonb_agg(e) FROM jsonb_array_elements(public.matchlight_league_events(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS e
@@ -2654,7 +2594,7 @@ BEGIN
     'iAmHome', v_match.home_id = v_user_id,
     'homeName', (SELECT name FROM public.accounts WHERE id = v_match.home_id),
     'awayName', (SELECT name FROM public.accounts WHERE id = v_match.away_id),
-    'events', v_events, 'others', v_others
+    'events', v_events, 'incidents', coalesce((SELECT jsonb_agg(i) FROM jsonb_array_elements(public.matchlight_league_incidents(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS i WHERE (i ->> 'minute')::integer <= v_minute), '[]'::jsonb), 'pause', public.matchlight_pause_info(v_match.home_pause_start, v_match.home_pause_end, v_match.away_pause_start, v_match.away_pause_end), 'others', v_others
   );
 END;
 $function$;
@@ -2920,7 +2860,7 @@ BEGIN
     SET status = 'played',
         challenger_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'home'),
         opponent_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'away')
-    WHERE m.status = 'playing' AND m.kickoff_at + interval '160 seconds' <= now()
+    WHERE m.status = 'playing' AND public.matchlight_friendly_elapsed(m) >= 200
     RETURNING m.challenger_id, m.opponent_id
   ), paid AS (
     SELECT player_id, count(*) * 50 AS reward
@@ -2954,7 +2894,7 @@ BEGIN
     RAISE EXCEPTION 'Match introuvable.' USING ERRCODE = 'P0001';
   END IF;
   IF v_match.status <> 'pending' THEN
-    v_elapsed := extract(epoch FROM now() - v_match.kickoff_at);
+    v_elapsed := public.matchlight_friendly_elapsed(v_match);
     v_minute := CASE WHEN v_match.status = 'played' THEN 90 ELSE least(90, greatest(0, floor(v_elapsed)::integer)) END;
     v_events := coalesce((
       SELECT jsonb_agg(e) FROM jsonb_array_elements(v_match.events) AS e WHERE (e ->> 'minute')::integer <= v_minute
@@ -2968,7 +2908,7 @@ BEGIN
     'awayName', (SELECT name FROM public.accounts WHERE id = v_match.opponent_id),
     'homeGoals', (SELECT count(*) FROM jsonb_array_elements(v_events) AS e WHERE e ->> 'side' = 'home'),
     'awayGoals', (SELECT count(*) FROM jsonb_array_elements(v_events) AS e WHERE e ->> 'side' = 'away'),
-    'events', v_events,
+    'events', v_events, 'incidents', coalesce((SELECT jsonb_agg(i) FROM jsonb_array_elements(coalesce(v_match.incidents, '[]'::jsonb)) AS i WHERE (i ->> 'minute')::integer <= coalesce(v_minute, 0)), '[]'::jsonb), 'pause', public.matchlight_pause_info(v_match.home_pause_start, v_match.home_pause_end, v_match.away_pause_start, v_match.away_pause_end), 'elapsed', v_elapsed,
     'home', v_match.challenger_lineup, 'away', v_match.opponent_lineup
   );
 END;
@@ -3114,7 +3054,8 @@ BEGIN
   END IF;
   UPDATE public.friendly_matches
   SET status = 'playing', kickoff_at = now(), challenger_lineup = v_home, opponent_lineup = v_away,
-      events = public.matchlight_league_events(v_match.id, v_home, v_away)
+      events = public.matchlight_league_events(v_match.id, v_home, v_away),
+      incidents = public.matchlight_league_incidents(v_match.id, v_home, v_away)
   WHERE id = v_match.id;
   RETURN public.matchlight_friendly_get(v_match.id);
 END;
@@ -3717,7 +3658,7 @@ BEGIN
       'homeScore', CASE WHEN m.status = 'played' THEN m.home_score END,
       'awayScore', CASE WHEN m.status = 'played' THEN m.away_score END,
       'forfeit', m.forfeit,
-      'live', m.status = 'locked' AND m.kickoff_at <= now() AND now() < m.kickoff_at + interval '160 seconds',
+      'live', m.status = 'locked' AND m.kickoff_at <= now() AND public.matchlight_league_elapsed(m) < 200,
       'mine', m.home_id = v_user_id OR m.away_id = v_user_id,
       'iAmHome', m.home_id = v_user_id
     ) ORDER BY m.kickoff_at, m.id)) AS round_json
@@ -3754,7 +3695,7 @@ BEGIN
     FROM public.league_matches AS m
     JOIN public.accounts AS h ON h.id = m.home_id
     JOIN public.accounts AS a ON a.id = m.away_id
-    WHERE m.status = 'locked' AND m.kickoff_at <= now() AND now() < m.kickoff_at + interval '160 seconds'
+    WHERE m.status = 'locked' AND m.kickoff_at <= now() AND public.matchlight_league_elapsed(m) < 200
       AND coalesce((m.home_lineup ->> 'complete')::boolean, false) AND coalesce((m.away_lineup ->> 'complete')::boolean, false)
       AND m.league_id IN (SELECT league_id FROM public.league_members WHERE account_id = v_user_id)
   ), '[]'::jsonb));
@@ -3778,13 +3719,13 @@ BEGIN
   PERFORM public.matchlight_league_tick();
   SELECT m.* INTO v_match
   FROM public.league_matches AS m
-  WHERE m.id = p_match_id AND m.status = 'locked' AND m.kickoff_at <= now() AND now() < m.kickoff_at + interval '160 seconds'
+  WHERE m.id = p_match_id AND m.status = 'locked' AND m.kickoff_at <= now() AND public.matchlight_league_elapsed(m) < 200
     AND coalesce((m.home_lineup ->> 'complete')::boolean, false) AND coalesce((m.away_lineup ->> 'complete')::boolean, false)
     AND m.league_id IN (SELECT league_id FROM public.league_members WHERE account_id = v_user_id);
   IF NOT FOUND THEN
     RETURN jsonb_build_object('now', now(), 'live', false);
   END IF;
-  v_elapsed := extract(epoch FROM now() - v_match.kickoff_at);
+  v_elapsed := public.matchlight_league_elapsed(v_match);
   v_minute := least(90, floor(v_elapsed)::integer);
   v_events := coalesce((
     SELECT jsonb_agg(e) FROM jsonb_array_elements(public.matchlight_league_events(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS e
@@ -3796,7 +3737,7 @@ BEGIN
     'iAmHome', v_match.home_id = v_user_id,
     'homeName', (SELECT name FROM public.accounts WHERE id = v_match.home_id),
     'awayName', (SELECT name FROM public.accounts WHERE id = v_match.away_id),
-    'events', v_events, 'others', '[]'::jsonb
+    'events', v_events, 'incidents', coalesce((SELECT jsonb_agg(i) FROM jsonb_array_elements(public.matchlight_league_incidents(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS i WHERE (i ->> 'minute')::integer <= v_minute), '[]'::jsonb), 'pause', public.matchlight_pause_info(v_match.home_pause_start, v_match.home_pause_end, v_match.away_pause_start, v_match.away_pause_end), 'others', '[]'::jsonb
   );
 END;
 $function$;
@@ -4128,3 +4069,310 @@ ALTER TABLE public.lineup_teams ADD CONSTRAINT lineup_teams_formation_check CHEC
 -- (same position for every season of a player); scorer weights above accept both vocabularies.
 UPDATE public.cards SET position = CASE position WHEN 'DF' THEN 'CB' WHEN 'MF' THEN 'CM' WHEN 'FW' THEN 'ST' ELSE position END
  WHERE position IN ('DF','MF','FW');
+
+-- Live matches: cards, injuries and pauses ---------------------------------------------------
+-- Incidents (yellow and red cards, injuries with a substitute) are drawn from the match id, like the
+-- goals, so both players and every spectator see the same ones. A red card weakens the team for the
+-- rest of the match; a sent-off or injured player can no longer score and a substitute takes his place.
+-- Each player may pause the match once, for 30 seconds at most: the clock stops for everybody and the
+-- end of the match moves back by as many seconds. A match lasts 200 seconds of real time at most.
+ALTER TABLE public.league_matches
+  ADD COLUMN IF NOT EXISTS home_pause_start timestamptz, ADD COLUMN IF NOT EXISTS home_pause_end timestamptz,
+  ADD COLUMN IF NOT EXISTS away_pause_start timestamptz, ADD COLUMN IF NOT EXISTS away_pause_end timestamptz;
+ALTER TABLE public.friendly_matches
+  ADD COLUMN IF NOT EXISTS incidents jsonb,
+  ADD COLUMN IF NOT EXISTS home_pause_start timestamptz, ADD COLUMN IF NOT EXISTS home_pause_end timestamptz,
+  ADD COLUMN IF NOT EXISTS away_pause_start timestamptz, ADD COLUMN IF NOT EXISTS away_pause_end timestamptz;
+
+CREATE OR REPLACE FUNCTION public.matchlight_pause_seconds(p_hs timestamptz, p_he timestamptz, p_as timestamptz, p_ae timestamptz)
+RETURNS double precision
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog
+AS $function$
+  SELECT coalesce(greatest(0, extract(epoch FROM least(now(), p_he) - p_hs)), 0)::double precision
+       + coalesce(greatest(0, extract(epoch FROM least(now(), p_ae) - p_as)), 0)::double precision;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_league_elapsed(m public.league_matches)
+RETURNS double precision
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT extract(epoch FROM now() - m.kickoff_at)::double precision
+       - public.matchlight_pause_seconds(m.home_pause_start, m.home_pause_end, m.away_pause_start, m.away_pause_end);
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_friendly_elapsed(m public.friendly_matches)
+RETURNS double precision
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT extract(epoch FROM now() - m.kickoff_at)::double precision
+       - public.matchlight_pause_seconds(m.home_pause_start, m.home_pause_end, m.away_pause_start, m.away_pause_end);
+$function$;
+
+-- Who is paused right now, until when, and who has already used the pause.
+CREATE OR REPLACE FUNCTION public.matchlight_pause_info(p_hs timestamptz, p_he timestamptz, p_as timestamptz, p_ae timestamptz)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog
+AS $function$
+  SELECT jsonb_build_object(
+    'active', coalesce(p_he > now() AND p_hs <= now(), false) OR coalesce(p_ae > now() AND p_as <= now(), false),
+    'by', CASE WHEN coalesce(p_he > now() AND p_hs <= now(), false) THEN 'home'
+               WHEN coalesce(p_ae > now() AND p_as <= now(), false) THEN 'away' END,
+    'endsAt', CASE WHEN coalesce(p_he > now() AND p_hs <= now(), false) THEN p_he
+                   WHEN coalesce(p_ae > now() AND p_as <= now(), false) THEN p_ae END,
+    'homeUsed', p_hs IS NOT NULL, 'awayUsed', p_as IS NOT NULL
+  );
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_league_incidents(p_id bigint, p_home jsonb, p_away jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_side text;
+  v_lineup jsonb;
+  v_bench jsonb;
+  v_order jsonb;
+  v_sub jsonb;
+  v_out jsonb := '[]'::jsonb;
+  v_ny integer;
+  v_i integer;
+  v_prod double precision;
+  v_card jsonb;
+  v_min integer;
+  v_min2 integer;
+BEGIN
+  FOREACH v_side IN ARRAY ARRAY['home', 'away'] LOOP
+    v_lineup := CASE WHEN v_side = 'home' THEN p_home -> 'starters' ELSE p_away -> 'starters' END;
+    v_bench := CASE WHEN v_side = 'home' THEN p_home -> 'bench' ELSE p_away -> 'bench' END;
+    -- Outfield players in a fixed pseudo-random order: each incident goes to a different player.
+    SELECT coalesce(jsonb_agg(c ORDER BY public.matchlight_league_u(p_id || ':' || v_side || ':o:' || (c ->> 'id'))), '[]'::jsonb)
+    INTO v_order
+    FROM jsonb_array_elements(v_lineup) AS c
+    WHERE jsonb_typeof(c) = 'object' AND c ->> 'position' <> 'GK';
+    IF jsonb_array_length(v_order) < 6 THEN CONTINUE; END IF;
+
+    -- Yellow cards: 0 to 4 per team; the first player booked may get a second one (red).
+    v_ny := 0;
+    v_prod := public.matchlight_league_u(p_id || ':' || v_side || ':y0');
+    WHILE v_prod > exp(-1.7) AND v_ny < 4 LOOP
+      v_ny := v_ny + 1;
+      v_prod := v_prod * public.matchlight_league_u(p_id || ':' || v_side || ':y' || v_ny);
+    END LOOP;
+    FOR v_i IN 1..v_ny LOOP
+      v_card := v_order -> (v_i - 1);
+      v_min := 4 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':ym' || v_i) * 84)::integer;
+      v_out := v_out || jsonb_build_array(jsonb_build_object('minute', v_min, 'side', v_side, 'type', 'yellow',
+        'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position'));
+      IF v_i = 1 AND public.matchlight_league_u(p_id || ':' || v_side || ':second') < 0.10 THEN
+        v_min2 := least(89, v_min + 1 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':second-m') * (89 - v_min))::integer);
+        IF v_min2 > v_min THEN
+          v_out := v_out || jsonb_build_array(
+            jsonb_build_object('minute', v_min2, 'side', v_side, 'type', 'yellow',
+              'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position', 'second', true),
+            jsonb_build_object('minute', v_min2, 'side', v_side, 'type', 'red',
+              'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position', 'second', true));
+        END IF;
+      END IF;
+    END LOOP;
+
+    -- A straight red card is rare.
+    IF public.matchlight_league_u(p_id || ':' || v_side || ':red') < 0.04 THEN
+      v_card := v_order -> v_ny;
+      v_min := 15 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':red-m') * 74)::integer;
+      v_out := v_out || jsonb_build_array(jsonb_build_object('minute', v_min, 'side', v_side, 'type', 'red',
+        'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position'));
+    END IF;
+
+    -- An injury: the player leaves and the first outfield substitute comes on.
+    IF public.matchlight_league_u(p_id || ':' || v_side || ':inj') < 0.28 THEN
+      v_card := v_order -> (v_ny + 1);
+      v_min := 8 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':inj-m') * 78)::integer;
+      SELECT b INTO v_sub FROM jsonb_array_elements(v_bench) WITH ORDINALITY AS t(b, ord)
+      WHERE jsonb_typeof(b) = 'object' AND b ->> 'position' <> 'GK' ORDER BY ord LIMIT 1;
+      v_out := v_out || jsonb_build_array(jsonb_build_object('minute', v_min, 'side', v_side, 'type', 'injury',
+        'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position',
+        'sub', v_sub));
+    END IF;
+  END LOOP;
+  RETURN coalesce((
+    SELECT jsonb_agg(e ORDER BY (e ->> 'minute')::integer, e ->> 'side', CASE e ->> 'type' WHEN 'yellow' THEN 0 WHEN 'red' THEN 1 ELSE 2 END)
+    FROM jsonb_array_elements(v_out) AS e
+  ), '[]'::jsonb);
+END;
+$function$;
+
+-- Goals: a red card weakens the team that is sent off for the rest of the match and helps the other one;
+-- a player who is sent off or injured cannot score any more, and a substitute can.
+CREATE OR REPLACE FUNCTION public.matchlight_league_events(p_id bigint, p_home jsonb, p_away jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_diff double precision;
+  v_side text;
+  v_lineup jsonb;
+  v_pool jsonb;
+  v_inc jsonb := public.matchlight_league_incidents(p_id, p_home, p_away);
+  v_lambda double precision;
+  v_factor double precision;
+  v_goals integer;
+  v_product double precision;
+  v_events jsonb := '[]'::jsonb;
+  v_i integer;
+  v_minute integer;
+  v_total double precision;
+  v_roll double precision;
+  v_card jsonb;
+  v_chosen jsonb;
+  v_weight double precision;
+  v_red record;
+BEGIN
+  v_diff := least(25, greatest(-25,
+    (p_home ->> 'strength')::double precision - (p_away ->> 'strength')::double precision));
+  FOREACH v_side IN ARRAY ARRAY['home', 'away'] LOOP
+    v_lineup := CASE WHEN v_side = 'home' THEN p_home -> 'starters' ELSE p_away -> 'starters' END;
+    v_lambda := CASE WHEN v_side = 'home' THEN 1.4 * 1.08 * exp(0.05 * v_diff) ELSE 1.4 * exp(-0.05 * v_diff) END;
+    v_factor := 1;
+    FOR v_red IN SELECT (e ->> 'minute')::integer AS mn, e ->> 'side' AS side FROM jsonb_array_elements(v_inc) AS e WHERE e ->> 'type' = 'red' LOOP
+      v_factor := v_factor * CASE WHEN v_red.side = v_side THEN 1 - 0.35 * (90 - v_red.mn) / 90.0 ELSE 1 + 0.25 * (90 - v_red.mn) / 90.0 END;
+    END LOOP;
+    v_lambda := v_lambda * v_factor;
+    v_goals := 0;
+    v_product := public.matchlight_league_u(p_id || ':' || v_side || ':p0');
+    WHILE v_product > exp(-v_lambda) AND v_goals < 9 LOOP
+      v_goals := v_goals + 1;
+      v_product := v_product * public.matchlight_league_u(p_id || ':' || v_side || ':p' || v_goals);
+    END LOOP;
+    FOR v_i IN 1..v_goals LOOP
+      v_minute := 1 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':m' || v_i) * 90)::integer;
+      -- Who is on the pitch at that minute.
+      SELECT coalesce(jsonb_agg(c), '[]'::jsonb) INTO v_pool FROM (
+        SELECT s AS c FROM jsonb_array_elements(v_lineup) AS s
+        WHERE NOT EXISTS (
+          SELECT 1 FROM jsonb_array_elements(v_inc) AS x
+          WHERE x ->> 'side' = v_side AND x ->> 'type' IN ('red', 'injury') AND (x ->> 'minute')::integer <= v_minute AND x ->> 'cardId' = s ->> 'id')
+        UNION ALL
+        SELECT x -> 'sub' FROM jsonb_array_elements(v_inc) AS x
+        WHERE x ->> 'side' = v_side AND x ->> 'type' = 'injury' AND jsonb_typeof(x -> 'sub') = 'object' AND (x ->> 'minute')::integer <= v_minute
+      ) AS t;
+      IF jsonb_array_length(v_pool) = 0 THEN v_pool := v_lineup; END IF;
+      -- Scorer: strikers score most, then midfielders, then defenders; better players score more.
+      v_total := 0;
+      FOR v_card IN SELECT * FROM jsonb_array_elements(v_pool) LOOP
+        v_total := v_total + CASE WHEN v_card ->> 'position' IN ('FW','ST','LW','RW') THEN 6.0 WHEN v_card ->> 'position' IN ('MF','CAM','CM','CDM','LM','RM') THEN 2.5 WHEN v_card ->> 'position' IN ('DF','CB','LB','RB') THEN 1.0 ELSE 0.02 END
+          * power((v_card ->> 'rating')::double precision / 80.0, 3);
+      END LOOP;
+      v_roll := public.matchlight_league_u(p_id || ':' || v_side || ':s' || v_i) * v_total;
+      v_chosen := NULL;
+      FOR v_card IN SELECT * FROM jsonb_array_elements(v_pool) LOOP
+        v_weight := CASE WHEN v_card ->> 'position' IN ('FW','ST','LW','RW') THEN 6.0 WHEN v_card ->> 'position' IN ('MF','CAM','CM','CDM','LM','RM') THEN 2.5 WHEN v_card ->> 'position' IN ('DF','CB','LB','RB') THEN 1.0 ELSE 0.02 END
+          * power((v_card ->> 'rating')::double precision / 80.0, 3);
+        v_chosen := v_card;
+        v_roll := v_roll - v_weight;
+        EXIT WHEN v_roll <= 0;
+      END LOOP;
+      v_events := v_events || jsonb_build_array(jsonb_build_object(
+        'minute', v_minute, 'side', v_side, 'cardId', v_chosen ->> 'id',
+        'playerId', v_chosen ->> 'playerId', 'name', v_chosen ->> 'name', 'position', v_chosen ->> 'position'));
+    END LOOP;
+  END LOOP;
+  RETURN coalesce((
+    SELECT jsonb_agg(e ORDER BY (e ->> 'minute')::integer, e ->> 'side') FROM jsonb_array_elements(v_events) AS e
+  ), '[]'::jsonb);
+END;
+$function$;
+
+-- Pause or resume a match I am playing (league match or friendly). One pause of 30 seconds at most
+-- per player; the other player cannot pause while a pause is running.
+CREATE OR REPLACE FUNCTION public.matchlight_match_pause(p_kind text, p_id bigint, p_action text)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_league public.league_matches%ROWTYPE;
+  v_friendly public.friendly_matches%ROWTYPE;
+  v_home boolean;
+  v_elapsed double precision;
+  v_hs timestamptz; v_he timestamptz; v_as timestamptz; v_ae timestamptz;
+  v_mine_start timestamptz; v_mine_end timestamptz; v_other_end timestamptz;
+BEGIN
+  IF p_kind NOT IN ('league', 'friendly') OR p_action NOT IN ('pause', 'resume') THEN
+    RAISE EXCEPTION 'Demande invalide.' USING ERRCODE = '22023';
+  END IF;
+  IF p_kind = 'league' THEN
+    SELECT * INTO v_league FROM public.league_matches
+    WHERE id = p_id AND status = 'locked' AND (home_id = v_user_id OR away_id = v_user_id) FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Ce match n''est pas en cours.' USING ERRCODE = 'P0001'; END IF;
+    v_home := v_league.home_id = v_user_id;
+    v_elapsed := public.matchlight_league_elapsed(v_league);
+    v_hs := v_league.home_pause_start; v_he := v_league.home_pause_end; v_as := v_league.away_pause_start; v_ae := v_league.away_pause_end;
+  ELSE
+    SELECT * INTO v_friendly FROM public.friendly_matches
+    WHERE id = p_id AND status = 'playing' AND (challenger_id = v_user_id OR opponent_id = v_user_id) FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Ce match n''est pas en cours.' USING ERRCODE = 'P0001'; END IF;
+    v_home := v_friendly.challenger_id = v_user_id;
+    v_elapsed := public.matchlight_friendly_elapsed(v_friendly);
+    v_hs := v_friendly.home_pause_start; v_he := v_friendly.home_pause_end; v_as := v_friendly.away_pause_start; v_ae := v_friendly.away_pause_end;
+  END IF;
+  IF v_elapsed < 0 OR v_elapsed >= 200 THEN
+    RAISE EXCEPTION 'Ce match n''est pas en cours.' USING ERRCODE = 'P0001';
+  END IF;
+  v_mine_start := CASE WHEN v_home THEN v_hs ELSE v_as END;
+  v_mine_end := CASE WHEN v_home THEN v_he ELSE v_ae END;
+  v_other_end := CASE WHEN v_home THEN v_ae ELSE v_he END;
+  IF p_action = 'pause' THEN
+    IF v_mine_start IS NOT NULL THEN
+      RAISE EXCEPTION 'Tu as déjà utilisé ta pause.' USING ERRCODE = 'P0001';
+    END IF;
+    IF v_other_end IS NOT NULL AND v_other_end > now() THEN
+      RAISE EXCEPTION 'Ton adversaire est déjà en pause.' USING ERRCODE = 'P0001';
+    END IF;
+    v_mine_start := now(); v_mine_end := now() + interval '30 seconds';
+  ELSE
+    IF v_mine_start IS NULL OR v_mine_end <= now() THEN
+      RAISE EXCEPTION 'Tu n''es pas en pause.' USING ERRCODE = 'P0001';
+    END IF;
+    v_mine_end := now();
+  END IF;
+  IF p_kind = 'league' THEN
+    UPDATE public.league_matches SET
+      home_pause_start = CASE WHEN v_home THEN v_mine_start ELSE home_pause_start END,
+      home_pause_end = CASE WHEN v_home THEN v_mine_end ELSE home_pause_end END,
+      away_pause_start = CASE WHEN v_home THEN away_pause_start ELSE v_mine_start END,
+      away_pause_end = CASE WHEN v_home THEN away_pause_end ELSE v_mine_end END
+    WHERE id = p_id;
+  ELSE
+    UPDATE public.friendly_matches SET
+      home_pause_start = CASE WHEN v_home THEN v_mine_start ELSE home_pause_start END,
+      home_pause_end = CASE WHEN v_home THEN v_mine_end ELSE home_pause_end END,
+      away_pause_start = CASE WHEN v_home THEN away_pause_start ELSE v_mine_start END,
+      away_pause_end = CASE WHEN v_home THEN away_pause_end ELSE v_mine_end END
+    WHERE id = p_id;
+  END IF;
+  RETURN jsonb_build_object('ok', true, 'action', p_action, 'endsAt', v_mine_end);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_pause_seconds(timestamptz, timestamptz, timestamptz, timestamptz) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_league_elapsed(public.league_matches) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_friendly_elapsed(public.friendly_matches) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_pause_info(timestamptz, timestamptz, timestamptz, timestamptz) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_league_incidents(bigint, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_match_pause(text, bigint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_match_pause(text, bigint, text) TO authenticated;
