@@ -693,7 +693,7 @@ code { color: var(--dawn); font-family: Consolas, monospace; font-size: .95em; }
   .section-heading h2 { font-size: 31px; }
   .card-stage { grid-template-columns: 1fr; gap: 12px; }
   .player-card { min-height: 0; }
-  .collection-grid .player-card, .card-stage .player-card { width: min(100%, 330px); margin-inline: auto; }
+  .card-stage .player-card { width: min(100%, 280px); margin-inline: auto; }
   .subpage-header { align-items: flex-start; flex-direction: column; padding: 36px 20px 25px; gap: 18px; }
   .subpage-title h1 { font-size: clamp(40px, 11vw, 58px); }
   .collection-total { justify-items: start; grid-template-columns: auto auto; align-items: baseline; gap: 10px; }
@@ -1172,8 +1172,8 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .kit .kit-skin { fill: var(--kit-skin); }
 .kit .kit-shirt { fill: var(--kit-primary); }
 .kit .kit-trim { fill: var(--kit-secondary); }
-.kit .kit-number { fill: var(--kit-number); font-family: Impact, "Arial Narrow", sans-serif; font-size: 30px; letter-spacing: .02em; }
-.portrait .kit { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; }
+.kit .kit-number { fill: var(--kit-number); font-family: Impact, "Arial Narrow", sans-serif; font-size: 25px; letter-spacing: .02em; }
+.portrait .kit { position: absolute; inset: auto 0 0 0; z-index: 2; width: 100%; height: 86%; }
 .portrait::before, .portrait::after,
 .detail-portrait::before, .detail-portrait::after { display: none; }
 .detail-portrait .kit { position: relative; z-index: 1; width: 100%; height: 100%; }
@@ -1522,21 +1522,31 @@ img, svg, canvas, video { max-width: 100%; }
 .flag-bg i {
   position: absolute; top: -16%; bottom: -16%; width: var(--strip-w);
   background-image: var(--flag); background-repeat: no-repeat; background-size: var(--strip-bg) 100%;
-  transform: translateY(calc(var(--a) * var(--k) * 6.5%));
+  transform: translateY(calc(var(--a) * var(--k) * 6.5%)) skewY(calc(var(--a) * var(--c) * .446rad));
 }
 .flag-shade {
   position: absolute; top: 0; bottom: 0; left: -120.8%; width: 362.4%;
   background: repeating-linear-gradient(90deg, rgba(255,255,255,0.28) 0.00%, rgba(255,255,255,0.24) 2.08%, rgba(255,255,255,0.14) 4.17%, rgba(255,255,255,0.04) 6.25%, rgba(255,255,255,0.00) 8.33%, rgba(0,0,0,0.19) 10.42%, rgba(0,0,0,0.35) 12.50%, rgba(0,0,0,0.46) 14.58%, rgba(0,0,0,0.50) 16.67%, rgba(0,0,0,0.46) 18.75%, rgba(0,0,0,0.35) 20.83%, rgba(0,0,0,0.19) 22.92%, rgba(0,0,0,0.00) 25.00%, rgba(255,255,255,0.04) 27.08%, rgba(255,255,255,0.14) 29.17%, rgba(255,255,255,0.24) 31.25%, rgba(255,255,255,0.28) 33.33%);
 }
 @keyframes flag-wave {
-  0%, 50%, 100% { transform: translateY(0); }
-  25% { transform: translateY(calc(var(--a) * -6.5%)); }
-  75% { transform: translateY(calc(var(--a) * 6.5%)); }
+  0.00% { transform: translateY(calc(var(--a) * -0.000%)) skewY(calc(var(--a) * 0.446rad)); }
+  8.33% { transform: translateY(calc(var(--a) * -3.250%)) skewY(calc(var(--a) * 0.386rad)); }
+  16.67% { transform: translateY(calc(var(--a) * -5.629%)) skewY(calc(var(--a) * 0.223rad)); }
+  25.00% { transform: translateY(calc(var(--a) * -6.500%)) skewY(calc(var(--a) * 0.000rad)); }
+  33.33% { transform: translateY(calc(var(--a) * -5.629%)) skewY(calc(var(--a) * -0.223rad)); }
+  41.67% { transform: translateY(calc(var(--a) * -3.250%)) skewY(calc(var(--a) * -0.386rad)); }
+  50.00% { transform: translateY(calc(var(--a) * -0.000%)) skewY(calc(var(--a) * -0.446rad)); }
+  58.33% { transform: translateY(calc(var(--a) * 3.250%)) skewY(calc(var(--a) * -0.386rad)); }
+  66.67% { transform: translateY(calc(var(--a) * 5.629%)) skewY(calc(var(--a) * -0.223rad)); }
+  75.00% { transform: translateY(calc(var(--a) * 6.500%)) skewY(calc(var(--a) * -0.000rad)); }
+  83.33% { transform: translateY(calc(var(--a) * 5.629%)) skewY(calc(var(--a) * 0.223rad)); }
+  91.67% { transform: translateY(calc(var(--a) * 3.250%)) skewY(calc(var(--a) * 0.386rad)); }
+  100.00% { transform: translateY(calc(var(--a) * 0.000%)) skewY(calc(var(--a) * 0.446rad)); }
 }
 @keyframes flag-shade { to { transform: translateX(33.333%); } }
 @media (prefers-reduced-motion: no-preference) {
   :is(.player-card:hover, .player-card:focus-within, .player-card.is-pack-pull, .detail-portrait, .league-card-portrait, .rt-face) .flag-bg i {
-    animation: flag-wave 3.2s ease-in-out infinite; animation-delay: var(--d);
+    animation: flag-wave 3.2s linear infinite; animation-delay: var(--d);
   }
   :is(.player-card:hover, .player-card:focus-within, .player-card.is-pack-pull, .detail-portrait, .league-card-portrait, .rt-face) .flag-shade {
     animation: flag-shade 3.2s linear infinite;
@@ -1546,3 +1556,8 @@ img, svg, canvas, video { max-width: 100%; }
 .kit .kit-name { fill: var(--kit-number); font-family: Impact, "Arial Narrow", sans-serif; font-size: 7px; letter-spacing: .06em; }
 .kit .kit-shirt { stroke: rgba(0, 0, 0, .35); stroke-width: .8; }
 .league-card-portrait .kit { position: relative; z-index: 1; }
+
+/* Cartes plus petites : le nombre de colonnes dépend de la largeur de l'écran, pas de la taille de la carte. */
+.collection-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 250px)); justify-content: center; }
+@media (min-width: 1081px) { .card-stage { grid-template-columns: repeat(3, 270px); justify-content: center; } }
+@media (min-width: 861px) and (max-width: 1080px) { .card-stage { grid-template-columns: repeat(2, 270px); justify-content: center; } }
