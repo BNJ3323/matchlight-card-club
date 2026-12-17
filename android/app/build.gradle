@@ -13,7 +13,7 @@ android {
         applicationId "com.matchlight.app"
         minSdk 23
         targetSdk 35
-        versionCode (System.getenv("VERSION_CODE") ?: "1").toInteger()
+        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInteger()
         versionName "1.0.0"
         manifestPlaceholders = [
             hostName: "matchlight.onrender.com",
