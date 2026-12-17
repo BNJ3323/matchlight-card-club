@@ -1801,3 +1801,35 @@ img, svg, canvas, video { max-width: 100%; }
 .color-dot[aria-pressed="true"] { border: 2px solid #fff; box-shadow: 0 0 0 2px #000 inset; }
 .color-dot:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 520px) { .color-grid { grid-template-columns: repeat(10, 1fr); } }
+
+/* Paris on real matches */
+.bets-body { display: grid; gap: 20px; padding: 28px var(--page-x) 56px; max-width: 980px; }
+.bet-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.bet-tabs button { padding: 9px 16px; border: 1px solid var(--line-strong); background: transparent; color: var(--white); font: inherit; font-size: 13px; cursor: pointer; }
+.bet-tabs button[aria-selected="true"] { background: var(--white); color: #07101f; }
+.bet-list, .bet-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.bet-day { margin-top: 10px; font-size: 13px; letter-spacing: .06em; text-transform: capitalize; color: color-mix(in srgb, var(--white) 70%, transparent); }
+.bet-match { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-left: 3px solid var(--c1); background: rgba(255,255,255,.025); }
+.bet-teams { margin: 0; font-size: 18px; }
+.bet-teams span { font-size: 13px; opacity: .6; margin: 0 4px; }
+.bet-when { margin: 0; font-size: 13px; opacity: .65; }
+.bet-odds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bet-odd { display: grid; gap: 2px; padding: 10px 8px; border: 1px solid var(--line-strong); background: transparent; color: var(--white); font: inherit; text-align: center; cursor: pointer; }
+.bet-odd span { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
+.bet-odd b { font-size: 20px; }
+.bet-odd:hover { border-color: var(--c2); }
+.bet-odd[aria-pressed="true"] { background: var(--c1); border-color: var(--c1); color: #07101f; }
+.bet-odd[aria-pressed="true"] span { opacity: 1; }
+.bet-slip { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line-strong); background: rgba(0,0,0,.25); }
+.bet-slip-line, .bet-gain, .bet-placed { margin: 0; }
+.bet-stake { display: flex; align-items: center; gap: 10px; }
+.bet-stake input { width: 120px; height: 42px; padding: 0 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--white); font: inherit; font-size: 16px; }
+.bet-chips, .bet-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bet-subtitle { margin: 18px 0 0; font-size: 20px; }
+.bet-empty { margin: 0; opacity: .7; }
+.bet-row { display: flex; justify-content: space-between; gap: 16px; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--line-strong); }
+.bet-row[data-status="won"] { border-left-color: #2fd07a; }
+.bet-row[data-status="lost"] { border-left-color: #e5484d; }
+.bet-row small { display: block; opacity: .7; }
+.bet-row-state { text-align: right; white-space: nowrap; }
+@media (max-width: 520px) { .bet-odd b { font-size: 17px; } .bet-row { flex-direction: column; gap: 4px; } .bet-row-state { text-align: left; } }

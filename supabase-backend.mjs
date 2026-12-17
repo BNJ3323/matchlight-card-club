@@ -2,6 +2,7 @@ import { CHALLENGES } from "./public/challenges.js";
 import { emptyLineup, misplacedStarters, normalizeLineup } from "./lineup-domain.mjs";
 import { findPackType } from "./public/pack-types.js";
 import { describeRequest } from "./alerts.mjs";
+import { createRealMatchSync, validateBet } from "./real-bets.mjs";
 import { normalizeCard, parseCatalogSearch, presentCard, POSITIONS, RARITIES } from "./card-domain.mjs";
 
 const MAX_BODY_BYTES = 16_000_000;
@@ -81,6 +82,7 @@ export function createSupabaseApiHandler({
   onAlert = () => {},
   onFriendly = () => {},
   onBan = () => {},
+  footballToken = "",
   fetchImpl = fetch
 }) {
   const baseUrl = supabaseUrl.replace(/\/+$/, "");
@@ -352,6 +354,26 @@ export function createSupabaseApiHandler({
     return sendJson(response, 404, { error: "Route API introuvable." });
   }
 
+  // Real-match bets: fixtures are refreshed from football-data.org when the page asks for them.
+  const realMatches = createRealMatchSync({
+    token: footballToken,
+    fetchImpl,
+    store: (rows) => rpc("matchlight_real_sync", { p_matches: rows }, { serviceRole: true })
+  });
+
+  async function handleBets(request, response, url, accessToken) {
+    if (!realMatches.enabled) return sendJson(response, 404, { error: "Route API introuvable." });
+    if (request.method === "GET" && url.pathname === "/api/bets") {
+      await realMatches.ensureFresh();
+      return sendJson(response, 200, await rpc("matchlight_bets_list", {}, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/bets") {
+      const { matchId, pick, stake } = validateBet(await readJson(request));
+      return sendJson(response, 201, await rpc("matchlight_bet_place", { p_match: matchId, p_pick: pick, p_stake: stake }, { accessToken }));
+    }
+    return sendJson(response, 404, { error: "Route API introuvable." });
+  }
+
   async function rpcSend(name, payload, { accessToken, serviceRole = false, range = null } = {}) {
     const key = serviceRole ? serviceRoleKey : anonKey;
     const headers = {
@@ -566,6 +588,10 @@ export function createSupabaseApiHandler({
         if (posted?.ban) onBan(user?.id, Date.now() + posted.ban * 1000);
         return sendJson(response, 201, posted);
       }
+    }
+
+    if (url.pathname === "/api/bets") {
+      return handleBets(request, response, url, accessToken);
     }
 
     if (url.pathname === "/api/trades" || url.pathname.startsWith("/api/trades/")) {

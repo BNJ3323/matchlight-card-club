@@ -110,3 +110,7 @@ To avoid floods, an alert is mailed at most once per hour for the same type and 
 ## Discord link and pings
 
 Set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` (and the OAuth2 redirect `https://<site>/api/discord/callback` in the Discord developer portal) and every account must link its Discord (scope `identify`) before playing; until they are set nothing is required. With `DISCORD_WEBHOOK_PINGS` (a channel webhook; add `DISCORD_WEBHOOK_LEAGUE` to send the league kick-offs to a second channel) and `SUPABASE_SECRET_KEY`, the server mentions the player when a friend challenges them or accepts a challenge, and five minutes before a league match kicks off.
+
+## Paris sur les vrais matchs
+
+L’onglet Paris (Ligue 1, Liga, Premier League) est actif quand la variable `FOOTBALL_DATA_TOKEN` est définie (token gratuit sur football-data.org, à mettre dans les variables secrètes de Render, jamais dans le code). Les matchs et scores sont recopiés dans Supabase au plus toutes les 10 minutes quand quelqu’un ouvre l’onglet ; les cotes sont calculées depuis le classement (`real-bets.mjs`) avec 8 % de marge. Un pari par match, 1 à 1 000 crédits, fermé au coup d’envoi, payé automatiquement à la fin du match (remboursé si reporté ou annulé).
