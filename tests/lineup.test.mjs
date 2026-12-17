@@ -189,6 +189,8 @@ test("Supabase mode checks the shape, then lets the database enforce ownership",
   const lineup = emptyLineup();
   lineup.starters[0] = "some-card";
   const { baseUrl, calls, headers } = await startSupabase((url, options) => {
+    if (url.endsWith("/rest/v1/rpc/matchlight_lineup")) return json({});
+    if (url.endsWith("/rest/v1/rpc/matchlight_card_positions")) return json([]);
     if (url.endsWith("/rest/v1/rpc/matchlight_save_lineup")) {
       const body = JSON.parse(options.body);
       if (body.p_starters[0] === "foreign-card") {
@@ -252,4 +254,22 @@ test("swapSlots échange deux cases, même vides, sans modifier l'original", () 
   assert.equal(toEmpty.starters[1], null);
   assert.equal(toEmpty.starters[5], "b");
   assert.equal(base.starters[0], "a");
+});
+
+test("Supabase mode refuses un joueur placé à un poste qu'il ne joue pas, mais tolère les cases inchangées", async () => {
+  const lineup = emptyLineup(); // 4-3-3 : la case 9 est le buteur (BU)
+  lineup.starters[9] = "winger-card";
+  let saved = {};
+  const { baseUrl, calls, headers } = await startSupabase((url, options) => {
+    if (url.endsWith("/rest/v1/rpc/matchlight_lineup")) return json(saved);
+    if (url.endsWith("/rest/v1/rpc/matchlight_card_positions")) return json([{ id: "winger-card", player_id: "p-w", position: "RW" }]);
+    if (url.endsWith("/rest/v1/rpc/matchlight_save_lineup")) return json({ ok: true });
+  });
+  const refused = await fetch(`${baseUrl}/api/lineup`, { method: "PUT", headers, body: JSON.stringify(lineup) });
+  assert.equal(refused.status, 400);
+  assert.match((await refused.json()).error, /poste/);
+  assert.equal(rpcCalls(calls, "matchlight_save_lineup").length, 0);
+  saved = { formation: "4-3-3", starters: lineup.starters, bench: lineup.bench };
+  const tolerated = await fetch(`${baseUrl}/api/lineup`, { method: "PUT", headers, body: JSON.stringify(lineup) });
+  assert.equal(tolerated.status, 200);
 });

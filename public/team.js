@@ -1,35 +1,17 @@
 import { cardThemeStyle, kitMarkup } from "./kit.js";
 import { positionLabel, fillPositionSelect } from "./positions.js";
+import { SLOT_POSITION, canPlay } from "./position-rules.js";
+import { FORMATION_LINES } from "./formation-lines.js";
 // "Équipe" tab: pick a formation, 11 starters and 7 substitutes from the collection.
 // The server stores card ids only; this module resolves them against the collection.
 
 const STARTERS = 11;
 const BENCH = 7;
 const FORMATION_ORDER = ["4-3-3", "4-4-2", "4-2-3-1", "3-5-2", "3-4-3", "5-3-2", "4-1-4-1", "4-5-1", "4-3-2-1", "4-4-1-1", "3-4-1-2", "3-4-2-1", "5-4-1", "4-2-2-2", "4-2-4"];
-// Lines go from the goalkeeper up to the strikers. Slot order is the flattened list.
-const FORMATION_LINES = {
-  "4-3-3": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MC", "MC", "MC"]], ["FW", ["AG", "BU", "AD"]]],
-  "4-4-2": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MG", "MC", "MC", "MD"]], ["FW", ["BU", "BU"]]],
-  "4-2-3-1": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MDC", "MDC"]], ["MF", ["MG", "MOC", "MD"]], ["FW", ["BU"]]],
-  "3-5-2": [["GK", ["GB"]], ["DF", ["DC", "DC", "DC"]], ["MF", ["MG", "MC", "MC", "MC", "MD"]], ["FW", ["BU", "BU"]]],
-  "3-4-3": [["GK", ["GB"]], ["DF", ["DC", "DC", "DC"]], ["MF", ["MG", "MC", "MC", "MD"]], ["FW", ["AG", "BU", "AD"]]],
-  "5-3-2": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DC", "DD"]], ["MF", ["MC", "MC", "MC"]], ["FW", ["BU", "BU"]]],
-  "4-1-4-1": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MDC"]], ["MF", ["MG", "MC", "MC", "MD"]], ["FW", ["BU"]]],
-  "4-5-1": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MG", "MC", "MC", "MC", "MD"]], ["FW", ["BU"]]],
-  "4-3-2-1": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MC", "MC", "MC"]], ["MF", ["MOC", "MOC"]], ["FW", ["BU"]]],
-  "4-4-1-1": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MG", "MC", "MC", "MD"]], ["MF", ["MOC"]], ["FW", ["BU"]]],
-  "3-4-1-2": [["GK", ["GB"]], ["DF", ["DC", "DC", "DC"]], ["MF", ["MG", "MC", "MC", "MD"]], ["MF", ["MOC"]], ["FW", ["BU", "BU"]]],
-  "3-4-2-1": [["GK", ["GB"]], ["DF", ["DC", "DC", "DC"]], ["MF", ["MG", "MC", "MC", "MD"]], ["MF", ["MOC", "MOC"]], ["FW", ["BU"]]],
-  "5-4-1": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DC", "DD"]], ["MF", ["MG", "MC", "MC", "MD"]], ["FW", ["BU"]]],
-  "4-2-2-2": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MDC", "MDC"]], ["MF", ["MOC", "MOC"]], ["FW", ["BU", "BU"]]],
-  "4-2-4": [["GK", ["GB"]], ["DF", ["DG", "DC", "DC", "DD"]], ["MF", ["MC", "MC"]], ["FW", ["AG", "BU", "BU", "AD"]]]
-};
 const GROUP_OF = {
   GK: "GK", DF: "DF", CB: "DF", LB: "DF", RB: "DF",
   MF: "MF", CDM: "MF", CM: "MF", CAM: "MF", LM: "MF", RM: "MF", FW: "FW", LW: "FW", RW: "FW", ST: "FW"
 };
-// The real position each formation slot stands for.
-const SLOT_POSITION = { GB: "GK", DG: "LB", DC: "CB", DD: "RB", MDC: "CDM", MC: "CM", MOC: "CAM", MG: "LM", MD: "RM", AG: "LW", AD: "RW", BU: "ST" };
 const PICKER_LIMIT = 60;
 
 export function groupOf(position) {
@@ -54,9 +36,23 @@ export function formationSlots(formation) {
 
 // Moves starters to the new formation: each slot group receives the cards that were in
 // slots of the same group, in order. Cards left without a slot go to the first free bench slots.
-export function regroupLineup(lineup, formation) {
+export function regroupLineup(lineup, formation, fits = null) {
   const before = formationSlots(lineup.formation);
   const after = formationSlots(formation);
+  if (fits) {
+    // With a position check: each spot takes the first starter who can play there, the rest go to the bench.
+    const left = lineup.starters.filter(Boolean);
+    const starters = after.map((slot) => {
+      const at = left.findIndex((id) => fits(id, slot.label));
+      return at === -1 ? null : left.splice(at, 1)[0];
+    });
+    const bench = [...lineup.bench];
+    for (const id of left) {
+      const free = bench.indexOf(null);
+      if (free !== -1) bench[free] = id;
+    }
+    return { formation, starters, bench };
+  }
   const pool = {};
   before.forEach((slot, index) => {
     const id = lineup.starters[index];
@@ -122,7 +118,7 @@ export function autoLineup(cards, formation) {
     usedCards.add(card.id);
     return card.id;
   };
-  const starters = slots.map((slot) => take((card) => groupOf(card.position) === slot.group));
+  const starters = slots.map((slot) => take((card) => card.position === SLOT_POSITION[slot.label]) || take((card) => canPlay(card, slot.label)));
   const bench = Array(BENCH).fill(null);
   bench[0] = take((card) => groupOf(card.position) === "GK");
   for (let index = 1; index < BENCH; index += 1) bench[index] = take(() => true);
@@ -187,7 +183,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
 
   function slotMarkup(zone, index, slot, card) {
     const label = slot ? slot.label : `R${index + 1}`;
-    const offPosition = Boolean(card && slot && groupOf(card.position) && groupOf(card.position) !== slot.group);
+    const offPosition = Boolean(card && slot && !canPlay(card, slot.label));
     const place = zone === "starters" ? `titulaire ${label}` : `remplaçant ${index + 1}`;
     const style = slot ? ` style="left:${slot.x}%;top:${slot.y}%"` : "";
     if (!card) {
@@ -214,7 +210,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     const average = starters.length ? Math.round(starters.reduce((sum, card) => sum + card.rating, 0) / starters.length) : null;
     const off = lineup.starters.filter((id, index) => {
       const card = cards.get(id);
-      return card && groupOf(card.position) && groupOf(card.position) !== slots[index].group;
+      return card && !canPlay(card, slots[index].label);
     }).length;
     summary.innerHTML = `
       <div><strong>${average ?? "—"}</strong><span>Note moyenne</span></div>
@@ -300,6 +296,15 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     }
   }
 
+  // Can this card (by id) stand on that spot? The bench has no position.
+  function fitsSpot(id, zone, index) {
+    if (!id || zone !== "starters") return true;
+    const card = cardsById().get(id);
+    const slot = formationSlots(lineup.formation)[index];
+    return Boolean(card && slot && canPlay(card, slot.label));
+  }
+  const noFit = (id) => `${cardsById().get(id)?.name || "Ce joueur"} ne peut pas jouer à ce poste.`;
+
   function update(next) {
     selected = null;
     lineup = next;
@@ -330,6 +335,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     const wanted = slot ? SLOT_POSITION[slot.label] : null;
     const closeness = (card) => (wanted && card.position === wanted ? 0 : slot && groupOf(card.position) === slot.group ? 1 : 2);
     const rows = getCards()
+      .filter((card) => !slot || canPlay(card, slot.label))
       .filter((card) => !group || card.position === group)
       .filter((card) => !query || [card.name, card.club, card.edition].some((value) => value.toLocaleLowerCase("fr").includes(query)))
       .sort((a, b) => closeness(a) - closeness(b) || b.rating - a.rating || a.name.localeCompare(b.name, "fr"));
@@ -384,6 +390,13 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     } else if (selected) {
       const from = selected;
       selected = null;
+      const moving = lineup[from.zone][from.index];
+      const other = lineup[zone][index];
+      const bad = !fitsSpot(moving, zone, index) ? moving : !fitsSpot(other, from.zone, from.index) ? other : null;
+      if (bad) {
+        render();
+        return setStatus(noFit(bad), true);
+      }
       update(swapSlots(lineup, from, { zone, index }));
     } else if (lineup[zone][index]) {
       selected = { zone, index };
@@ -400,6 +413,10 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     if (!pick || !target) return;
     const { zone, index } = target;
     closePicker();
+    // A card already in the team swaps with the spot's occupant: the occupant must fit the freed spot.
+    const from = findCard(lineup, pick.dataset.card);
+    const displaced = lineup[zone][index];
+    if (from && displaced && !fitsSpot(displaced, from.zone, from.index)) return setStatus(noFit(displaced), true);
     update(placeCard(lineup, zone, index, pick.dataset.card));
   });
   pickerRemove.addEventListener("click", () => {
@@ -411,7 +428,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   dialog.addEventListener("click", (event) => { if (event.target === dialog) closePicker(); });
   pickerSearch.addEventListener("input", renderPicker);
   pickerGroup.addEventListener("change", renderPicker);
-  formationSelect.addEventListener("change", () => update(regroupLineup(lineup, formationSelect.value)));
+  formationSelect.addEventListener("change", () => update(regroupLineup(lineup, formationSelect.value, (id, label) => { const card = cardsById().get(id); return Boolean(card && canPlay(card, label)); })));
   autoButton.addEventListener("click", () => {
     const next = autoLineup(getCards(), lineup.formation);
     update(next);

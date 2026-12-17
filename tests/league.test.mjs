@@ -84,6 +84,7 @@ test("league routes call the database functions as the signed-in user and return
 test("a refused lineup save because of the freeze surfaces as a conflict with the message", async () => {
   const fetchImpl = async (url) => {
     if (url.endsWith("/auth/v1/user")) return json(user);
+    if (url.endsWith("/rpc/matchlight_lineup")) return json({});
     if (url.endsWith("/rpc/matchlight_save_lineup")) {
       return json({ code: "P0001", message: "Ton équipe est verrouillée jusqu’à ton prochain match." }, 400);
     }
