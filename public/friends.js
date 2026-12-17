@@ -42,12 +42,22 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     return `<span class="online-dot${online ? " is-online" : ""}" role="img" aria-label="${online ? "En ligne" : "Hors ligne"}" title="${online ? "En ligne" : "Hors ligne"}"></span>`;
   }
 
+  // "3-1": my wins and losses against a friend in friendly matches (draws are in the tooltip).
+  function record(row) {
+    const wins = row.wins || 0;
+    const losses = row.losses || 0;
+    const draws = row.draws || 0;
+    const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+    const title = `${plural(wins, "victoire")}, ${plural(losses, "défaite")}${draws ? `, ${plural(draws, "match nul")}` : ""} en match amical`;
+    return `<span class="friend-record" title="${esc(title)}" aria-label="${esc(title)}">${wins}-${losses}</span>`;
+  }
+
   function render() {
     const section = (title, rows, empty) => `<section class="friends-section"><h3>${title}</h3>${rows.length ? `<ul class="friends-list">${rows.join("")}</ul>` : `<p class="league-copy">${empty}</p>`}</section>`;
     const incoming = data.incoming.map((row) => `<li><span class="friends-name">${esc(row.name)}</span>
       <span class="friends-actions"><button type="button" class="primary-button" data-accept="${esc(row.id)}">Accepter</button>
       <button type="button" class="team-clear" data-decline="${esc(row.id)}">Refuser</button></span></li>`);
-    const friends = data.friends.map((row) => `<li><span class="friends-name">${dot(row.online)}${esc(row.name)}</span>
+    const friends = data.friends.map((row) => `<li><span class="friends-name">${dot(row.online)}<span class="friends-nick">${esc(row.name)}</span>${record(row)}</span>
       <span class="friends-actions"><button type="button" class="primary-button" data-challenge="${esc(row.id)}" data-name="${esc(row.name)}">Défier</button><button type="button" class="team-clear" data-remove="${esc(row.id)}" aria-label="Retirer ${esc(row.name)} de mes amis">Retirer</button></span></li>`);
     const outgoing = data.outgoing.map((row) => `<li><span class="friends-name">${esc(row.name)}</span>
       <span class="friends-actions"><button type="button" class="team-clear" data-remove="${esc(row.id)}" aria-label="Annuler la demande à ${esc(row.name)}">Annuler</button></span></li>`);
