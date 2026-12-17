@@ -37,7 +37,8 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
   }
 
   const total = () => [...picked.values()].reduce((sum, n) => sum + n, 0);
-  const pool = (challenge) => getCollection().filter((card) => card.rarity === challenge.from);
+  const pool = (challenge) => getCollection().filter((card) => card.rarity === challenge.from && card.rating >= (challenge.giveMin || 0));
+  const wanted = (challenge) => `${RARITY_LABELS[challenge.from]}${challenge.giveMin ? ` de ${challenge.giveMin} ou plus` : ""}`;
   const available = (challenge) => pool(challenge).reduce((sum, card) => sum + card.ownedCount, 0);
 
   function renderList() {
@@ -46,9 +47,9 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
       const ready = have >= challenge.need;
       return `<li class="challenge-card${active?.id === challenge.id ? " is-active" : ""}" data-to="${esc(challenge.to)}" data-challenge="${esc(challenge.id)}">
         <h2>${esc(challenge.name)}</h2>
-        <p class="challenge-need">Échange <strong>${challenge.need} joueurs ${esc(RARITY_LABELS[challenge.from])}</strong></p>
+        <p class="challenge-need">Échange <strong>${challenge.need} joueurs ${esc(wanted(challenge))}</strong></p>
         <p class="challenge-reward">Reçois <strong>${esc(challenge.reward)}</strong></p>
-        <p class="challenge-have${ready ? " is-ready" : ""}">${have} ${esc(RARITY_LABELS[challenge.from])} dans ta collection</p>
+        <p class="challenge-have${ready ? " is-ready" : ""}">${have} ${esc(wanted(challenge))} dans ta collection</p>
         <button type="button" class="primary-button" data-open="${esc(challenge.id)}"${ready ? "" : " disabled"}>${ready ? "Composer l’équipe" : `Il en manque ${challenge.need - have}`}</button>
       </li>`;
     }).join("");
@@ -82,7 +83,7 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
     panel.innerHTML = `
       <div class="challenge-head">
         <h2>${esc(active.name)}</h2>
-        <p>Choisis ${active.need} joueurs ${esc(RARITY_LABELS[active.from])}. Ils quitteront ton club en échange de ${esc(active.reward)}.</p>
+        <p>Choisis ${active.need} joueurs ${esc(wanted(active))}. Ils quitteront ton club en échange de ${esc(active.reward)}.</p>
         <div class="challenge-dots" role="img" aria-label="${count} joueurs sur ${active.need}">${dots}</div>
         <p class="challenge-count" role="status">${count} / ${active.need} joueurs</p>
         <div class="challenge-actions">
