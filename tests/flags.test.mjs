@@ -15,6 +15,13 @@ test("unknown or missing nationalities have no flag", () => {
   for (const value of ["Non renseign?e", "Not reported", "", null, undefined]) assert.equal(flagCode(value), null);
 });
 
+test("English country names from Wikidata and Bretagne have a flag file", () => {
+  for (const [name, code] of [["Algeria", "dz"], ["Morocco", "ma"], ["Czech Republic", "cz"], ["Bosnia and Herzegovina", "ba"], ["Turkey", "tr"], ["Ecuador", "ec"], ["Bretagne", "fr"], ["England", "gb-eng"]]) {
+    assert.equal(flagCode(name), code, name);
+    assert.ok(existsSync(new URL(`../public/flags/${code}.webp`, import.meta.url)), name);
+  }
+});
+
 test("every flag the table can return exists as a file", () => {
   for (const value of ["France", "Espagne", "ENG", "SCO", "WAL", "NIR", "Kosovo", "Serbie", "Mexique", "Martinique"]) {
     assert.ok(existsSync(new URL(`../public/flags/${flagCode(value)}.webp`, import.meta.url)), value);
