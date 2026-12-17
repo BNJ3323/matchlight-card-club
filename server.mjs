@@ -762,6 +762,7 @@ export function createAppServer({
         ...supabaseConfig,
         rosterSources: ROSTER_CATALOGS.filter(({ prefix }) => prefix !== "ic").map(({ catalog }) => catalog.source),
         catalogAdminEmail: env.SUPABASE_CATALOG_ADMIN_EMAIL,
+        footballToken: env.FOOTBALL_DATA_TOKEN || "",
         onFriendly: (matchId, kind) => { discord.notifyFriendly(matchId, kind); },
         onBan: (userId, until) => { if (userId) bans.set(userId, until); },
         onAlert,
@@ -803,6 +804,7 @@ export function createAppServer({
             friends: Boolean(supabaseConfig),
             ranking: Boolean(supabaseConfig),
             trades: Boolean(supabaseConfig),
+            bets: Boolean(supabaseConfig && env.FOOTBALL_DATA_TOKEN),
             chat: Boolean(supabaseConfig),
             discord: Boolean(discord?.enabled)
           });

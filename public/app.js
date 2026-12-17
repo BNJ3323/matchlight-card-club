@@ -11,6 +11,7 @@ import { createRankingView } from "/ranking.js";
 import { createCalendarView } from "./calendar-view.js";
 import { createDiscordGate } from "./discord-gate.js";
 import { createTradesView } from "/trades-view.js";
+import { createBetsView } from "/bets-view.js";
 import { createChat } from "/chat.js";
 import { createDailyReward } from "/daily.js";
 import { cardThemeStyle, cardThemeVars, kitMarkup, loadKits } from "/kit.js";
@@ -183,6 +184,7 @@ function showAuth(feedback = "", isError = false) {
   if (typeof friendsView !== "undefined") friendsView.disable();
   if (typeof rankingView !== "undefined") rankingView.disable();
   if (typeof tradesView !== "undefined") tradesView.disable();
+  if (typeof betsView !== "undefined") betsView.disable();
   if (typeof chatView !== "undefined") chatView.disable();
   elements.authFeedback.textContent = feedback;
   elements.authFeedback.classList.toggle("is-error", isError);
@@ -206,6 +208,7 @@ async function showGame() {
   if (authEnabled && friendsEnabled) friendsView.enable();
   if (authEnabled && rankingEnabled) rankingView.enable();
   if (authEnabled && tradesEnabled) tradesView.enable();
+  if (authEnabled && betsEnabled) betsView.enable();
   if (authEnabled && chatEnabled) chatView.enable();
   if (marketWatch && authEnabled) marketView.watchSales();
   if (authEnabled && leagueEnabled) startPresence();
@@ -228,6 +231,7 @@ let teamsEnabled = false;
 let friendsEnabled = false;
 let rankingEnabled = false;
 let tradesEnabled = false;
+let betsEnabled = false;
 let chatEnabled = false;
 let discordEnabled = false;
 let leagueEnabled = false;
@@ -245,8 +249,10 @@ async function startApp() {
     friendsEnabled = Boolean(config.friends);
     rankingEnabled = Boolean(config.ranking);
     tradesEnabled = Boolean(config.trades);
+    betsEnabled = Boolean(config.bets);
     chatEnabled = Boolean(config.chat);
     discordEnabled = Boolean(config.discord);
+    if (betsEnabled) document.querySelector("#betsNav").hidden = false;
     if (tradesEnabled) {
       document.querySelector("#tradesNav").hidden = false;
       document.querySelector(".main-nav").classList.add("has-trades");
@@ -674,6 +680,8 @@ function showView(name) {
   else marketView.hide();
   if (name === "challenges") challengesView.show();
   if (name === "trades") tradesView.show();
+  if (name === "bets") betsView.show();
+  else betsView.hide();
   if (name === "pack") setCue(0);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -887,6 +895,16 @@ const tradesView = createTradesView({
   escapeHtml,
   getCollection: () => collectionCards,
   onTraded: () => refreshClub({ includeCatalog: false })
+});
+
+const betsView = createBetsView({
+  requestJson,
+  setToast,
+  escapeHtml,
+  onBet: (credits) => {
+    clubState.credits = credits;
+    elements.creditCount.textContent = credits.toLocaleString("fr-FR");
+  }
 });
 
 const challengesView = createChallengesView({
