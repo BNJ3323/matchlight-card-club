@@ -260,7 +260,8 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
         aria-label="${escapeHtml(card.name)}, ${card.rating}, ${place}${offPosition ? ", hors poste" : ""}. Modifier">
       <span class="team-slot-face">${kitMarkup(card, { crop: "mini" })}<b class="team-slot-rating">${card.rating}</b></span>
       <span class="team-slot-name">${escapeHtml(shortName(card))}</span>
-      <span class="team-slot-pos">${escapeHtml(positionLabel(card.position))}</span>
+      <span class="team-slot-own">${escapeHtml(positionLabel(card.position))}</span>
+      <span class="team-slot-pos">${escapeHtml(label)}</span>
     </button>`;
   }
 
