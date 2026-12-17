@@ -1,5 +1,5 @@
 import { CHALLENGES } from "./public/challenges.js";
-import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
+import { emptyLineup, misplacedStarters, normalizeLineup } from "./lineup-domain.mjs";
 import { findPackType } from "./public/pack-types.js";
 import { describeRequest } from "./alerts.mjs";
 import { normalizeCard, parseCatalogSearch, presentCard, POSITIONS, RARITIES } from "./card-domain.mjs";
@@ -196,6 +196,17 @@ export function createSupabaseApiHandler({
     return sendJson(response, 404, { error: "Route API introuvable." });
   }
 
+  // Position rules: a starter newly put on a spot must be able to play there (see public/position-rules.js).
+  async function checkPositions(lineup, previous, accessToken) {
+    const ids = lineup.starters.filter(Boolean);
+    if (!ids.length) return;
+    const rows = await rpc("matchlight_card_positions", { p_ids: ids }, { accessToken });
+    const cards = new Map((Array.isArray(rows) ? rows : []).map((row) => [row.id, { playerId: row.player_id, position: row.position }]));
+    if (misplacedStarters(lineup, previous, cards).length) {
+      throw Object.assign(new Error("Un joueur est placé à un poste qu’il ne peut pas occuper."), { status: 400 });
+    }
+  }
+
   // Several named teams per club; the one flagged for the league is what the championship plays.
   async function handleTeams(request, response, url, accessToken) {
     if (request.method === "GET" && url.pathname === "/api/teams") {
@@ -217,6 +228,8 @@ export function createSupabaseApiHandler({
     const [, id, action] = match;
     if (request.method === "PUT" && !action) {
       const lineup = normalizeLineup(await readJson(request));
+      const teams = await rpc("matchlight_teams", {}, { accessToken });
+      await checkPositions(lineup, Array.isArray(teams) ? teams.find((team) => team.id === id) : null, accessToken);
       return sendJson(response, 200, await rpc("matchlight_team_save", {
         p_id: id, p_formation: lineup.formation, p_starters: lineup.starters, p_bench: lineup.bench
       }, { accessToken }));
@@ -523,6 +536,7 @@ export function createSupabaseApiHandler({
 
     if (request.method === "PUT" && url.pathname === "/api/lineup") {
       const lineup = normalizeLineup(await readJson(request));
+      await checkPositions(lineup, await rpc("matchlight_lineup", {}, { accessToken }), accessToken);
       const saved = await rpc("matchlight_save_lineup", {
         p_formation: lineup.formation,
         p_starters: lineup.starters,

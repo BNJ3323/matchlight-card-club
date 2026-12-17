@@ -4417,3 +4417,11 @@ AS $function$
 $function$;
 REVOKE ALL ON FUNCTION public.matchlight_lineup_names(jsonb, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.matchlight_lineup_names(jsonb, jsonb) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_card_positions(p_ids text[])
+RETURNS TABLE(id text, player_id text, "position" text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT c.id, c.player_id, c."position" FROM public.cards c WHERE c.id = ANY(p_ids) AND auth.uid() IS NOT NULL;
+$$;
+REVOKE ALL ON FUNCTION public.matchlight_card_positions(text[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_card_positions(text[]) TO authenticated;

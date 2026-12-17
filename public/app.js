@@ -16,7 +16,8 @@ import { createDailyReward } from "/daily.js";
 import { cardThemeStyle, cardThemeVars, kitMarkup, loadKits } from "/kit.js";
 import { initLanguage } from "/i18n.js";
 import { createSettings, loadTheme } from "/settings.js";
-import { positionLabel, fillPositionSelect } from "/positions.js";
+import { positionLabel, positionName, fillPositionSelect } from "/positions.js";
+import { playedPositions } from "/position-rules.js";
 
 loadKits();
 loadTheme();
@@ -78,6 +79,7 @@ const elements = {
   detailCard: document.querySelector("#detailCard"),
   detailRating: document.querySelector("#detailRating"),
   detailPosition: document.querySelector("#detailPosition"),
+  detailPositions: document.querySelector("#detailPositions"),
   detailPortrait: document.querySelector("#detailPortrait"),
   detailCardName: document.querySelector("#detailCardName"),
   detailRarity: document.querySelector("#detailRarity"),
@@ -518,6 +520,9 @@ function showPlayerDetail(card) {
   elements.detailEdition.textContent = `${card.edition} · ${positionLabel(card.position)}`;
   elements.detailName.textContent = card.name;
   elements.detailMeta.textContent = `${card.club} · ${card.league} · ${card.nationality}`;
+  const played = playedPositions(card);
+  elements.detailPositions.hidden = played.length < 2;
+  elements.detailPositions.innerHTML = played.length < 2 ? "" : `<span class="detail-positions-label">Postes joués</span>${played.map((code, index) => `<span class="detail-position${index === 0 ? " is-main" : ""}" title="${escapeHtml(positionName(code))}${index === 0 ? " (poste principal)" : ""}">${escapeHtml(positionLabel(code))}</span>`).join("")}`;
   elements.detailStats.innerHTML = statLabels.map(({ key, label }) => `
     <div><dt>${label}</dt><dd>${card.stats[key]}</dd></div>
   `).join("");

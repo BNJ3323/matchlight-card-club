@@ -1749,3 +1749,10 @@ img, svg, canvas, video { max-width: 100%; }
   .collection-grid .inspect-card span { display: none; }
   .collection-grid .card-stats { gap: 2px; }
 }
+
+/* Fiche joueur : les postes qu'il a joués (le principal est affiché sur la carte). */
+.detail-positions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -8px 0 18px; }
+.detail-positions[hidden] { display: none; }
+.detail-positions-label { margin-right: 4px; color: var(--muted); font-size: 11px; letter-spacing: .08em; }
+.detail-position { padding: 4px 9px; border: 1px solid var(--line-strong); color: var(--white); font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+.detail-position.is-main { border-color: var(--dawn); color: var(--dawn); }
