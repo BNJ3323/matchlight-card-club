@@ -1,0 +1,53 @@
+name: Application Android
+
+# Construit l'application (APK de test à chaque push touchant android/, et AAB signé pour Google Play
+# quand les secrets de signature sont configurés). Lancement manuel possible depuis l'onglet Actions.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.MATCHLIGHT_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: "SDK Android (préinstallé sur le runner), licences et plateforme 35"
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" || true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: APK de test (signé avec la clé de debug)
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Bundle signé pour Google Play (si la clé est configurée)
+        if: ${{ env.KEYSTORE_B64 != '' }}
+        working-directory: android
+        env:
+          MATCHLIGHT_KEYSTORE_PASSWORD: ${{ secrets.MATCHLIGHT_KEYSTORE_PASSWORD }}
+          MATCHLIGHT_KEY_ALIAS: ${{ secrets.MATCHLIGHT_KEY_ALIAS }}
+          MATCHLIGHT_KEY_PASSWORD: ${{ secrets.MATCHLIGHT_KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/matchlight.jks"
+          MATCHLIGHT_KEYSTORE="$RUNNER_TEMP/matchlight.jks" gradle bundleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matchlight-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        if: ${{ env.KEYSTORE_B64 != '' }}
+        with:
+          name: matchlight-release-aab
+          path: android/app/build/outputs/bundle/release/*.aab

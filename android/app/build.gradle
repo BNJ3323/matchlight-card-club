@@ -1,0 +1,51 @@
+plugins {
+    id "com.android.application"
+}
+
+// Signature : en CI, le keystore et ses mots de passe viennent des variables d'environnement (voir android/README.md).
+def keystorePath = System.getenv("MATCHLIGHT_KEYSTORE")
+
+android {
+    namespace "com.matchlight.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.matchlight.app"
+        minSdk 23
+        targetSdk 35
+        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+        versionName "1.0.0"
+        manifestPlaceholders = [
+            hostName: "matchlight.onrender.com",
+            defaultUrl: "https://matchlight.onrender.com/",
+            launcherName: "Matchlight"
+        ]
+    }
+
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv("MATCHLIGHT_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("MATCHLIGHT_KEY_ALIAS") ?: "matchlight"
+                keyPassword System.getenv("MATCHLIGHT_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystorePath) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}
