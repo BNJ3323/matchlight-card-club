@@ -104,13 +104,80 @@ export function findCard(lineup, cardId) {
 
 // Best possible team: each line of the formation gets the highest-rated cards of that position group,
 // one card per player (the best season). The bench takes the best spare goalkeeper, then the best remaining cards.
+// Minimum-cost assignment (Hungarian algorithm): rows = spots, columns = candidates, rows <= columns.
+function assign(cost) {
+  const n = cost.length;
+  const m = cost[0].length;
+  const u = Array(n + 1).fill(0);
+  const v = Array(m + 1).fill(0);
+  const owner = Array(m + 1).fill(0);
+  const way = Array(m + 1).fill(0);
+  for (let row = 1; row <= n; row += 1) {
+    owner[0] = row;
+    let free = 0;
+    const minv = Array(m + 1).fill(Infinity);
+    const used = Array(m + 1).fill(false);
+    do {
+      used[free] = true;
+      const current = owner[free];
+      let delta = Infinity;
+      let next = 0;
+      for (let col = 1; col <= m; col += 1) {
+        if (used[col]) continue;
+        const reduced = cost[current - 1][col - 1] - u[current] - v[col];
+        if (reduced < minv[col]) { minv[col] = reduced; way[col] = free; }
+        if (minv[col] < delta) { delta = minv[col]; next = col; }
+      }
+      for (let col = 0; col <= m; col += 1) {
+        if (used[col]) { u[owner[col]] += delta; v[col] -= delta; } else minv[col] -= delta;
+      }
+      free = next;
+    } while (owner[free] !== 0);
+    do { const previous = way[free]; owner[free] = owner[previous]; free = previous; } while (free);
+  }
+  const result = Array(n).fill(-1);
+  for (let col = 1; col <= m; col += 1) if (owner[col]) result[owner[col] - 1] = col - 1;
+  return result;
+}
+
+// Best possible team under the position rules: the 11 starters are the combination with the highest total
+// rating where every player stands on a spot he can play (his own positions plus the allowed swaps), one
+// card per player. On equal ratings a player on his natural position wins. The bench takes the best
+// spare goalkeeper, then the best remaining cards.
 export function autoLineup(cards, formation) {
   const slots = formationSlots(formation);
   const ranked = [...cards]
     .filter((card) => groupOf(card.position))
     .sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name, "fr") || (a.id < b.id ? -1 : 1));
+  // Positions belong to the player, so only his best card can start.
+  const bestOfPlayer = new Map();
+  for (const card of ranked) if (!bestOfPlayer.has(card.playerId)) bestOfPlayer.set(card.playerId, card);
+  const players = [...bestOfPlayer.values()];
+  // Enough candidates per spot to leave room for the others to take the best ones.
+  const pool = new Set();
+  for (const slot of slots) players.filter((card) => canPlay(card, slot.label)).slice(0, slots.length + 3).forEach((card) => pool.add(card));
+  const candidates = [...pool];
+  const FORBIDDEN = 1e6;
+  const EMPTY = 1e5;
+  const columns = Math.max(candidates.length, slots.length);
+  const cost = slots.map((slot, row) => Array.from({ length: columns }, (unused, col) => {
+    const card = candidates[col];
+    if (!card) return EMPTY;
+    if (!canPlay(card, slot.label)) return FORBIDDEN;
+    const natural = card.position === SLOT_POSITION[slot.label] ? 0.01 : 0;
+    // Tiny bias so that, between equal choices, the better card takes the earlier spot.
+    return -(card.rating + natural + card.rating * 1e-6 * (slots.length - row));
+  }));
+  const chosen = candidates.length ? assign(cost) : slots.map(() => -1);
   const usedPlayers = new Set();
   const usedCards = new Set();
+  const starters = slots.map((slot, row) => {
+    const card = candidates[chosen[row]];
+    if (!card || cost[row][chosen[row]] >= EMPTY) return null;
+    usedPlayers.add(card.playerId);
+    usedCards.add(card.id);
+    return card.id;
+  });
   const take = (predicate) => {
     const card = ranked.find((candidate) => !usedPlayers.has(candidate.playerId) && !usedCards.has(candidate.id) && predicate(candidate));
     if (!card) return null;
@@ -118,7 +185,6 @@ export function autoLineup(cards, formation) {
     usedCards.add(card.id);
     return card.id;
   };
-  const starters = slots.map((slot) => take((card) => card.position === SLOT_POSITION[slot.label]) || take((card) => canPlay(card, slot.label)));
   const bench = Array(BENCH).fill(null);
   bench[0] = take((card) => groupOf(card.position) === "GK");
   for (let index = 1; index < BENCH; index += 1) bench[index] = take(() => true);

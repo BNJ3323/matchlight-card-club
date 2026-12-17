@@ -75,3 +75,30 @@ test("un changement de formation envoie sur le banc ceux qui n'ont plus de place
   const placed = [...next.starters, ...next.bench].filter(Boolean);
   assert.equal(new Set(placed).size, placed.length);
 });
+
+test("remplir automatiquement : le meilleur onze possible sous les règles de poste", () => {
+  const slots = formationSlots("4-3-3");
+  const mk = (id, position, rating) => card(id, position, { rating });
+  const cards = [
+    mk("gk", "GK", 80), mk("lb", "LB", 80), mk("cb1", "CB", 80), mk("cb2", "CB", 79), mk("rb", "RB", 80),
+    mk("cm1", "CM", 80), mk("cm2", "CM", 79), mk("cm3", "CM", 78),
+    mk("st-star", "ST", 95), mk("rw", "RW", 85), mk("lw", "LW", 84),
+    // ailier droit très fort : doit jouer AD, pas BU (qu'il ne sait pas jouer) ; MDC/MOC peuvent suppléer au milieu
+    mk("cam-star", "CAM", 92), mk("cdm-star", "CDM", 91), mk("st2", "ST", 70)
+  ];
+  const lineup = autoLineup(cards, "4-3-3");
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  lineup.starters.forEach((id, i) => assert.equal(canPlay(byId.get(id), slots[i].label), true, `${slots[i].label}: ${id}`));
+  const starters = new Set(lineup.starters);
+  assert.ok(starters.has("st-star") && starters.has("cam-star") && starters.has("cdm-star"), "les meilleurs milieux et le meilleur buteur jouent");
+  assert.ok(!starters.has("st2"));
+  assert.equal(lineup.starters[slots.findIndex((s) => s.label === "BU")], "st-star");
+  assert.equal(new Set(lineup.starters.filter(Boolean)).size, 11);
+});
+
+test("remplir automatiquement : un seul exemplaire par joueur et pas de case vide inutile", () => {
+  const cards = [card("a1", "GK", { playerId: "p-a" }), card("a2", "GK", { playerId: "p-a", rating: 90 })];
+  const lineup = autoLineup(cards, "4-3-3");
+  assert.equal(lineup.starters[0], "a2");
+  assert.equal(lineup.starters.filter(Boolean).length, 1);
+});
