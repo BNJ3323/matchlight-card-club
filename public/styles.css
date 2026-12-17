@@ -1833,3 +1833,7 @@ img, svg, canvas, video { max-width: 100%; }
 .bet-row small { display: block; opacity: .7; }
 .bet-row-state { text-align: right; white-space: nowrap; }
 @media (max-width: 520px) { .bet-odd b { font-size: 17px; } .bet-row { flex-direction: column; gap: 4px; } .bet-row-state { text-align: left; } }
+
+/* Record against a friend (wins-losses in friendly matches), next to the name */
+.friends-nick { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.friend-record { flex: none; margin-left: 2px; padding: 2px 8px; border: 1px solid var(--line-strong); font-size: 13px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; font-variant-numeric: tabular-nums; }

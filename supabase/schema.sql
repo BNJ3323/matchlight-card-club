@@ -2637,10 +2637,24 @@ BEGIN
       SELECT jsonb_agg(jsonb_build_object(
         'id', f.id, 'name', a.name,
         'online', coalesce(a.last_seen_at > now() - interval '2 minutes', false),
-        'since', f.accepted_at
+        'since', f.accepted_at,
+        'wins', r.wins, 'losses', r.losses, 'draws', r.draws
       ) ORDER BY lower(a.name))
       FROM public.friendships AS f
       JOIN public.accounts AS a ON a.id = CASE WHEN f.requester_id = v_user_id THEN f.addressee_id ELSE f.requester_id END
+      -- My record against this friend in friendly matches (played ones only).
+      CROSS JOIN LATERAL (
+        SELECT count(*) FILTER (WHERE x.mine > x.theirs) AS wins,
+               count(*) FILTER (WHERE x.mine < x.theirs) AS losses,
+               count(*) FILTER (WHERE x.mine = x.theirs) AS draws
+        FROM (
+          SELECT CASE WHEN m.challenger_id = v_user_id THEN m.challenger_goals ELSE m.opponent_goals END AS mine,
+                 CASE WHEN m.challenger_id = v_user_id THEN m.opponent_goals ELSE m.challenger_goals END AS theirs
+          FROM public.friendly_matches AS m
+          WHERE m.status = 'played'
+            AND ((m.challenger_id = v_user_id AND m.opponent_id = a.id) OR (m.challenger_id = a.id AND m.opponent_id = v_user_id))
+        ) AS x
+      ) AS r
       WHERE f.status = 'accepted' AND v_user_id IN (f.requester_id, f.addressee_id)
     ), '[]'::jsonb),
     'incoming', coalesce((
