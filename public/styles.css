@@ -1757,9 +1757,14 @@ img, svg, canvas, video { max-width: 100%; }
 .detail-position { padding: 4px 9px; border: 1px solid var(--line-strong); color: var(--white); font-size: 11px; font-weight: 800; letter-spacing: .1em; }
 .detail-position.is-main { border-color: var(--dawn); color: var(--dawn); }
 
-/* Équipe : le poste principal du joueur est écrit sous son nom (et non plus en petit en haut à droite). */
-.team-slot[data-club] .team-slot-pos {
+/* Équipe : sous chaque joueur, le poste de la case (la place dans la composition). Le poste du joueur reste en haut à droite. */
+#teamView .team-slot[data-club] .team-slot-own {
+  position: absolute; z-index: 2; right: 13%; top: 11%; font-size: 7px; letter-spacing: .1em; color: #ffc1d6;
+}
+#teamView .team-slot[data-club].is-off-position .team-slot-own { color: #ffcf6a; font-weight: 800; }
+#teamView .team-slot[data-club] .team-slot-pos {
   right: 4%; left: 4%; top: auto; bottom: 5%; z-index: 3; box-sizing: border-box; text-align: center;
   font-size: 9px; font-weight: 800; letter-spacing: .12em; color: #ffc1d6; text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
 }
-.team-slot[data-club] .team-slot-name { bottom: 17%; height: 15px; padding-top: 2px; background: none; border-top: 0; }
+#teamView .team-slot[data-club] .team-slot-name { bottom: 17%; height: 15px; padding-top: 2px; background: none; border-top: 0; }
+#teamView .team-slot[data-club].is-off-position .team-slot-pos { color: #ffcf6a; }
