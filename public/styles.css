@@ -1768,3 +1768,25 @@ img, svg, canvas, video { max-width: 100%; }
 }
 #teamView .team-slot[data-club] .team-slot-name { bottom: 17%; height: 15px; padding-top: 2px; background: none; border-top: 0; }
 #teamView .team-slot[data-club].is-off-position .team-slot-pos { color: #ffcf6a; }
+
+/* Équipe : petite fiche du joueur affichée quand la souris reste sur une carte. */
+.team-hovercard {
+  position: fixed; z-index: 1500; width: 250px; padding: 12px 14px; pointer-events: none;
+  border: 1px solid var(--line-strong); background: rgba(8, 12, 24, .96); box-shadow: 0 14px 40px rgba(0, 0, 0, .6);
+  font-size: 11px; line-height: 1.4; color: var(--white);
+}
+.team-hovercard[hidden] { display: none; }
+.team-hovercard p { margin: 0; }
+.team-hovercard-edition { color: var(--dawn); font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+.team-hovercard h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 0 2px; font: 400 21px/1.05 Impact, "Arial Narrow", sans-serif; text-transform: uppercase; }
+.team-hovercard h4 b { font-size: 18px; color: var(--dawn); }
+.team-hovercard-meta { color: var(--muted); }
+.team-hovercard-played { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px !important; }
+.team-hovercard-played span { margin-right: 2px; color: var(--muted); }
+.team-hovercard-played i { padding: 2px 6px; border: 1px solid var(--line-strong); font-style: normal; font-weight: 800; letter-spacing: .08em; }
+.team-hovercard-played i.is-main { border-color: var(--dawn); color: var(--dawn); }
+.team-hovercard-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 10px; margin: 10px 0 0; padding-top: 4px; border-top: 1px solid var(--line-strong); }
+.team-hovercard-stats div { display: flex; justify-content: space-between; gap: 4px; padding: 4px 0; color: var(--muted); font-size: 10px; }
+.team-hovercard-stats dt { letter-spacing: .04em; }
+.team-hovercard-stats dd { margin: 0; color: var(--white); font-variant-numeric: tabular-nums; font-weight: 700; }
+@media (hover: none) { .team-hovercard { display: none !important; } }

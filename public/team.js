@@ -1,6 +1,6 @@
 import { cardThemeStyle, kitMarkup } from "./kit.js";
-import { positionLabel, fillPositionSelect } from "./positions.js";
-import { SLOT_POSITION, canPlay } from "./position-rules.js";
+import { positionLabel, positionName, fillPositionSelect } from "./positions.js";
+import { SLOT_POSITION, canPlay, playedPositions } from "./position-rules.js";
 import { FORMATION_LINES } from "./formation-lines.js";
 // "Équipe" tab: pick a formation, 11 starters and 7 substitutes from the collection.
 // The server stores card ids only; this module resolves them against the collection.
@@ -13,6 +13,9 @@ const GROUP_OF = {
   MF: "MF", CDM: "MF", CM: "MF", CAM: "MF", LM: "MF", RM: "MF", FW: "FW", LW: "FW", RW: "FW", ST: "FW"
 };
 const PICKER_LIMIT = 60;
+const OUTFIELD_STATS = [["pace", "Vitesse"], ["shooting", "Tir"], ["passing", "Passe"], ["dribbling", "Dribble"], ["defending", "Défense"], ["physical", "Physique"]];
+const GOALKEEPER_STATS = [["diving", "Plongeon"], ["handling", "Jeu à la main"], ["kicking", "Jeu au pied"], ["reflexes", "Réflexes"], ["speed", "Vitesse"], ["positioning", "Placement"]];
+const HOVER_DELAY_MS = 450;
 
 export function groupOf(position) {
   return GROUP_OF[position] || null;
@@ -443,6 +446,64 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     if (dialog.open) dialog.close();
     target = null;
   }
+
+  // --- fiche en survol (souris uniquement) -------------------------------------------
+  // Quand la souris reste sur une carte, une petite fiche donne les infos principales du joueur.
+  const hoverCard = document.createElement("div");
+  hoverCard.className = "team-hovercard";
+  hoverCard.hidden = true;
+  hoverCard.setAttribute("role", "tooltip");
+  document.body.append(hoverCard);
+  let hoverTimer = null;
+  let hoverSlot = null;
+
+  function hideHoverCard() {
+    clearTimeout(hoverTimer);
+    hoverTimer = null;
+    hoverSlot = null;
+    hoverCard.hidden = true;
+  }
+
+  function showHoverCard(slot) {
+    const card = cardsById().get(lineup[slot.dataset.zone]?.[Number(slot.dataset.index)]);
+    if (!card) return;
+    const stats = (card.position === "GK" ? GOALKEEPER_STATS : OUTFIELD_STATS)
+      .map(([key, label]) => `<div><dt>${label}</dt><dd>${card.stats?.[key] ?? "–"}</dd></div>`).join("");
+    const played = playedPositions(card);
+    hoverCard.innerHTML = `
+      <p class="team-hovercard-edition">${escapeHtml(card.edition)} · ${escapeHtml(positionLabel(card.position))}</p>
+      <h4>${escapeHtml(card.name)} <b>${card.rating}</b></h4>
+      <p class="team-hovercard-meta">${escapeHtml(card.club)} · ${escapeHtml(card.league)} · ${escapeHtml(card.nationality)}</p>
+      ${played.length > 1 ? `<p class="team-hovercard-played"><span>Postes joués</span>${played.map((code, index) => `<i class="${index === 0 ? "is-main" : ""}" title="${escapeHtml(positionName(code))}">${escapeHtml(positionLabel(code))}</i>`).join("")}</p>` : ""}
+      <dl class="team-hovercard-stats">${stats}</dl>`;
+    hoverCard.hidden = false;
+    // Next to the card, flipped to the other side when it would leave the window.
+    const rect = slot.getBoundingClientRect();
+    const box = hoverCard.getBoundingClientRect();
+    const margin = 10;
+    let left = rect.right + margin;
+    if (left + box.width > window.innerWidth - margin) left = rect.left - margin - box.width;
+    left = Math.max(margin, Math.min(left, window.innerWidth - box.width - margin));
+    const top = Math.max(margin, Math.min(rect.top + rect.height / 2 - box.height / 2, window.innerHeight - box.height - margin));
+    hoverCard.style.left = `${left}px`;
+    hoverCard.style.top = `${top}px`;
+    hoverSlot = slot;
+  }
+
+  root.addEventListener("pointerover", (event) => {
+    if (event.pointerType !== "mouse") return;
+    const slot = event.target.closest(".team-slot");
+    if (!slot || slot === hoverSlot || dialog.open) return;
+    hideHoverCard();
+    if (slot.classList.contains("is-empty")) return;
+    hoverTimer = setTimeout(() => showHoverCard(slot), HOVER_DELAY_MS);
+  });
+  root.addEventListener("pointerout", (event) => {
+    const slot = event.target.closest(".team-slot");
+    if (slot && !slot.contains(event.relatedTarget)) hideHoverCard();
+  });
+  root.addEventListener("pointerdown", hideHoverCard);
+  document.addEventListener("scroll", hideHoverCard, true);
 
   // --- events -----------------------------------------------------------------------
   root.addEventListener("click", (event) => {
