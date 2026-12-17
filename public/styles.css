@@ -425,7 +425,7 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .detail-stats dd { margin: 0; color: var(--white); font-variant-numeric: tabular-nums; }
 .game-data-note { margin: 13px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .detail-ownership { margin-top: 17px; color: var(--dawn); font-size: 11px; }
-@keyframes card-rise { from { opacity: 0; transform: translateY(28px) scale(.97); filter: blur(3px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes card-rise { from { opacity: 0; transform: translateY(28px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes pull-common {
   0% { opacity: 0; transform: translateY(38px) scale(.93); filter: brightness(.55); clip-path: inset(16% 0 0); }
   60% { opacity: 1; filter: brightness(1.25); clip-path: inset(0); }
@@ -827,7 +827,7 @@ button, select, label { touch-action: manipulation; }
   /* Four tabs share the width, stay in reach while scrolling and read clearly. */
   .cue-rail {
     position: sticky; top: 0; z-index: 30; height: 52px; padding: 0 max(6px, env(safe-area-inset-left)) 0 max(6px, env(safe-area-inset-right));
-    background: rgba(8, 11, 20, .94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    background: rgba(8, 11, 20, .97);
   }
   .main-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; height: 100%; }
   .nav-button { min-height: 44px; height: 100%; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 0 2px; border-bottom: 2px solid transparent; }
@@ -1038,7 +1038,7 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 /* Menu déroulant (téléphone) : les onglets sortent de la barre et s'ouvrent depuis le bouton à côté du nom du site. */
 .menu-toggle { display: none; }
 @media (max-width: 860px) {
-  .topbar { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg2) 96%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); justify-content: flex-start; gap: 0; }
+  .topbar { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg2) 96%, transparent); justify-content: flex-start; gap: 0; }
   .menu-toggle { display: grid; place-items: center; width: 44px; height: 44px; margin-left: 6px; border: 1px solid var(--line-strong); background: transparent; cursor: pointer; }
   .menu-bars, .menu-bars::before, .menu-bars::after { display: block; width: 18px; height: 2px; background: var(--white); transition: transform .25s var(--ease), background-color .25s ease; }
   .menu-bars { position: relative; }

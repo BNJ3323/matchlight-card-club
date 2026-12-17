@@ -1,3 +1,4 @@
+import { setVisibleInterval } from "/ticker.js";
 import { kitMarkup } from "./kit.js";
 import { positionLabel, fillPositionSelect } from "./positions.js";
 // "Marché" tab: buy cards from other players with game credits, and manage my own listings.
@@ -130,7 +131,7 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
 
   function startLive() {
     stopLive();
-    liveTimer = setInterval(() => {
+    liveTimer = setVisibleInterval(() => {
       if (document.visibilityState !== "visible") return;
       if (tab === "buy") refreshBuy();
       else checkSales();
@@ -233,7 +234,7 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
     watchSales() {
       clearInterval(backgroundTimer);
       checkSales();
-      backgroundTimer = setInterval(checkSales, BACKGROUND_MS);
+      backgroundTimer = setVisibleInterval(checkSales, BACKGROUND_MS);
     },
     async list(cardId, price) {
       const result = await requestJson("/api/market/list", { method: "POST", body: JSON.stringify({ cardId, price }) });

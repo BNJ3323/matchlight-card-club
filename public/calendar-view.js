@@ -1,3 +1,4 @@
+import { setVisibleInterval } from "/ticker.js";
 // "Calendrier" tab: every match of the league round by round, plus my own season.
 const TIME_ZONE = "Europe/Paris";
 const dayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: TIME_ZONE });
@@ -128,7 +129,7 @@ export function createCalendarView({ requestJson, escapeHtml, openMatch, watchMa
       render();
       await load();
       clearInterval(timer);
-      timer = setInterval(load, 60_000);
+      timer = setVisibleInterval(load, 60_000);
     },
     hide() {
       clearInterval(timer);

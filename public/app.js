@@ -1,3 +1,4 @@
+import { setVisibleInterval } from "/ticker.js";
 import { createTeamView } from "/team.js";
 import { createLeagueView } from "/league.js";
 import { createHumanCheck } from "/human-check.js";
@@ -149,7 +150,7 @@ function showBan(until) {
     left.textContent = String(seconds);
     if (!seconds) { clearInterval(timer); cover.remove(); }
   };
-  const timer = setInterval(tick, 250);
+  const timer = setVisibleInterval(tick, 250);
   tick();
 }
 
@@ -223,7 +224,7 @@ function startPresence() {
     fetch("/api/presence", { method: "POST", credentials: "same-origin" }).catch(() => {});
   };
   ping();
-  presenceTimer = setInterval(ping, 60_000);
+  presenceTimer = setVisibleInterval(ping, 60_000);
   document.addEventListener("visibilitychange", ping);
 }
 
@@ -345,7 +346,7 @@ function renderState() {
   });
 }
 
-if (!freePackTimer) freePackTimer = setInterval(renderFreePackNote, 1000);
+if (!freePackTimer) freePackTimer = setVisibleInterval(renderFreePackNote, 1000);
 
 // The shop lists every pack: the free daily one and the 100 CR one are the standard pack, bought two ways.
 function renderPackShop() {
@@ -492,7 +493,9 @@ function applyCollectionFilters({ keepPage = false } = {}) {
   const position = elements.positionFilter.value;
   const rarity = elements.rarityFilter.value;
   const filtered = collectionCards.filter((card) => {
-    const matchesText = !query || [card.name, card.club, card.edition].some((value) => value.toLocaleLowerCase("fr").includes(query));
+    // The lower-cased text of a card never changes: compute it once, not on every key press.
+    card.searchKey ??= [card.name, card.club, card.edition].join("\n").toLocaleLowerCase("fr");
+    const matchesText = !query || card.searchKey.includes(query);
     return matchesText && (!position || card.position === position) && (!rarity || card.rarity === rarity);
   });
   const order = elements.sortFilter.value;
@@ -768,7 +771,11 @@ elements.packShop.addEventListener("click", (event) => {
 });
 renderPackShop();
 document.querySelector("#revealCollectionButton").addEventListener("click", () => showView("collection"));
-elements.collectionSearch.addEventListener("input", applyCollectionFilters);
+let collectionSearchTimer = 0;
+elements.collectionSearch.addEventListener("input", () => {
+  clearTimeout(collectionSearchTimer);
+  collectionSearchTimer = setTimeout(applyCollectionFilters, 120);
+});
 fillPositionSelect(elements.positionFilter);
 fillPositionSelect(elements.cataloguePosition);
 elements.positionFilter.addEventListener("change", applyCollectionFilters);

@@ -1,5 +1,6 @@
 // Friends: a button next to the credits opens the list, the request form (by pseudo) and the
 // pending requests to accept or decline. The rules and limits live in the database.
+import { setVisibleInterval } from "/ticker.js";
 import { createChanceStage } from "./chance-stage.js";
 import { positionLabel } from "./positions.js";
 import { liveState, matchElapsed } from "./chances.js";
@@ -230,8 +231,8 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     renderMatch();
     if (!friendly.open) friendly.showModal();
     if (match.status === "playing") {
-      matchTimer = setInterval(renderMatch, 1000);
-      matchPoll = setInterval(pollMatch, 1500);
+      matchTimer = setVisibleInterval(renderMatch, 1000);
+      matchPoll = setVisibleInterval(pollMatch, 1500);
     }
   }
 
@@ -321,7 +322,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       button.hidden = false;
       refresh({ quiet: true });
       clearInterval(timer);
-      timer = setInterval(() => refresh({ quiet: true }), BADGE_REFRESH_MS);
+      timer = setVisibleInterval(() => refresh({ quiet: true }), BADGE_REFRESH_MS);
     },
     disable() {
       button.hidden = true;

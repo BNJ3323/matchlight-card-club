@@ -1,3 +1,4 @@
+import { setVisibleInterval } from "/ticker.js";
 // Written chat under the home headline: everyone who is signed in sees the same room.
 const POLL_MS = 4000;
 
@@ -151,7 +152,7 @@ export function createChat({ requestJson, setToast, escapeHtml, onBonus, onBuzz,
     enable() {
       root.hidden = false;
       clearInterval(timer);
-      timer = setInterval(poll, POLL_MS);
+      timer = setVisibleInterval(poll, POLL_MS);
       poll();
     },
     disable() {

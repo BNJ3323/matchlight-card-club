@@ -259,7 +259,7 @@ function observe() {
       else if (record.type === "attributes") attributes(record.target);
       else record.addedNodes.forEach(walk);
     }
-    connect();
+    if (lang === "en") connect();
   });
   connect();
 }
@@ -275,7 +275,9 @@ export function setLanguage(next, { save = true } = {}) {
   observe();
   observer.disconnect();
   walk(document.body);
-  connect();
+  // In French there is nothing to translate: watching every DOM change would only cost time
+  // (the live matches and the chat re-render all the time).
+  if (lang === "en") connect();
   document.dispatchEvent(new CustomEvent("matchlight:language", { detail: lang }));
 }
 
