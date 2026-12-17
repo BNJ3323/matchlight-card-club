@@ -1,5 +1,6 @@
 // "Ligue" tab: waiting queue, the next match with the opposing team, standings and fixtures.
 // All rules (schedule, freeze one hour before the match, simulation) live in the database; this file only displays them.
+import { setVisibleInterval } from "/ticker.js";
 import { formationSlots } from "/team.js";
 import { cardThemeStyle, kitMarkup } from "./kit.js";
 import { positionLabel } from "./positions.js";
@@ -129,6 +130,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     } else {
       note = `Tu es n°${queue.position} dans la file.`;
     }
+    painted = null;
     body.innerHTML = `
       <article class="league-card">
         <p class="league-kicker">FILE D’ATTENTE</p>
@@ -293,7 +295,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     }
     watched = { ...result, receivedAt: now() };
     clearInterval(watchTimer);
-    watchTimer = setInterval(() => { pollWatch(); if (watched) render(); }, 1000);
+    watchTimer = setVisibleInterval(() => { pollWatch(); if (watched) render(); }, 1000);
     render();
   }
 
@@ -334,8 +336,8 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     if (elapsed < 0 || elapsed >= 200_000) return;
     pollLive().then(() => {
       if (!live || liveTimer) return;
-      liveTimer = setInterval(() => { if (live) render(); }, 1000);
-      livePoll = setInterval(pollLive, 1500);
+      liveTimer = setVisibleInterval(() => { if (live) render(); }, 1000);
+      livePoll = setVisibleInterval(pollLive, 1500);
     });
   }
 
@@ -395,18 +397,22 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
         <tbody>${rows}</tbody></table></div></article>`;
   }
 
+  let painted = null;
   function render() {
     if (failure) {
+      painted = null;
       body.innerHTML = `<p class="league-note is-error">${esc(failure)}</p>`;
       return;
     }
     if (!data) {
+      painted = null;
       body.innerHTML = `<p class="league-note">Chargement du championnat…</p>`;
       return;
     }
     if (!data.league) {
       heading.textContent = "En attente de joueurs.";
       renderQueue();
+      painted = null;
       body.insertAdjacentHTML("afterbegin", pseudoMarkup());
       body.insertAdjacentHTML("beforeend", queueAdminMarkup());
       return;
@@ -416,7 +422,12 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     const banner = data.league.status === "active" && starts > now()
       ? `<p class="league-banner">Le championnat commence le ${esc(dayFormat.format(starts))}. La première journée se joue le mercredi suivant ce lundi.</p>`
       : "";
-    body.innerHTML = pseudoMarkup() + banner + nextMatchMarkup() + (current() ? "" : liveListMarkup()) + standingsMarkup() + queueAdminMarkup();
+    // This runs every second during a live match: only touch the page when the markup really changed.
+    const html = pseudoMarkup() + banner + nextMatchMarkup() + (current() ? "" : liveListMarkup()) + standingsMarkup() + queueAdminMarkup();
+    if (html !== painted) {
+      painted = html;
+      body.innerHTML = html;
+    }
     mountStage();
   }
 
@@ -549,8 +560,8 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       render();
       await load();
       clearInterval(timer);
-      timer = setInterval(load, REFRESH_MS);
-      kickoffWatch = setInterval(watchKickoff, 1000);
+      timer = setVisibleInterval(load, REFRESH_MS);
+      kickoffWatch = setVisibleInterval(watchKickoff, 1000);
     },
     watchMatch,
     hide() {

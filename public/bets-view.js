@@ -1,3 +1,4 @@
+import { setVisibleInterval } from "/ticker.js";
 // "Paris" tab: bet game credits on the real matches of Ligue 1, Liga and the Premier League.
 // One bet per match, 1 to 1000 credits, closed at kick-off. The server prices the odds, takes the
 // stake and pays the winners once the match is finished.
@@ -180,7 +181,7 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
       body.innerHTML = loaded ? body.innerHTML : `<p class="bet-empty">Chargement des matchs…</p>`;
       await load();
       render();
-      timer = setInterval(load, REFRESH_MS);
+      timer = setVisibleInterval(load, REFRESH_MS);
     },
     hide() {
       clearInterval(timer);

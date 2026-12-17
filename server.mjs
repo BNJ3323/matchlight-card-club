@@ -1,9 +1,10 @@
 import { FREE_PACK_LIMIT, freePackStatus, refillFreePacks, takeFreePack } from "./free-packs.mjs";
 import { createServer as createHttpServer } from "node:http";
-import { readFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, mkdirSync, existsSync, statSync } from "node:fs";
+import { brotliCompressSync, gzipSync, constants as zlibConstants } from "node:zlib";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { LOGIN_REWARDS, nextLoginDay } from "./daily-login.mjs";
 import { POSITIONS, RARITIES, STAT_KEYS, normalizeCard, normalizeSearchText, parseCatalogSearch, presentCard } from "./card-domain.mjs";
@@ -679,7 +680,30 @@ function createApiHandler(db) {
   };
 }
 
-function serveStatic(response, pathname) {
+// Static files are read, hashed and compressed once, then served from memory until the file changes:
+// the browser revalidates with the ETag (a 304 with no body) instead of downloading ~470 KB of scripts
+// and styles on every visit.
+const COMPRESSIBLE = new Set([".css", ".html", ".js", ".json", ".svg"]);
+const STATIC_CACHE = new Map();
+function staticEntry(filePath) {
+  const { mtimeMs, size } = statSync(filePath);
+  const cached = STATIC_CACHE.get(filePath);
+  if (cached && cached.mtimeMs === mtimeMs && cached.size === size) return cached;
+  const body = readFileSync(filePath);
+  const compress = COMPRESSIBLE.has(extname(filePath)) && body.length > 1024;
+  const entry = {
+    mtimeMs,
+    size,
+    body,
+    etag: `"${createHash("sha1").update(body).digest("base64url").slice(0, 27)}"`,
+    br: compress ? brotliCompressSync(body, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 8 } }) : null,
+    gzip: compress ? gzipSync(body, { level: 9 }) : null
+  };
+  STATIC_CACHE.set(filePath, entry);
+  return entry;
+}
+
+function serveStatic(response, pathname, request = null) {
   let requestedPath;
   try {
     requestedPath = pathname === "/" ? "/index.html" : decodeURIComponent(pathname);
@@ -704,13 +728,32 @@ function serveStatic(response, pathname) {
     response.writeHead(404);
     return response.end("Not found");
   }
-  const contentType = MIME_TYPES[extname(filePath)] || "application/octet-stream";
-  response.writeHead(200, {
+  const extension = extname(filePath);
+  const contentType = MIME_TYPES[extension] || "application/octet-stream";
+  const entry = staticEntry(filePath);
+  const headers = {
     "Content-Type": contentType,
     "X-Content-Type-Options": "nosniff",
-    "Cache-Control": extname(filePath) === ".webp" ? "public, max-age=86400" : "no-cache"
-  });
-  response.end(readFileSync(filePath));
+    "Cache-Control": extension === ".webp" ? "public, max-age=86400" : "no-cache",
+    ETag: entry.etag,
+    Vary: "Accept-Encoding"
+  };
+  if (request?.headers["if-none-match"] === entry.etag) {
+    response.writeHead(304, headers);
+    return response.end();
+  }
+  const accepted = String(request?.headers["accept-encoding"] || "");
+  let body = entry.body;
+  if (entry.br && /\bbr\b/.test(accepted)) {
+    body = entry.br;
+    headers["Content-Encoding"] = "br";
+  } else if (entry.gzip && /\bgzip\b/.test(accepted)) {
+    body = entry.gzip;
+    headers["Content-Encoding"] = "gzip";
+  }
+  headers["Content-Length"] = body.length;
+  response.writeHead(200, headers);
+  response.end(body);
 }
 
 function getSupabaseConfig(env) {
@@ -850,7 +893,7 @@ export function createAppServer({
       response.writeHead(405, { Allow: "GET, HEAD" });
       return response.end("Method not allowed");
     }
-    if (serveStatic(response, url.pathname) === "bad") noteBadRequest();
+    if (serveStatic(response, url.pathname, request) === "bad") noteBadRequest();
   };
   const server = createHttpServer((request, response) => {
     // Any failure answers with an error instead of taking the whole process down.

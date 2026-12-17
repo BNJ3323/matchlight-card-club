@@ -1,3 +1,4 @@
+import { setVisibleInterval } from "/ticker.js";
 import { kitMarkup } from "./kit.js";
 import { positionLabel } from "./positions.js";
 // "Échanges" tab: swap cards with friends. You pick up to 5 of your cards and up to 5 of a friend's,
@@ -233,7 +234,7 @@ export function createTradesView({ requestJson, setToast, escapeHtml, getCollect
       active = true;
       load();
       clearInterval(timer);
-      timer = setInterval(load, REFRESH_MS);
+      timer = setVisibleInterval(load, REFRESH_MS);
     },
     disable() {
       active = false;

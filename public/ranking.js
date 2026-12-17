@@ -1,3 +1,4 @@
+import { setVisibleInterval } from "/ticker.js";
 // Club board on the home page: my collection figures and the club ranking (everyone, or me and my
 // friends). The score and the rules live in the database (matchlight_ranking); this only displays them.
 const REFRESH_MS = 90_000;
@@ -89,7 +90,7 @@ export function createRankingView({ requestJson, escapeHtml }) {
       root.hidden = false;
       load();
       clearInterval(timer);
-      timer = setInterval(load, REFRESH_MS);
+      timer = setVisibleInterval(load, REFRESH_MS);
     },
     disable() {
       active = false;
