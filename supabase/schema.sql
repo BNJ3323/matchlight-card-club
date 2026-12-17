@@ -2125,6 +2125,7 @@ DECLARE
   v_to text;
   v_min integer;
   v_max integer;
+  v_give_min integer;
   v_pack_id uuid := gen_random_uuid();
   v_reward text;
   v_bad integer;
@@ -2133,15 +2134,17 @@ DECLARE
   v_row record;
   v_card jsonb;
 BEGIN
-  SELECT d.need, d.from_rarity, d.to_rarity, d.min_rating, d.max_rating
-  INTO v_need, v_from, v_to, v_min, v_max
+  SELECT d.need, d.from_rarity, d.to_rarity, d.min_rating, d.max_rating, d.give_min
+  INTO v_need, v_from, v_to, v_min, v_max, v_give_min
   FROM (VALUES
-    ('foundation',      11, 'COMMON', 'RARE',  75, 80),
-    ('foundation-plus', 22, 'COMMON', 'RARE',  0,  99),
-    ('rare',            11, 'RARE',   'ELITE', 86, 90),
-    ('rare-plus',       22, 'RARE',   'ELITE', 0,  99),
-    ('projector',       5,  'ELITE',  'ELITE', 0,  99)
-  ) AS d(id, need, from_rarity, to_rarity, min_rating, max_rating)
+    ('foundation',      11, 'COMMON', 'RARE',   75, 80, 0),
+    ('foundation-plus', 22, 'COMMON', 'RARE',   0,  99, 0),
+    ('rare',            11, 'RARE',   'ELITE',  86, 90, 0),
+    ('rare-plus',       22, 'RARE',   'ELITE',  0,  99, 0),
+    ('projector',       5,  'ELITE',  'ELITE',  0,  99, 0),
+    ('projector-plus',  11, 'ELITE',  'ELITE',  89, 99, 0),
+    ('icon',            5,  'ELITE',  'ICONIC', 0,  99, 90)
+  ) AS d(id, need, from_rarity, to_rarity, min_rating, max_rating, give_min)
   WHERE d.id = p_challenge;
   IF v_need IS NULL THEN
     RAISE EXCEPTION 'Ce défi n''existe pas.' USING ERRCODE = '22023';
@@ -2157,9 +2160,9 @@ BEGIN
   SELECT count(*) INTO v_bad
   FROM unnest(p_cards) AS picked(card_id)
   LEFT JOIN public.cards AS c ON c.id = picked.card_id
-  WHERE c.id IS NULL OR c.rarity <> v_from;
+  WHERE c.id IS NULL OR c.rarity <> v_from OR c.rating < v_give_min;
   IF v_bad > 0 THEN
-    RAISE EXCEPTION 'Toutes les cartes doivent être de rareté %.', CASE v_from WHEN 'COMMON' THEN 'Fondation' WHEN 'RARE' THEN 'Rare' ELSE 'Projecteur' END USING ERRCODE = '22023';
+    RAISE EXCEPTION 'Toutes les cartes doivent être de rareté %.', CASE v_from WHEN 'COMMON' THEN 'Fondation' WHEN 'RARE' THEN 'Rare' ELSE 'Projecteur' END || CASE WHEN v_give_min > 0 THEN ' de ' || v_give_min || ' ou plus' ELSE '' END USING ERRCODE = '22023';
   END IF;
 
   -- Enough copies of every card handed in (the same card can only be used as often as you own it).
@@ -2181,7 +2184,7 @@ BEGIN
 
   SELECT c.id INTO v_reward
   FROM public.cards AS c
-  WHERE c.rarity = v_to AND c.rating BETWEEN v_min AND v_max AND c.id NOT LIKE 'ic-%' AND c.id <> ALL (p_cards)
+  WHERE c.rarity = v_to AND c.rating BETWEEN v_min AND v_max AND (v_to = 'ICONIC' OR c.id NOT LIKE 'ic-%') AND c.id <> ALL (p_cards)
   ORDER BY random()
   LIMIT 1;
   IF v_reward IS NULL THEN

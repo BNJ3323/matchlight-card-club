@@ -17,12 +17,14 @@ test("the challenges ask for 5, 11 or 22 cards and the SQL function applies the 
     ["foundation-plus", 22, "COMMON", "RARE", 0, 99],
     ["rare", 11, "RARE", "ELITE", 86, 90],
     ["rare-plus", 22, "RARE", "ELITE", 0, 99],
-    ["projector", 5, "ELITE", "ELITE", 0, 99]
+    ["projector", 5, "ELITE", "ELITE", 0, 99],
+    ["projector-plus", 11, "ELITE", "ELITE", 89, 99],
+    ["icon", 5, "ELITE", "ICONIC", 0, 99]
   ]);
   const sql = readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8");
   const fn = sql.slice(sql.indexOf("FUNCTION public.matchlight_challenge_submit"));
   for (const c of CHALLENGES) {
-    const row = new RegExp(`'${c.id}',\\s+${c.need},\\s+'${c.from}',\\s+'${c.to}',\\s+${c.min},\\s+${c.max}\\)`);
+    const row = new RegExp(`'${c.id}',\\s+${c.need},\\s+'${c.from}',\\s+'${c.to}',\\s+${c.min},\\s+${c.max},\\s+${c.giveMin || 0}\\)`);
     assert.match(fn, row, `${c.id} matches the SQL`);
   }
 });
