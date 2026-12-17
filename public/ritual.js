@@ -1,7 +1,7 @@
 // Pack opening ritual: walk the stadium tunnel, tear the pack, turn the three cards one by one.
 // The pack is only opened (and paid for) once the tear is done, so cancelling before costs nothing.
 
-const GLOW = { COMMON: "#eef3e8", RARE: "#6fe39a", ELITE: "#ffc94d", ICONIC: "#9fefff" };
+const GLOW = { COMMON: "#eef3e8", RARE: "#3dff8a", ELITE: "#ffc533", ICONIC: "#9fefff" };
 const TEAR_DONE = 0.85;
 const MIN_WAIT_MS = 900;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));

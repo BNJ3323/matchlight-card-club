@@ -89,7 +89,7 @@ body.rt-lock { overflow: hidden; }
 .rt-emblem { position: absolute; z-index: 1; left: 50%; top: 50%; width: 24%; aspect-ratio: 1; transform: translate(-50%, -50%); display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--c2); background: color-mix(in srgb, var(--c2) 22%, #0a0e1a); color: var(--c2); font-size: clamp(14px, 3.4vmin, 24px); line-height: 1; }
 .rt-wordmark { position: absolute; z-index: 1; left: 0; right: 0; bottom: 12%; text-align: center; color: var(--c2); font-size: 9px; font-weight: 800; letter-spacing: .3em; opacity: .85; }
 .rt-card[data-rarity="COMMON"] { --edge: rgba(238, 243, 232, .5); }
-.rt-card[data-rarity="RARE"] { --edge: rgba(111, 227, 154, .75); }
+.rt-card[data-rarity="RARE"] { --edge: rgba(70, 235, 130, 1); }
 .rt-card[data-rarity="ELITE"] { --edge: rgba(255, 201, 77, .95); }
 .rt-card[data-rarity="ICONIC"] { --edge: rgba(159, 239, 255, 1); }
 .rt-card.is-top:not(.is-flipped) .rt-back::before { animation: rt-breathe 1.6s ease-in-out infinite; }
@@ -102,8 +102,8 @@ body.rt-lock { overflow: hidden; }
 .rt-rays { opacity: 0; transition: opacity .6s ease; -webkit-mask: radial-gradient(circle at 50% 52%, #000 0, transparent 62%); mask: radial-gradient(circle at 50% 52%, #000 0, transparent 62%);
   background: repeating-conic-gradient(from 0deg at 50% 52%, color-mix(in srgb, var(--glow) 55%, transparent) 0 3deg, transparent 3deg 15deg); animation: rt-spin 26s linear infinite; }
 .rt[data-lit="COMMON"] .rt-rays { opacity: .16; }
-.rt[data-lit="RARE"] .rt-rays { opacity: .38; }
-.rt[data-lit="ELITE"] .rt-rays { opacity: .6; }
+.rt[data-lit="RARE"] .rt-rays { opacity: .6; }
+.rt[data-lit="ELITE"] .rt-rays { opacity: .8; }
 .rt[data-lit="ICONIC"] .rt-rays { opacity: .85; animation-duration: 14s; }
 .rt-fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
 
@@ -146,3 +146,32 @@ body.rt-lock { overflow: hidden; }
   .rt, .rt-pack, .rt-card, .rt-inner, .rt-strip { transition-duration: .01s !important; }
   .rt *, .rt *::before, .rt *::after { animation: none !important; }
 }
+
+/* Couleur de rareté bien visible : vert pour les rares, doré pour les projecteurs, cyan pour les iconiques. */
+.rt-card[data-rarity="RARE"] { --rc: #3dff8a; }
+.rt-card[data-rarity="ELITE"] { --rc: #ffc533; }
+.rt-card[data-rarity="ICONIC"] { --rc: #8ff0ff; }
+
+/* Le fond de l'écran se teinte de la couleur de la carte retournée. */
+.rt::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .5s ease;
+  background: radial-gradient(ellipse at 50% 52%, color-mix(in srgb, var(--glow) 62%, transparent) 0, color-mix(in srgb, var(--glow) 26%, transparent) 42%, transparent 78%); }
+.rt[data-lit="RARE"]::after { opacity: .6; }
+.rt[data-lit="ELITE"]::after, .rt[data-lit="ICONIC"]::after { opacity: .85; }
+
+/* Halo et cadre coloré autour de la carte retournée. */
+.rt-card[data-rarity="RARE"].is-flipped::before, .rt-card[data-rarity="ELITE"].is-flipped::before, .rt-card[data-rarity="ICONIC"].is-flipped::before {
+  content: ""; position: absolute; inset: -22px; z-index: -1; pointer-events: none; border-radius: 28px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--rc) 85%, transparent), transparent); filter: blur(10px); animation: rt-halo 1.8s ease-in-out infinite;
+}
+.rt-card[data-rarity="RARE"].is-flipped .rt-face::before, .rt-card[data-rarity="ELITE"].is-flipped .rt-face::before, .rt-card[data-rarity="ICONIC"].is-flipped .rt-face::before {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  border: 4px solid var(--rc); box-shadow: inset 0 0 26px color-mix(in srgb, var(--rc) 70%, transparent);
+  clip-path: polygon(20px 0, calc(100% - 20px) 0, 100% 20px, 100% calc(100% - 20px), calc(100% - 20px) 100%, 20px 100%, 0 calc(100% - 20px), 0 20px);
+}
+@keyframes rt-halo { 0%, 100% { opacity: .75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
+
+/* Texte et boutons reprennent la couleur. */
+.rt[data-lit="RARE"] .rt-hint, .rt[data-lit="ELITE"] .rt-hint, .rt[data-lit="ICONIC"] .rt-hint { color: var(--glow); font-weight: 800; }
+.rt[data-lit="RARE"] .rt-main, .rt[data-lit="ELITE"] .rt-main, .rt[data-lit="ICONIC"] .rt-main { background: var(--glow); }
+.rt[data-lit="RARE"] .rt-pips span.is-current, .rt[data-lit="ELITE"] .rt-pips span.is-current, .rt[data-lit="ICONIC"] .rt-pips span.is-current { background: var(--glow); }
+@media (prefers-reduced-motion: reduce) { .rt-card.is-flipped::before { animation: none; } }
