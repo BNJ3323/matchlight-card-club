@@ -1790,3 +1790,14 @@ img, svg, canvas, video { max-width: 100%; }
 .team-hovercard-stats dt { letter-spacing: .04em; }
 .team-hovercard-stats dd { margin: 0; color: var(--white); font-variant-numeric: tabular-nums; font-weight: 700; }
 @media (hover: none) { .team-hovercard { display: none !important; } }
+
+/* Thème personnalisé : palette de couleurs pour la couleur principale et la secondaire. */
+.theme-custom { display: grid; gap: 8px; margin-top: 6px; }
+.theme-custom[hidden] { display: none; }
+.theme-custom p { margin: 6px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+.color-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+.color-dot { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid rgba(255, 255, 255, .18); background: var(--dot); cursor: pointer; }
+.color-dot:hover { transform: scale(1.15); }
+.color-dot[aria-pressed="true"] { border: 2px solid #fff; box-shadow: 0 0 0 2px #000 inset; }
+.color-dot:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 520px) { .color-grid { grid-template-columns: repeat(10, 1fr); } }
