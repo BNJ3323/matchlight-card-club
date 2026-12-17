@@ -25,7 +25,9 @@ const NAMES = {
   "south africa": "za", australie: "au", chine: "cn", "republique populaire de chine": "cn", gambie: "gm",
   "trinite-et-tobago": "tt", "nueva zelanda": "nz", "nouvelle-zelande": "nz", guadeloupe: "gp", martinique: "mq",
   qatar: "qa", andorre: "ad", irak: "iq", somalia: "so", honduras: "hn", tchad: "td", tanzanie: "tz", bulgarie: "bg",
-  thailande: "th"
+  thailande: "th", bretagne: "fr", algeria: "dz", australia: "au", "bosnia and herzegovina": "ba", bulgaria: "bg",
+  chile: "cl", "czech republic": "cz", "dominican republic": "do", ecuador: "ec", kenya: "ke", lithuania: "lt",
+  morocco: "ma", "north macedonia": "mk", panama: "pa", "sierra leone": "sl", turkey: "tr"
 };
 
 const CODES = {
