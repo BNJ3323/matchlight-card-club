@@ -11,6 +11,50 @@ export const THEMES = [
   { id: "gold", name: "Or", c1: "#b8860b", c2: "#ffe08a", bg: "#0d0a04", bg2: "#150f06" }
 ];
 const THEME_KEY = "matchlight.theme";
+const CUSTOM_KEY = "matchlight.theme.custom";
+const DEFAULT_CUSTOM = { c1: "#e0562a", c2: "#ffc94d" };
+
+export function hslToHex(h, s, l) {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const channel = (n) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return `#${[0, 8, 4].map((n) => channel(n).toString(16).padStart(2, "0")).join("")}`;
+}
+
+function saturationOf(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  return max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+}
+
+// A palette of 60 colours: 12 hues in 4 lightness levels, then greys and white.
+export const PALETTE = [
+  ...[34, 48, 62, 78].flatMap((lightness) => Array.from({ length: 12 }, (unused, i) => hslToHex(i * 30, 82, lightness))),
+  "#ffffff", "#e3e6ee", "#b8bdcc", "#8a90a3", "#5b6174", "#2f3446"
+];
+
+export function customTheme({ c1, c2 }) {
+  // The page backgrounds are very dark tints of the main colour.
+  const hue = hueOf(c1);
+  const sat = Math.round(Math.min(saturationOf(c1), 0.5) * 100);
+  return { id: "custom", name: "Personnalisé", c1, c2, bg: hslToHex(hue, sat, 3.5), bg2: hslToHex(hue, sat, 7) };
+}
+
+export function loadCustom() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CUSTOM_KEY));
+    if (/^#[0-9a-f]{6}$/i.test(saved?.c1) && /^#[0-9a-f]{6}$/i.test(saved?.c2)) return saved;
+  } catch { /* ignore */ }
+  return { ...DEFAULT_CUSTOM };
+}
+
+export function saveCustom(colors) {
+  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(colors)); } catch { /* private mode */ }
+}
 
 // Hue of a colour in degrees, to tint the stadium picture (which is drawn in a sepia tone).
 function hueOf(hex) {
@@ -23,7 +67,7 @@ function hueOf(hex) {
 }
 
 export function applyTheme(id, { save = true } = {}) {
-  const theme = THEMES.find((entry) => entry.id === id) || THEMES[0];
+  const theme = id === "custom" ? customTheme(loadCustom()) : THEMES.find((entry) => entry.id === id) || THEMES[0];
   const style = document.documentElement.style;
   style.setProperty("--c1", theme.c1);
   style.setProperty("--c2", theme.c2);
@@ -48,6 +92,9 @@ export function createSettings({ requestJson, setToast, onDeleted }) {
   const button = document.querySelector("#settingsButton");
   const dialog = document.querySelector("#settingsDialog");
   const themes = dialog.querySelector("#settingsThemes");
+  const customBox = dialog.querySelector("#settingsCustom");
+  const primaryGrid = dialog.querySelector("#settingsPrimary");
+  const secondaryGrid = dialog.querySelector("#settingsSecondary");
   const language = dialog.querySelector("#settingsLanguage");
   const volume = dialog.querySelector("#settingsVolume");
   const volumeValue = dialog.querySelector("#settingsVolumeValue");
@@ -59,6 +106,12 @@ export function createSettings({ requestJson, setToast, onDeleted }) {
   function paint() {
     const current = document.documentElement.dataset.theme || "orange";
     themes.innerHTML = THEMES.map((theme) => `<button type="button" class="theme-swatch" data-theme-id="${theme.id}" aria-pressed="${theme.id === current}" aria-label="${theme.name}" style="--sw1:${theme.c1};--sw2:${theme.c2}"><i></i><span>${theme.name}</span></button>`).join("");
+    const custom = loadCustom();
+    themes.insertAdjacentHTML("beforeend", `<button type="button" class="theme-swatch" data-theme-id="custom" aria-pressed="${current === "custom"}" aria-label="Personnalisé" style="--sw1:${custom.c1};--sw2:${custom.c2}"><i></i><span>${t("Personnalisé")}</span></button>`);
+    customBox.hidden = current !== "custom";
+    for (const [key, grid] of [["c1", primaryGrid], ["c2", secondaryGrid]]) {
+      grid.innerHTML = PALETTE.map((color) => `<button type="button" class="color-dot" data-color="${color}" data-key="${key}" aria-pressed="${color === custom[key]}" aria-label="${color}" style="--dot:${color}"></button>`).join("");
+    }
     language.value = getLanguage();
     volume.value = String(getVolume());
     volumeValue.textContent = `${getVolume()} %`;
@@ -78,6 +131,13 @@ export function createSettings({ requestJson, setToast, onDeleted }) {
   });
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+    const dot = event.target.closest("[data-color]");
+    if (dot) {
+      saveCustom({ ...loadCustom(), [dot.dataset.key]: dot.dataset.color });
+      applyTheme("custom");
+      paint();
+      return;
+    }
     const swatch = event.target.closest("[data-theme-id]");
     if (swatch) {
       applyTheme(swatch.dataset.themeId);

@@ -152,6 +152,9 @@ const EN = {
   // Settings
   "Paramètres": "Settings",
   "Thème": "Theme",
+  "Personnalisé": "Custom",
+  "Couleur principale": "Main colour",
+  "Couleur secondaire": "Second colour",
   "Couleur du site": "Site colour",
   "Langue": "Language",
   "Son": "Sound",
