@@ -4161,10 +4161,10 @@ BEGIN
     WHERE jsonb_typeof(c) = 'object' AND c ->> 'position' <> 'GK';
     IF jsonb_array_length(v_order) < 6 THEN CONTINUE; END IF;
 
-    -- Yellow cards: 0 to 4 per team; the first player booked may get a second one (red).
+    -- Yellow cards: 0 to 3 per team (about one per team on average); the first player booked rarely gets a second one (red).
     v_ny := 0;
     v_prod := public.matchlight_league_u(p_id || ':' || v_side || ':y0');
-    WHILE v_prod > exp(-1.7) AND v_ny < 4 LOOP
+    WHILE v_prod > exp(-0.9) AND v_ny < 3 LOOP
       v_ny := v_ny + 1;
       v_prod := v_prod * public.matchlight_league_u(p_id || ':' || v_side || ':y' || v_ny);
     END LOOP;
@@ -4173,7 +4173,7 @@ BEGIN
       v_min := 4 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':ym' || v_i) * 84)::integer;
       v_out := v_out || jsonb_build_array(jsonb_build_object('minute', v_min, 'side', v_side, 'type', 'yellow',
         'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position'));
-      IF v_i = 1 AND public.matchlight_league_u(p_id || ':' || v_side || ':second') < 0.10 THEN
+      IF v_i = 1 AND public.matchlight_league_u(p_id || ':' || v_side || ':second') < 0.03 THEN
         v_min2 := least(89, v_min + 1 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':second-m') * (89 - v_min))::integer);
         IF v_min2 > v_min THEN
           v_out := v_out || jsonb_build_array(
@@ -4185,8 +4185,8 @@ BEGIN
       END IF;
     END LOOP;
 
-    -- A straight red card is rare.
-    IF public.matchlight_league_u(p_id || ':' || v_side || ':red') < 0.04 THEN
+    -- A straight red card is very rare.
+    IF public.matchlight_league_u(p_id || ':' || v_side || ':red') < 0.015 THEN
       v_card := v_order -> v_ny;
       v_min := 15 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':red-m') * 74)::integer;
       v_out := v_out || jsonb_build_array(jsonb_build_object('minute', v_min, 'side', v_side, 'type', 'red',
