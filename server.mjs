@@ -363,7 +363,16 @@ const CARD_SELECT = `
 
 // One card per player for the targeted packs, so a pack never shows the same player twice
 // (a player has a card for each season). The standard pack keeps its plain random draw.
-function pullPackCards(db, pack) {
+// Extremely rare: any pack other than the Icon pack can hold an Icon in place of its last card.
+const RARE_ICON_ODDS = 1e-9;
+export function pullPackCards(db, pack, random = Math.random) {
+  const rows = pullPackCardsPlain(db, pack);
+  if (!rows || pack.id === "icon" || random() >= RARE_ICON_ODDS) return rows;
+  const icon = db.prepare(`${CARD_SELECT} WHERE c.id LIKE 'ic-%' ORDER BY RANDOM() LIMIT 1`).get();
+  return icon ? [...rows.slice(0, -1), icon] : rows;
+}
+
+function pullPackCardsPlain(db, pack) {
   const pool = pack.prefixes.map(() => "c.id LIKE ?").join(" OR ");
   const likes = pack.prefixes.map((prefix) => `${prefix}%`);
   const fetchOrdered = (ids) => {

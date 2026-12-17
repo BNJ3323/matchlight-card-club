@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAppServer } from "../server.mjs";
+import { createAppServer, pullPackCards } from "../server.mjs";
 import { PACK_TYPES, findPackType, ULTIMATE_ODDS, pickUltimateBracket } from "../public/pack-types.js";
 
 const running = [];
@@ -162,4 +162,20 @@ test("the SQL function charges and sizes packs exactly like the shared catalogue
   assert.equal(findPackType("standard").cost, 100);
   assert.equal(findPackType("laliga").cost, 450);
   assert.equal(findPackType("ultimate").cost, 1000);
+});
+
+test("an Icon can slip into any other pack, in place of its last card, and nothing else changes", async () => {
+  const { db } = await startTestServer();
+  const iconCount = db.prepare("SELECT COUNT(*) AS n FROM cards WHERE id LIKE 'ic-%'").get().n;
+  assert.ok(iconCount > 0);
+  for (const pack of PACK_TYPES) {
+    const normal = pullPackCards(db, pack, () => 0.5);
+    assert.equal(normal.length, pack.size);
+    assert.equal(normal.filter((card) => card.id.startsWith("ic-")).length, pack.id === "icon" ? pack.size : 0, `${pack.id} without luck`);
+    const lucky = pullPackCards(db, pack, () => 0);
+    assert.equal(lucky.length, pack.size, `${pack.id} keeps its size`);
+    if (pack.id === "icon") continue;
+    assert.equal(lucky.filter((card) => card.id.startsWith("ic-")).length, 1, `${pack.id} gets one Icon`);
+    assert.ok(lucky.at(-1).id.startsWith("ic-"), `${pack.id}: it replaces the last card`);
+  }
 });

@@ -453,6 +453,7 @@ DECLARE
   v_roll double precision;
   v_star_id text;
   v_star_player text;
+  v_icon text;
 BEGIN
   IF p_source NOT IN ('daily', 'paid') OR p_source IS NULL THEN
     RAISE EXCEPTION 'Pack source must be daily or paid.' USING ERRCODE = '22023';
@@ -556,6 +557,15 @@ BEGIN
 
   IF coalesce(array_length(v_card_ids, 1), 0) < v_size THEN
     RAISE EXCEPTION 'Le catalogue ne contient pas assez de cartes pour ce pack.' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Extremely rare: any other pack can hold an Icon in place of its last card. Nothing in the pack's
+  -- look or description changes; the Icon pack itself is unaffected.
+  IF p_pack <> 'icon' AND random() < 0.000000001 THEN
+    SELECT c.id INTO v_icon FROM public.cards AS c WHERE c.id LIKE 'ic-%' ORDER BY random() LIMIT 1;
+    IF v_icon IS NOT NULL THEN
+      v_card_ids[v_size] := v_icon;
+    END IF;
   END IF;
 
   INSERT INTO public.packs (id, account_id, cost, source, pack_type)
