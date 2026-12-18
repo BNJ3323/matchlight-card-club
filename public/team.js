@@ -226,7 +226,6 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
 
   let lineup = emptyLineup();
   let target = null;
-  let selected = null;
   let saving = Promise.resolve();
   let loaded = false;
   let teams = [];
@@ -259,8 +258,8 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
       return `<button type="button" class="team-slot is-empty" data-zone="${zone}" data-index="${index}"${style} aria-label="Choisir un ${place}">
         <span class="team-slot-face" aria-hidden="true">+</span><span class="team-slot-name">${label}</span></button>`;
     }
-    return `<button type="button" class="team-slot${offPosition ? " is-off-position" : ""}${selected && selected.zone === zone && selected.index === index ? " is-selected" : ""}" aria-pressed="${Boolean(selected && selected.zone === zone && selected.index === index)}" data-zone="${zone}" data-index="${index}" data-rarity="${escapeHtml(card.rarity)}" data-club="${escapeHtml(card.clubId)}"${styled(style, card)}
-        aria-label="${escapeHtml(card.name)}, ${card.rating}, ${place}${offPosition ? ", hors poste" : ""}. Modifier">
+    return `<button type="button" class="team-slot${offPosition ? " is-off-position" : ""}" data-zone="${zone}" data-index="${index}" data-rarity="${escapeHtml(card.rarity)}" data-club="${escapeHtml(card.clubId)}"${styled(style, card)}
+        aria-label="${escapeHtml(card.name)}, ${card.rating}, ${place}${offPosition ? ", hors poste" : ""}. Cliquer pour remplacer, glisser pour échanger">
       <span class="team-slot-face">${kitMarkup(card, { crop: "mini" })}<b class="team-slot-rating">${card.rating}</b></span>
       <span class="team-slot-name">${escapeHtml(shortName(card))}</span>
       <span class="team-slot-own">${escapeHtml(positionLabel(card.position))}</span>
@@ -323,7 +322,6 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   const currentTeam = () => teams.find((team) => team.id === currentId) || null;
 
   function adopt(saved) {
-    selected = null;
     const known = new Set(getCards().map((card) => card.id));
     const clean = (ids) => ids.map((id) => (known.has(id) ? id : null));
     lineup = { formation: saved.formation, starters: clean(saved.starters), bench: clean(saved.bench) };
@@ -376,7 +374,6 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   const noFit = (id) => `${cardsById().get(id)?.name || "Ce joueur"} ne peut pas jouer à ce poste.`;
 
   function update(next) {
-    selected = null;
     lineup = next;
     render();
     persist();
@@ -506,35 +503,80 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   document.addEventListener("scroll", hideHoverCard, true);
 
   // --- events -----------------------------------------------------------------------
+  // Click on a card = pick a replacement from the collection. Drag a card onto another spot = swap them.
+  const DRAG_DISTANCE = 6;
+  let drag = null;
+  let ignoreClick = false;
+
+  function slotAt(x, y) {
+    return document.elementsFromPoint(x, y).map((el) => el.closest?.(".team-slot")).find((el) => el && root.contains(el)) || null;
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    drag.ghost?.remove();
+    drag.source.classList.remove("is-dragging");
+    root.querySelectorAll(".is-drop-target").forEach((el) => el.classList.remove("is-drop-target"));
+    root.classList.remove("is-dragging-card");
+    drag = null;
+  }
+
+  root.addEventListener("pointerdown", (event) => {
+    const slot = event.target.closest(".team-slot");
+    if (!slot || slot.classList.contains("is-empty") || (event.pointerType === "mouse" && event.button !== 0)) return;
+    drag = { source: slot, id: event.pointerId, x: event.clientX, y: event.clientY, started: false, ghost: null, over: null };
+  });
+
+  document.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!drag.started) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_DISTANCE) return;
+      drag.started = true;
+      const rect = drag.source.getBoundingClientRect();
+      drag.ghost = drag.source.cloneNode(true);
+      drag.ghost.classList.add("team-drag-ghost");
+      drag.ghost.removeAttribute("style");
+      drag.ghost.style.cssText = `width:${rect.width}px;height:${rect.height}px;`;
+      document.body.append(drag.ghost);
+      drag.source.classList.add("is-dragging");
+      root.classList.add("is-dragging-card");
+      hideHoverCard();
+    }
+    event.preventDefault();
+    drag.ghost.style.left = `${event.clientX}px`;
+    drag.ghost.style.top = `${event.clientY}px`;
+    const over = slotAt(event.clientX, event.clientY);
+    const next = over && over !== drag.source ? over : null;
+    if (next !== drag.over) {
+      drag.over?.classList.remove("is-drop-target");
+      next?.classList.add("is-drop-target");
+      drag.over = next;
+    }
+  }, { passive: false });
+
+  document.addEventListener("pointerup", (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const { started, source, over } = drag;
+    endDrag();
+    if (!started) return;
+    ignoreClick = true;
+    setTimeout(() => { ignoreClick = false; }, 0);
+    if (!over) return;
+    const from = { zone: source.dataset.zone, index: Number(source.dataset.index) };
+    const to = { zone: over.dataset.zone, index: Number(over.dataset.index) };
+    const moving = lineup[from.zone][from.index];
+    const other = lineup[to.zone][to.index];
+    const bad = !fitsSpot(moving, to.zone, to.index) ? moving : !fitsSpot(other, from.zone, from.index) ? other : null;
+    if (bad) return setStatus(noFit(bad), true);
+    update(swapSlots(lineup, from, to));
+  });
+  document.addEventListener("pointercancel", endDrag);
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") endDrag(); });
+
   root.addEventListener("click", (event) => {
     const slot = event.target.closest(".team-slot");
-    if (!slot) return;
-    const zone = slot.dataset.zone;
-    const index = Number(slot.dataset.index);
-    if (selected && selected.zone === zone && selected.index === index) {
-      selected = null;
-      render();
-      openPicker(zone, index);
-    } else if (selected) {
-      const from = selected;
-      selected = null;
-      const moving = lineup[from.zone][from.index];
-      const other = lineup[zone][index];
-      const bad = !fitsSpot(moving, zone, index) ? moving : !fitsSpot(other, from.zone, from.index) ? other : null;
-      if (bad) {
-        render();
-        return setStatus(noFit(bad), true);
-      }
-      update(swapSlots(lineup, from, { zone, index }));
-    } else if (lineup[zone][index]) {
-      selected = { zone, index };
-      render();
-    } else {
-      openPicker(zone, index);
-    }
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && selected) { selected = null; render(); }
+    if (!slot || ignoreClick) return;
+    openPicker(slot.dataset.zone, Number(slot.dataset.index));
   });
   pickerList.addEventListener("click", (event) => {
     const pick = event.target.closest(".team-pick");
