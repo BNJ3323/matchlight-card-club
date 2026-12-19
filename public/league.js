@@ -6,6 +6,7 @@ import { cardThemeStyle, kitMarkup } from "./kit.js";
 import { positionLabel } from "./positions.js";
 import { createChanceStage } from "./chance-stage.js";
 import { liveState, matchElapsed } from "./chances.js";
+import { tacticsOf } from "./tactics.js";
 import { eventsMarkup as factsMarkup, pauseMarkup } from "./match-ui.js";
 import { liveTabsMarkup, matchStats, statsMarkup } from "./match-stats.js";
 import { capitalize, formatCountdown, readinessMessage } from "/league-domain.js";
@@ -206,7 +207,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
   const liveSeed = () => `league:${current().matchId}:${current().homeName}:${current().awayName}`;
   // The clock stops during every action, so the state (minute, goals, end) comes from the timeline.
   function liveClock() {
-    return liveState(liveSeed(), current().events, matchElapsed(current(), now()), current().incidents || []);
+    return liveState(liveSeed(), current().events, matchElapsed(current(), now()), current().incidents || [], tacticsOf(current().lineups));
   }
 
   // Only the two players can pause their match, not the ones who watch it.
@@ -246,7 +247,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       ${over || live.cup ? "" : pauseMarkup(live, now(), { canPause: canPause(), iAmHome: live.iAmHome })}
       ${liveTabsMarkup(liveTab)}
       ${liveTab === "stats"
-        ? statsMarkup(matchStats(liveSeed(), live.events, live.incidents || [], matchElapsed(live, now())), live.homeName, live.awayName)
+        ? statsMarkup(matchStats(liveSeed(), live.events, live.incidents || [], matchElapsed(live, now()), tacticsOf(live.lineups)), live.homeName, live.awayName)
         : factsMarkup(shown, clock.incidents, live.homeName, live.awayName) || `<p class="league-copy">Aucun but pour l’instant.</p>`}
       ${watched ? `<button type="button" class="secondary-button" data-action="unwatch">${live === watched && data?.nextMatch && liveNow.some((m) => m.mine) ? "Revenir à mon match" : "Fermer le direct"}</button>` : ""}
     </article>${liveListMarkup()}`;

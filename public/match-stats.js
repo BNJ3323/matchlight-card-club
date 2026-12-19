@@ -2,6 +2,7 @@
 // timeline as the pitch animation (goals and incidents from the server, near-misses from the seed), so every
 // player and spectator sees the same numbers, and they grow as the match goes on.
 import { buildTimeline } from "./chances.js";
+import { formationLabel } from "./tactics.js";
 
 function seeded(text) {
   let h = 2166136261;
@@ -13,16 +14,16 @@ function seeded(text) {
 const SIDES = ["home", "away"];
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
-export function matchStats(seed, goals, incidents, elapsed) {
+export function matchStats(seed, goals, incidents, elapsed, tactics) {
   const zero = () => ({ home: 0, away: 0 });
   const stats = {
-    possession: zero(), shots: zero(), onTarget: zero(), saves: zero(), corners: zero(), freeKicks: zero(),
+    possession: zero(), shots: zero(), onTarget: zero(), saves: zero(), crosses: zero(), corners: zero(), freeKicks: zero(),
     fouls: zero(), yellows: zero(), reds: zero(), substitutions: zero()
   };
   const other = (side) => (side === "home" ? "away" : "home");
   let minute = 0;
   let paused = 0;
-  for (const action of buildTimeline(seed, goals, incidents)) {
+  for (const action of buildTimeline(seed, goals, incidents, tactics)) {
     // An action counts once half of it has been played.
     if (elapsed < action.start + action.duration / 2) break;
     if (elapsed >= action.start + action.duration) paused += action.duration;
@@ -32,6 +33,7 @@ export function matchStats(seed, goals, incidents, elapsed) {
     stats.shots[side] += 1;
     if (action.outcome === "goal" || action.outcome === "saved") stats.onTarget[side] += 1;
     if (action.outcome === "saved") stats.saves[other(side)] += 1;
+    if (action.style === "cross") stats.crosses[side] += 1;
     if (action.style === "corner") stats.corners[side] += 1;
     if (action.style === "freekick" || action.style === "penalty") stats.freeKicks[side] += 1;
   }
@@ -53,6 +55,7 @@ export function matchStats(seed, goals, incidents, elapsed) {
   const share = clamp(50 + tilt + ((attack("home") - attack("away")) / (attack("home") + attack("away") + 3)) * 22, 30, 70);
   stats.possession.home = minute === 0 ? 50 : Math.round(share);
   stats.possession.away = 100 - stats.possession.home;
+  stats.formation = { home: formationLabel(tactics?.home), away: formationLabel(tactics?.away) };
   return stats;
 }
 
@@ -60,7 +63,7 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&
 
 const ROWS = [
   ["possession", "Possession", "%"], ["shots", "Tirs"], ["onTarget", "Tirs cadrés"], ["saves", "Arrêts"],
-  ["corners", "Corners"], ["freeKicks", "Coups francs"], ["fouls", "Fautes"],
+  ["crosses", "Centres"], ["corners", "Corners"], ["freeKicks", "Coups francs"], ["fouls", "Fautes"],
   ["yellows", "Cartons jaunes"], ["reds", "Cartons rouges"], ["substitutions", "Remplacements"]
 ];
 
@@ -74,7 +77,7 @@ export function statsMarkup(stats, homeName, awayName) {
       <b class="match-stat-home">${home}${unit}</b><span>${label}</span><b class="match-stat-away">${away}${unit}</b>
       <i class="match-stat-bar" aria-hidden="true"><u style="width:${left}%"></u></i></li>`;
   }).join("");
-  return `<div class="match-stats"><p class="match-stats-teams"><span>${esc(homeName)}</span><span>${esc(awayName)}</span></p><ul>${rows}</ul></div>`;
+  return `<div class="match-stats"><p class="match-stats-teams"><span>${esc(homeName)}${stats.formation?.home ? ` <small>${esc(stats.formation.home)}</small>` : ""}</span><span>${esc(awayName)}${stats.formation?.away ? ` <small>${esc(stats.formation.away)}</small>` : ""}</span></p><ul>${rows}</ul></div>`;
 }
 
 // The two tabs of the live match: the facts (goals, cards) and the statistics.
