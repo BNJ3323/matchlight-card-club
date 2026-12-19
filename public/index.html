@@ -112,6 +112,10 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Ligue</span>
             </button>
+            <button class="nav-button" data-view="cup" id="cupNav" hidden>
+              <span class="nav-indicator" aria-hidden="true"></span>
+              <span>Coupe</span>
+            </button>
             <button class="nav-button" data-view="calendar" id="calendarNav" hidden>
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Calendrier</span>
@@ -357,6 +361,17 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               </div>
             </div>
             <div class="league-body" id="leagueBody"></div>
+          </section>
+
+          <section class="view" id="cupView" data-view-panel="cup" aria-labelledby="cupHeading" hidden>
+            <div class="subpage-header">
+              <div class="subpage-title">
+                <p class="phase-label"><span class="live-dot"></span> COUPE</p>
+                <h1 id="cupHeading">La coupe.</h1>
+                <p class="subpage-copy">8 joueurs, un tirage au sort, puis quarts, demi-finales et finale. Un tour par jour, à 12h.</p>
+              </div>
+            </div>
+            <div class="cup-body" id="cupBody"></div>
           </section>
 
           <section class="view" id="calendarView" data-view-panel="calendar" aria-labelledby="calendarHeading" hidden>

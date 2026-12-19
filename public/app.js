@@ -1,6 +1,7 @@
 import { setVisibleInterval } from "/ticker.js";
 import { createTeamView } from "/team.js";
 import { createLeagueView } from "/league.js";
+import { createCupView } from "/cup-view.js";
 import { createHumanCheck } from "/human-check.js";
 import { createMarketView } from "/market.js";
 import { createChallengesView } from "/challenges-view.js";
@@ -244,6 +245,7 @@ async function startApp() {
     if (config.championship) {
       document.querySelector("#leagueNav").hidden = false;
       document.querySelector("#calendarNav").hidden = false;
+      document.querySelector("#cupNav").hidden = false;
       document.querySelector(".main-nav").classList.add("has-league", "has-calendar");
     }
     teamsEnabled = Boolean(config.teams);
@@ -677,6 +679,8 @@ function showView(name) {
   if (name === "team") teamView.show();
   if (name === "league") leagueView.show();
   else leagueView.hide();
+  if (name === "cup") cupView.show();
+  else cupView.hide();
   if (name === "calendar") calendarView.show();
   else calendarView.hide();
   if (name === "market") marketView.show();
@@ -867,6 +871,13 @@ const calendarView = createCalendarView({ requestJson, escapeHtml, openMatch: (i
   watchMatch: async (id) => {
     showView("league");
     try { await leagueView.watchMatch(id); } catch (error) { setToast(error.message, true); }
+  }
+});
+
+const cupView = createCupView({ requestJson, setToast, escapeHtml,
+  watchMatch: async (id) => {
+    showView("league");
+    try { await leagueView.watchMatch(id, "cup"); } catch (error) { setToast(error.message, true); }
   }
 });
 
