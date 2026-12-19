@@ -7,7 +7,7 @@ const MIN_WAIT_MS = 900;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
+export function createPackRitual({ renderCard, rarityLabel, appRoot, onReveal = () => {} }) {
   const root = document.querySelector("#packRitual");
   const find = (selector) => root.querySelector(selector);
   const pack = find(".rt-pack");
@@ -182,6 +182,7 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
   function reveal(result) {
     state.result = result;
     state.cards = result.cards;
+    state.shown = new Set();
     state.index = 0;
     state.flipped = false;
     state.phase = "cards";
@@ -231,6 +232,7 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
     const card = state.cards[state.index];
     const last = state.index === state.cards.length - 1;
     state.flipped = true;
+    announce(state.index);
     deck.querySelector(".rt-card.is-top").classList.add("is-flipped");
     setGlow(card.rarity);
     walk(clamp(0.2 + (state.index + 1) * 0.15 + (card.rarity === "ICONIC" ? 0.2 : card.rarity === "ELITE" ? 0.15 : card.rarity === "RARE" ? 0.06 : 0), 0, 0.85));
@@ -261,8 +263,16 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot }) {
     cueTop();
   }
 
+  // Tells the app a card has been shown (once per card): that is when the big pulls are announced.
+  function announce(index) {
+    if (!state?.cards || state.shown.has(index)) return;
+    state.shown.add(index);
+    try { onReveal(state.cards[index], state.result); } catch { /* the announcement never gets in the way */ }
+  }
+
   function finish() {
     if (!state || state.phase === "done" || !state.result) return;
+    state.cards.forEach((_, index) => announce(index));
     state.phase = "done";
     root.dataset.phase = "done";
     setGlow("COMMON");

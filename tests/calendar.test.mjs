@@ -22,6 +22,7 @@ async function start() {
     if (url.includes("/rpc/matchlight_account_delete")) return json({ deleted: true });
     if (url.includes("/rpc/matchlight_dm_list")) return json({ messages: [] });
     if (url.includes("/rpc/matchlight_dm_send")) return json({ id: 1 });
+    if (url.includes("/rpc/matchlight_pack_announce")) return json(true);
     throw new Error(`Unexpected Supabase request: ${url}`);
   };
   const app = createAppServer({
@@ -94,4 +95,14 @@ test("private messages are listed and sent through the database", async () => {
   assert.deepEqual(calls.at(-1).body, { p_friendship: friendship, p_body: "salut" });
   assert.equal((await send(`/api/friends/${friendship}/messages`, "POST", { body: 3 })).status, 400);
   assert.equal((await send("/api/friends/pas-un-id/messages", "GET")).status, 404);
+});
+
+test("a big pull is announced through the database once the card is turned over", async () => {
+  const { send, calls } = await start();
+  const pack = "22222222-2222-4222-8222-222222222222";
+  const ok = await send("/api/packs/announce", "POST", { packId: pack, cardId: "pl-2024-25-haaland" });
+  assert.equal(ok.status, 200);
+  assert.ok(calls.at(-1).url.endsWith("/rpc/matchlight_pack_announce"));
+  assert.deepEqual(calls.at(-1).body, { p_pack: pack, p_card: "pl-2024-25-haaland" });
+  assert.equal((await send("/api/packs/announce", "POST", { packId: "nope", cardId: "x" })).status, 400);
 });

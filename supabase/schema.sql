@@ -5743,3 +5743,87 @@ BEGIN
   END IF;
 END
 $patch$;
+
+-- The "gros tirage" Discord message used to fire the moment a pack was opened, which spoiled the card.
+-- It now fires when the player turns the card over (the app calls matchlight_pack_announce then).
+ALTER TABLE public.pack_cards ADD COLUMN IF NOT EXISTS announced_at timestamptz;
+DROP TRIGGER IF EXISTS discord_annonce_gros_tirage ON public.pack_cards;
+DROP FUNCTION IF EXISTS public.discord_annonce_gros_tirage();
+
+CREATE OR REPLACE FUNCTION public.matchlight_pack_announce(p_pack uuid, p_card text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  note_minimum constant int := 86; -- from which rating a pull is announced
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_url text;
+  c record;
+  pseudo text;
+  nom_pack text;
+  couleur int;
+BEGIN
+  SELECT cd.rating, cd.rarity, cd.position, pl.name AS joueur, cl.name AS club, pk.pack_type, pk.source, a.name AS compte
+  INTO c
+  FROM public.pack_cards pc
+  JOIN public.packs pk ON pk.id = pc.pack_id
+  JOIN public.cards cd ON cd.id = pc.card_id
+  JOIN public.players pl ON pl.id = cd.player_id
+  JOIN public.clubs cl ON cl.id = cd.club_id
+  JOIN public.accounts a ON a.id = pk.account_id
+  WHERE pc.pack_id = p_pack AND pc.card_id = p_card AND pk.account_id = v_user_id
+    AND pc.announced_at IS NULL AND pk.opened_at > now() - interval '30 minutes'
+  ORDER BY pc.slot LIMIT 1;
+  IF c IS NULL OR c.rating < note_minimum THEN RETURN false; END IF;
+
+  -- One message per card, even if the app asks twice.
+  UPDATE public.pack_cards SET announced_at = now()
+  WHERE ctid = (SELECT pc.ctid FROM public.pack_cards pc WHERE pc.pack_id = p_pack AND pc.card_id = p_card AND pc.announced_at IS NULL ORDER BY pc.slot LIMIT 1);
+  IF NOT FOUND THEN RETURN false; END IF;
+
+  SELECT decrypted_secret INTO v_url FROM vault.decrypted_secrets WHERE name = 'discord_webhook_gros_tirages' LIMIT 1;
+  IF v_url IS NULL THEN RETURN false; END IF;
+
+  pseudo := regexp_replace(c.compte, '([\\*_~`|>#\[\]])', '\\\1', 'g');
+  nom_pack := CASE
+    WHEN c.source = 'challenge' THEN 'Récompense de défi'
+    WHEN c.pack_type = 'standard' THEN 'Pack Jour de match'
+    WHEN c.pack_type = 'laliga' THEN 'Pack LaLiga'
+    WHEN c.pack_type = 'premier-league' THEN 'Pack Premier League'
+    WHEN c.pack_type = 'ligue-1' THEN 'Pack Ligue 1'
+    WHEN c.pack_type = 'ultimate' THEN 'Pack Ultimate'
+    WHEN c.pack_type = 'icon' THEN 'Pack Icône'
+    ELSE c.pack_type END;
+  couleur := CASE c.rarity WHEN 'ICONIC' THEN 10181046 WHEN 'ELITE' THEN 15844367 ELSE 3447003 END;
+
+  PERFORM net.http_post(
+    url := v_url,
+    body := jsonb_build_object(
+      'username', 'Gros tirages',
+      'allowed_mentions', jsonb_build_object('parse', '[]'::jsonb),
+      'embeds', jsonb_build_array(jsonb_build_object(
+        'title', format('🔥 %s (%s) !', c.joueur, c.rating),
+        'description', format('**%s** vient d''obtenir **%s**, noté **%s** !', pseudo, c.joueur, c.rating),
+        'color', couleur,
+        'fields', jsonb_build_array(
+          jsonb_build_object('name', 'Poste', 'value', c.position, 'inline', true),
+          jsonb_build_object('name', 'Club', 'value', c.club, 'inline', true),
+          jsonb_build_object('name', 'Rareté', 'value', initcap(c.rarity), 'inline', true)
+        ),
+        'footer', jsonb_build_object('text', nom_pack),
+        'timestamp', to_jsonb(now())
+      ))
+    ),
+    headers := '{"Content-Type": "application/json"}'::jsonb
+  );
+  RETURN true;
+EXCEPTION WHEN OTHERS THEN
+  -- A sending error must never get in the way of the pack ritual
+  RETURN false;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_pack_announce(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.matchlight_pack_announce(uuid, text) TO authenticated;
