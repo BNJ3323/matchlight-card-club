@@ -20,8 +20,8 @@ async function start() {
     if (url.includes("/rpc/matchlight_league_live_now") || url.includes("/rpc/matchlight_league_watch")) return json({ live: false, matches: [] });
     if (url.includes("/rpc/matchlight_match_pause")) return json({ ok: true });
     if (url.includes("/rpc/matchlight_account_delete")) return json({ deleted: true });
-    if (url.includes("/rpc/matchlight_chat_list")) return json([]);
-    if (url.includes("/rpc/matchlight_chat_post")) return json(JSON.parse(options.body).p_body === "secret-ban-test" ? { ban: 60 } : { id: 1 });
+    if (url.includes("/rpc/matchlight_dm_list")) return json({ messages: [] });
+    if (url.includes("/rpc/matchlight_dm_send")) return json({ id: 1 });
     throw new Error(`Unexpected Supabase request: ${url}`);
   };
   const app = createAppServer({
@@ -82,21 +82,16 @@ test("deleting the account needs the typed confirmation", async () => {
   assert.deepEqual(calls.at(-1).body, { p_confirm: "SUPPRIMER" });
 });
 
-test("the chat lists and posts messages through the database", async () => {
+test("private messages are listed and sent through the database", async () => {
   const { send, calls } = await start();
-  assert.equal((await send("/api/chat?after=7", "GET")).status, 200);
-  assert.ok(calls.at(-1).url.endsWith("/rpc/matchlight_chat_list"));
-  assert.deepEqual(calls.at(-1).body, { p_after: 7 });
-  const posted = await send("/api/chat", "POST", { body: "salut" });
+  const friendship = "11111111-1111-4111-8111-111111111111";
+  assert.equal((await send(`/api/friends/${friendship}/messages?after=7`, "GET")).status, 200);
+  assert.ok(calls.at(-1).url.endsWith("/rpc/matchlight_dm_list"));
+  assert.deepEqual(calls.at(-1).body, { p_friendship: friendship, p_after: 7 });
+  const posted = await send(`/api/friends/${friendship}/messages`, "POST", { body: "salut" });
   assert.equal(posted.status, 201);
-  assert.deepEqual(calls.at(-1).body, { p_body: "salut" });
-  assert.equal((await send("/api/chat", "POST", { body: 3 })).status, 400);
-});
-
-test("a ban command locks the sender out for a minute", async () => {
-  const { send } = await start();
-  assert.equal((await send("/api/chat", "POST", { body: "secret-ban-test" })).status, 201);
-  const blocked = await send("/api/chat?after=0", "GET");
-  assert.equal(blocked.status, 403);
-  assert.equal((await blocked.json()).code, "banned");
+  assert.ok(calls.at(-1).url.endsWith("/rpc/matchlight_dm_send"));
+  assert.deepEqual(calls.at(-1).body, { p_friendship: friendship, p_body: "salut" });
+  assert.equal((await send(`/api/friends/${friendship}/messages`, "POST", { body: 3 })).status, 400);
+  assert.equal((await send("/api/friends/pas-un-id/messages", "GET")).status, 404);
 });

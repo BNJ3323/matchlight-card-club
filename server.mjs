@@ -806,8 +806,6 @@ export function createAppServer({
   const alerts = createSecurityAlerts({ env, fetchImpl });
   const onAlert = alerts.alert;
   const discord = supabaseConfig ? createDiscord({ ...supabaseConfig, env, onAlert, fetchImpl }) : null;
-  // Secret chat ban: the sender is locked out for a minute (kept in memory, a restart lifts it).
-  const bans = new Map();
   const auth = supabaseConfig ? createSupabaseAuthHandler({ ...supabaseConfig, onAlert, fetchImpl }) : null;
   const api = supabaseConfig
     ? createSupabaseApiHandler({
@@ -816,7 +814,6 @@ export function createAppServer({
         catalogAdminEmail: env.SUPABASE_CATALOG_ADMIN_EMAIL,
         footballToken: env.FOOTBALL_DATA_TOKEN || "",
         onFriendly: (matchId, kind) => { discord.notifyFriendly(matchId, kind); },
-        onBan: (userId, until) => { if (userId) bans.set(userId, until); },
         onAlert,
         fetchImpl
       })
@@ -857,7 +854,6 @@ export function createAppServer({
             ranking: Boolean(supabaseConfig),
             trades: Boolean(supabaseConfig),
             bets: Boolean(supabaseConfig && env.FOOTBALL_DATA_TOKEN),
-            chat: Boolean(supabaseConfig),
             discord: Boolean(discord?.enabled)
           });
         }
@@ -872,11 +868,6 @@ export function createAppServer({
             response.setHeader("Retry-After", String(budget.retryAfter));
             return sendJson(response, 429, { error: "Trop de requêtes. Réessaie dans quelques secondes." });
           }
-          const banned = bans.get(user.user?.id);
-          if (banned && banned > Date.now()) {
-            return sendJson(response, 403, { error: "Tu t’es banni toi-même. Reviens dans un instant.", code: "banned", until: banned });
-          }
-          if (banned) bans.delete(user.user?.id);
           if (await discord.handle(request, response, url, user.user, user.accessToken)) return;
           await api(request, response, url, user.user, user.accessToken);
         } else {
