@@ -4983,3 +4983,518 @@ BEGIN
   ), '[]'::jsonb);
 END;
 $function$;
+
+-- ============ Coupe ============
+-- Coupe : 8 joueurs, tirage au sort aux quarts, puis tableau fixe (quarts, demies, finale).
+-- Un tour par jour à 12h (Europe/Paris), équipes verrouillées 1 h avant, même moteur que la ligue.
+
+CREATE TABLE IF NOT EXISTS public.cups (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL CHECK (char_length(name) BETWEEN 3 AND 30),
+  owner_id uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'active', 'finished')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  started_at timestamptz,
+  winner_id uuid REFERENCES public.accounts(id) ON DELETE SET NULL,
+  runner_up_id uuid REFERENCES public.accounts(id) ON DELETE SET NULL,
+  reward_paid_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS public.cup_members (
+  cup_id uuid NOT NULL REFERENCES public.cups(id) ON DELETE CASCADE,
+  account_id uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
+  joined_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (cup_id, account_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.cup_matches (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  cup_id uuid NOT NULL REFERENCES public.cups(id) ON DELETE CASCADE,
+  round integer NOT NULL CHECK (round BETWEEN 1 AND 3),
+  slot integer NOT NULL CHECK (slot BETWEEN 1 AND 4),
+  home_id uuid REFERENCES public.accounts(id) ON DELETE SET NULL,
+  away_id uuid REFERENCES public.accounts(id) ON DELETE SET NULL,
+  lock_at timestamptz NOT NULL,
+  kickoff_at timestamptz NOT NULL,
+  status text NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'locked', 'played')),
+  home_lineup jsonb,
+  away_lineup jsonb,
+  home_score integer,
+  away_score integer,
+  forfeit text CHECK (forfeit IN ('home', 'away', 'both')),
+  shootout jsonb,
+  winner_id uuid REFERENCES public.accounts(id) ON DELETE SET NULL,
+  events jsonb,
+  played_at timestamptz,
+  UNIQUE (cup_id, round, slot)
+);
+
+CREATE INDEX IF NOT EXISTS cup_members_account_idx ON public.cup_members (account_id);
+CREATE INDEX IF NOT EXISTS cup_matches_status_idx ON public.cup_matches (status, kickoff_at);
+
+ALTER TABLE public.cups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cup_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cup_matches ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.cups, public.cup_members, public.cup_matches FROM PUBLIC, anon, authenticated;
+
+-- Seconds since kick-off (cup matches have no pause).
+CREATE OR REPLACE FUNCTION public.matchlight_cup_elapsed(m public.cup_matches)
+RETURNS double precision
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT extract(epoch FROM now() - m.kickoff_at)::double precision;
+$function$;
+
+-- Penalty shoot-out: 5 kicks each, then sudden death. Deterministic from the match id.
+CREATE OR REPLACE FUNCTION public.matchlight_cup_shootout(p_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_home integer[] := ARRAY[]::integer[];
+  v_away integer[] := ARRAY[]::integer[];
+  v_i integer := 0;
+  v_h integer := 0;
+  v_a integer := 0;
+BEGIN
+  LOOP
+    v_i := v_i + 1;
+    v_home := v_home || (public.matchlight_league_u('cup-so:' || p_id || ':h:' || v_i) < 0.76)::integer;
+    v_away := v_away || (public.matchlight_league_u('cup-so:' || p_id || ':a:' || v_i) < 0.76)::integer;
+    v_h := v_h + v_home[v_i];
+    v_a := v_a + v_away[v_i];
+    EXIT WHEN (v_i >= 5 AND v_h <> v_a) OR v_i >= 25;
+  END LOOP;
+  IF v_h = v_a THEN
+    v_home := v_home || 1;
+    v_h := v_h + 1;
+  END IF;
+  RETURN jsonb_build_object('home', to_jsonb(v_home), 'away', to_jsonb(v_away), 'homeScore', v_h, 'awayScore', v_a);
+END;
+$function$;
+
+-- Next 12:00 (Europe/Paris) that leaves at least 65 minutes before kick-off.
+CREATE OR REPLACE FUNCTION public.matchlight_cup_first_kickoff()
+RETURNS timestamptz
+LANGUAGE plpgsql
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_tz constant text := 'Europe/Paris';
+  v_day date := (now() AT TIME ZONE v_tz)::date;
+  v_k timestamptz;
+BEGIN
+  v_k := ((v_day + time '12:00') AT TIME ZONE v_tz);
+  IF v_k < now() + interval '65 minutes' THEN
+    v_k := (((v_day + 1) + time '12:00') AT TIME ZONE v_tz);
+  END IF;
+  RETURN v_k;
+END;
+$function$;
+
+-- Draw the bracket of a full cup: random quarter-finals, then the empty semi-finals and final.
+CREATE OR REPLACE FUNCTION public.matchlight_cup_start(p_cup uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_tz constant text := 'Europe/Paris';
+  v_players uuid[];
+  v_first timestamptz := public.matchlight_cup_first_kickoff();
+  v_day date := (v_first AT TIME ZONE v_tz)::date;
+  v_slot integer;
+  v_round integer;
+  v_kick timestamptz;
+BEGIN
+  SELECT array_agg(account_id ORDER BY random()) INTO v_players
+  FROM public.cup_members WHERE cup_id = p_cup;
+  IF coalesce(cardinality(v_players), 0) <> 8 THEN
+    RETURN;
+  END IF;
+  UPDATE public.cups SET status = 'active', started_at = now() WHERE id = p_cup AND status = 'open';
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  FOR v_round IN 1..3 LOOP
+    v_kick := (((v_day + (v_round - 1)) + time '12:00') AT TIME ZONE v_tz);
+    FOR v_slot IN 1..(4 / (2 ^ (v_round - 1))::integer) LOOP
+      INSERT INTO public.cup_matches (cup_id, round, slot, home_id, away_id, lock_at, kickoff_at)
+      VALUES (
+        p_cup, v_round, v_slot,
+        CASE WHEN v_round = 1 THEN v_players[v_slot * 2 - 1] END,
+        CASE WHEN v_round = 1 THEN v_players[v_slot * 2] END,
+        v_kick - interval '1 hour', v_kick
+      );
+    END LOOP;
+  END LOOP;
+END;
+$function$;
+
+-- Lazy clock: lock teams, play finished matches, move winners up, pay the prizes.
+CREATE OR REPLACE FUNCTION public.matchlight_cup_tick()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_match public.cup_matches%ROWTYPE;
+  v_home_ok boolean;
+  v_away_ok boolean;
+  v_hg integer;
+  v_ag integer;
+  v_forfeit text;
+  v_events jsonb;
+  v_shoot jsonb;
+  v_winner uuid;
+  v_id bigint;
+  v_cup record;
+BEGIN
+  IF NOT (
+    EXISTS (SELECT 1 FROM public.cup_matches WHERE status = 'scheduled' AND lock_at <= now() AND home_id IS NOT NULL AND away_id IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM public.cup_matches WHERE status = 'locked' AND public.matchlight_cup_elapsed(cup_matches) >= 200)
+    OR EXISTS (SELECT 1 FROM public.cups WHERE status = 'finished' AND reward_paid_at IS NULL)
+  ) THEN
+    RETURN;
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext('matchlight:cup-tick'));
+
+  FOR v_i IN 1..3 LOOP
+    -- Freeze the teams of the matches whose lock time has passed.
+    FOR v_match IN
+      SELECT * FROM public.cup_matches
+      WHERE status = 'scheduled' AND lock_at <= now() AND home_id IS NOT NULL AND away_id IS NOT NULL
+      ORDER BY id FOR UPDATE
+    LOOP
+      UPDATE public.cup_matches SET
+        status = 'locked',
+        home_lineup = public.matchlight_league_snapshot(v_match.home_id),
+        away_lineup = public.matchlight_league_snapshot(v_match.away_id)
+      WHERE id = v_match.id;
+    END LOOP;
+
+    -- Play the matches whose time is up; the winner goes up the bracket.
+    FOR v_match IN
+      SELECT * FROM public.cup_matches
+      WHERE status = 'locked' AND public.matchlight_cup_elapsed(cup_matches) >= 200
+      ORDER BY kickoff_at, id FOR UPDATE
+    LOOP
+      v_id := -v_match.id;
+      v_home_ok := coalesce((v_match.home_lineup ->> 'complete')::boolean, false);
+      v_away_ok := coalesce((v_match.away_lineup ->> 'complete')::boolean, false);
+      v_forfeit := NULL; v_events := NULL; v_shoot := NULL;
+      IF v_home_ok AND v_away_ok THEN
+        v_events := public.matchlight_league_events(v_id, v_match.home_lineup, v_match.away_lineup);
+        v_hg := (SELECT count(*) FROM jsonb_array_elements(v_events) AS e WHERE e ->> 'side' = 'home');
+        v_ag := (SELECT count(*) FROM jsonb_array_elements(v_events) AS e WHERE e ->> 'side' = 'away');
+        IF v_hg = v_ag THEN
+          v_shoot := public.matchlight_cup_shootout(v_match.id);
+        END IF;
+      ELSIF v_home_ok THEN
+        v_hg := 3; v_ag := 0; v_forfeit := 'away';
+      ELSIF v_away_ok THEN
+        v_hg := 0; v_ag := 3; v_forfeit := 'home';
+      ELSE
+        v_hg := 0; v_ag := 0; v_forfeit := 'both';
+      END IF;
+      v_winner := CASE
+        WHEN v_hg > v_ag THEN v_match.home_id
+        WHEN v_ag > v_hg THEN v_match.away_id
+        WHEN v_shoot IS NOT NULL THEN
+          CASE WHEN (v_shoot ->> 'homeScore')::integer > (v_shoot ->> 'awayScore')::integer THEN v_match.home_id ELSE v_match.away_id END
+        WHEN public.matchlight_league_u('cup-both:' || v_match.id) < 0.5 THEN v_match.home_id
+        ELSE v_match.away_id
+      END;
+      UPDATE public.cup_matches SET
+        status = 'played', home_score = v_hg, away_score = v_ag, forfeit = v_forfeit,
+        shootout = v_shoot, winner_id = v_winner, events = v_events, played_at = now()
+      WHERE id = v_match.id;
+
+      IF v_match.round < 3 THEN
+        IF v_match.slot % 2 = 1 THEN
+          UPDATE public.cup_matches SET home_id = v_winner
+          WHERE cup_id = v_match.cup_id AND round = v_match.round + 1 AND slot = (v_match.slot + 1) / 2;
+        ELSE
+          UPDATE public.cup_matches SET away_id = v_winner
+          WHERE cup_id = v_match.cup_id AND round = v_match.round + 1 AND slot = (v_match.slot + 1) / 2;
+        END IF;
+      ELSE
+        UPDATE public.cups SET
+          status = 'finished', winner_id = v_winner,
+          runner_up_id = CASE WHEN v_winner = v_match.home_id THEN v_match.away_id ELSE v_match.home_id END
+        WHERE id = v_match.cup_id;
+      END IF;
+    END LOOP;
+  END LOOP;
+
+  -- Prizes: 2 000 credits to the winner, 500 to the runner-up, once.
+  FOR v_cup IN
+    SELECT * FROM public.cups WHERE status = 'finished' AND reward_paid_at IS NULL FOR UPDATE
+  LOOP
+    UPDATE public.wallets SET credits = credits + 2000 WHERE account_id = v_cup.winner_id;
+    UPDATE public.wallets SET credits = credits + 500 WHERE account_id = v_cup.runner_up_id;
+    UPDATE public.cups SET reward_paid_at = now() WHERE id = v_cup.id;
+  END LOOP;
+END;
+$function$;
+
+-- The cup I am in (not finished), if any.
+CREATE OR REPLACE FUNCTION public.matchlight_cup_mine(p_user uuid)
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT c.id FROM public.cups AS c
+  JOIN public.cup_members AS m ON m.cup_id = c.id
+  WHERE m.account_id = p_user AND c.status <> 'finished'
+  ORDER BY c.created_at DESC LIMIT 1;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_cup_create(p_name text)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_name text := btrim(coalesce(p_name, ''));
+  v_id uuid;
+BEGIN
+  IF char_length(v_name) < 3 OR char_length(v_name) > 30 THEN
+    RAISE EXCEPTION 'Le nom de la coupe doit faire entre 3 et 30 caractères.' USING ERRCODE = 'P0001';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('matchlight:cup-join:' || v_user_id));
+  PERFORM public.matchlight_cup_tick();
+  IF public.matchlight_cup_mine(v_user_id) IS NOT NULL THEN
+    RAISE EXCEPTION 'Tu es déjà inscrit à une coupe qui n''est pas terminée.' USING ERRCODE = 'P0001';
+  END IF;
+  INSERT INTO public.cups (name, owner_id) VALUES (v_name, v_user_id) RETURNING id INTO v_id;
+  INSERT INTO public.cup_members (cup_id, account_id) VALUES (v_id, v_user_id);
+  RETURN jsonb_build_object('id', v_id);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_cup_join(p_cup uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_cup public.cups%ROWTYPE;
+  v_count integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('matchlight:cup-join:' || v_user_id));
+  PERFORM public.matchlight_cup_tick();
+  IF public.matchlight_cup_mine(v_user_id) IS NOT NULL THEN
+    RAISE EXCEPTION 'Tu es déjà inscrit à une coupe qui n''est pas terminée.' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT * INTO v_cup FROM public.cups WHERE id = p_cup FOR UPDATE;
+  IF NOT FOUND OR v_cup.status <> 'open' THEN
+    RAISE EXCEPTION 'Cette coupe n''accepte plus d''inscriptions.' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT count(*) INTO v_count FROM public.cup_members WHERE cup_id = p_cup;
+  IF v_count >= 8 THEN
+    RAISE EXCEPTION 'Cette coupe est complète.' USING ERRCODE = 'P0001';
+  END IF;
+  INSERT INTO public.cup_members (cup_id, account_id) VALUES (p_cup, v_user_id);
+  IF v_count + 1 = 8 THEN
+    PERFORM public.matchlight_cup_start(p_cup);
+  END IF;
+  RETURN jsonb_build_object('id', p_cup, 'started', v_count + 1 = 8);
+END;
+$function$;
+
+-- Leave a cup that has not started. The last player leaving deletes it; the owner role moves on.
+CREATE OR REPLACE FUNCTION public.matchlight_cup_leave()
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_cup public.cups%ROWTYPE;
+  v_next uuid;
+BEGIN
+  PERFORM public.matchlight_cup_tick();
+  SELECT c.* INTO v_cup FROM public.cups AS c
+  WHERE c.id = public.matchlight_cup_mine(v_user_id) FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Tu n''es inscrit à aucune coupe.' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_cup.status <> 'open' THEN
+    RAISE EXCEPTION 'La coupe a commencé, tu ne peux plus la quitter.' USING ERRCODE = 'P0001';
+  END IF;
+  DELETE FROM public.cup_members WHERE cup_id = v_cup.id AND account_id = v_user_id;
+  SELECT account_id INTO v_next FROM public.cup_members WHERE cup_id = v_cup.id ORDER BY joined_at LIMIT 1;
+  IF v_next IS NULL THEN
+    DELETE FROM public.cups WHERE id = v_cup.id;
+  ELSIF v_cup.owner_id = v_user_id THEN
+    UPDATE public.cups SET owner_id = v_next WHERE id = v_cup.id;
+  END IF;
+  RETURN jsonb_build_object('left', true);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_cup_overview()
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_mine uuid;
+  v_cup public.cups%ROWTYPE;
+  v_detail jsonb := NULL;
+BEGIN
+  PERFORM public.matchlight_cup_tick();
+  v_mine := public.matchlight_cup_mine(v_user_id);
+  IF v_mine IS NULL THEN
+    -- Show my last finished cup, so the result stays visible.
+    SELECT c.id INTO v_mine FROM public.cups AS c
+    JOIN public.cup_members AS m ON m.cup_id = c.id
+    WHERE m.account_id = v_user_id AND c.status = 'finished'
+    ORDER BY c.created_at DESC LIMIT 1;
+  END IF;
+  IF v_mine IS NOT NULL THEN
+    SELECT * INTO v_cup FROM public.cups WHERE id = v_mine;
+    v_detail := jsonb_build_object(
+      'id', v_cup.id, 'name', v_cup.name, 'status', v_cup.status,
+      'ownerId', v_cup.owner_id, 'startedAt', v_cup.started_at,
+      'winnerId', v_cup.winner_id, 'runnerUpId', v_cup.runner_up_id,
+      'winnerName', (SELECT name FROM public.accounts WHERE id = v_cup.winner_id),
+      'runnerUpName', (SELECT name FROM public.accounts WHERE id = v_cup.runner_up_id),
+      'members', coalesce((
+        SELECT jsonb_agg(jsonb_build_object('id', a.id, 'name', a.name) ORDER BY m.joined_at)
+        FROM public.cup_members AS m JOIN public.accounts AS a ON a.id = m.account_id
+        WHERE m.cup_id = v_cup.id
+      ), '[]'::jsonb),
+      'matches', coalesce((
+        SELECT jsonb_agg(jsonb_build_object(
+          'id', x.id, 'round', x.round, 'slot', x.slot,
+          'homeId', x.home_id, 'awayId', x.away_id,
+          'homeName', (SELECT name FROM public.accounts WHERE id = x.home_id),
+          'awayName', (SELECT name FROM public.accounts WHERE id = x.away_id),
+          'lockAt', x.lock_at, 'kickoffAt', x.kickoff_at, 'status', x.status,
+          'homeScore', x.home_score, 'awayScore', x.away_score, 'forfeit', x.forfeit,
+          'shootout', x.shootout, 'winnerId', x.winner_id,
+          'live', x.status = 'locked' AND x.kickoff_at <= now() AND public.matchlight_cup_elapsed(x) < 200
+                  AND coalesce((x.home_lineup ->> 'complete')::boolean, false)
+                  AND coalesce((x.away_lineup ->> 'complete')::boolean, false)
+        ) ORDER BY x.round, x.slot)
+        FROM public.cup_matches AS x WHERE x.cup_id = v_cup.id
+      ), '[]'::jsonb)
+    );
+  END IF;
+  RETURN jsonb_build_object(
+    'now', now(), 'me', v_user_id, 'cup', v_detail,
+    'open', CASE WHEN public.matchlight_cup_mine(v_user_id) IS NULL THEN coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', c.id, 'name', c.name, 'ownerName', (SELECT name FROM public.accounts WHERE id = c.owner_id),
+        'count', (SELECT count(*) FROM public.cup_members WHERE cup_id = c.id)
+      ) ORDER BY c.created_at)
+      FROM public.cups AS c WHERE c.status = 'open'
+    ), '[]'::jsonb) ELSE '[]'::jsonb END
+  );
+END;
+$function$;
+
+-- Watch a cup match that is being played (same payload as the league live view).
+CREATE OR REPLACE FUNCTION public.matchlight_cup_watch(p_match_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_match public.cup_matches%ROWTYPE;
+  v_elapsed double precision;
+  v_minute integer;
+  v_events jsonb;
+BEGIN
+  PERFORM public.matchlight_cup_tick();
+  SELECT m.* INTO v_match
+  FROM public.cup_matches AS m
+  WHERE m.id = p_match_id AND m.status = 'locked' AND m.kickoff_at <= now() AND public.matchlight_cup_elapsed(m) < 200
+    AND coalesce((m.home_lineup ->> 'complete')::boolean, false) AND coalesce((m.away_lineup ->> 'complete')::boolean, false)
+    AND m.cup_id IN (SELECT cup_id FROM public.cup_members WHERE account_id = v_user_id);
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('now', now(), 'live', false);
+  END IF;
+  v_elapsed := public.matchlight_cup_elapsed(v_match);
+  v_minute := least(90, floor(v_elapsed)::integer);
+  v_events := coalesce((
+    SELECT jsonb_agg(e) FROM jsonb_array_elements(public.matchlight_league_events(-v_match.id, v_match.home_lineup, v_match.away_lineup)) AS e
+    WHERE (e ->> 'minute')::integer <= v_minute
+  ), '[]'::jsonb);
+  RETURN jsonb_build_object(
+    'now', now(), 'live', true, 'matchId', v_match.id, 'round', v_match.round,
+    'kickoffAt', v_match.kickoff_at, 'elapsed', v_elapsed, 'minute', v_minute,
+    'iAmHome', v_match.home_id = v_user_id,
+    'homeName', (SELECT name FROM public.accounts WHERE id = v_match.home_id),
+    'awayName', (SELECT name FROM public.accounts WHERE id = v_match.away_id),
+    'lineups', public.matchlight_lineup_names(v_match.home_lineup, v_match.away_lineup),
+    'events', v_events,
+    'incidents', coalesce((SELECT jsonb_agg(i) FROM jsonb_array_elements(public.matchlight_league_incidents(-v_match.id, v_match.home_lineup, v_match.away_lineup)) AS i WHERE (i ->> 'minute')::integer <= v_minute), '[]'::jsonb),
+    'pause', NULL, 'others', '[]'::jsonb
+  );
+END;
+$function$;
+
+-- Cup matches also freeze the league team.
+CREATE OR REPLACE FUNCTION public.matchlight_assert_team_unlocked(p_user uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+BEGIN
+  PERFORM public.matchlight_league_tick();
+  PERFORM public.matchlight_cup_tick();
+  IF EXISTS (
+    SELECT 1 FROM public.league_matches AS m
+    WHERE m.status = 'locked' AND (m.home_id = p_user OR m.away_id = p_user)
+  ) OR EXISTS (
+    SELECT 1 FROM public.cup_matches AS m
+    WHERE m.status = 'locked' AND (m.home_id = p_user OR m.away_id = p_user)
+  ) THEN
+    RAISE EXCEPTION 'Ton équipe de ligue est verrouillée jusqu''à ton prochain match.' USING ERRCODE = 'P0001';
+  END IF;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_cup_elapsed(public.cup_matches) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_shootout(bigint) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_first_kickoff() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_start(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_tick() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_mine(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_create(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_join(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_leave() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_overview() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_watch(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_cup_create(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_cup_join(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_cup_leave() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_cup_overview() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_cup_watch(bigint) TO authenticated;
