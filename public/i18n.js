@@ -26,6 +26,7 @@ const EN = {
   "Équipe": "Team",
   "Ligue": "League",
   "Calendrier": "Calendar",
+  "Coupe": "Cup",
   "Marché": "Market",
   "Échanges": "Trades",
   "Paris": "Bets",

@@ -40,6 +40,8 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
   let liveBusy = false;
   let watched = null; // another match of my league that I follow (same shape as `live`)
   let watchTimer = null;
+  let watchKind = "league"; // "cup" when I follow a cup match
+  const CUP_ROUNDS = ["", "QUARTS DE FINALE", "DEMI-FINALE", "FINALE"];
   let watchBusy = false;
   let liveNow = []; // every live match of my league
   let liveNowAt = 0;
@@ -236,12 +238,12 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     const goals = (sideName) => shown.filter((event) => event.side === sideName).length;
     const over = clock.over;
     return `<article class="league-card league-live" aria-live="polite">
-      <p class="league-kicker"><span class="live-dot"></span> ${over ? "FIN DU MATCH" : "EN DIRECT"} · JOURNÉE ${live.round}</p>
+      <p class="league-kicker"><span class="live-dot"></span> ${over ? "FIN DU MATCH" : "EN DIRECT"} · ${live.cup ? CUP_ROUNDS[live.round] : `JOURNÉE ${live.round}`}</p>
       <p class="league-scoreline league-live-score"><span>${esc(live.homeName)}</span><strong>${goals("home")} - ${goals("away")}</strong><span>${esc(live.awayName)}</span></p>
       <p class="league-live-clock"><b>${over ? "90’" : `${minute}’`}</b></p>
       <div class="league-live-bar" role="progressbar" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${minute}"><i style="width:${(minute / 90) * 100}%"></i></div>
       <div class="chance-slot" data-chance-slot></div>
-      ${over ? "" : pauseMarkup(live, now(), { canPause: canPause(), iAmHome: live.iAmHome })}
+      ${over || live.cup ? "" : pauseMarkup(live, now(), { canPause: canPause(), iAmHome: live.iAmHome })}
       ${liveTabsMarkup(liveTab)}
       ${liveTab === "stats"
         ? statsMarkup(matchStats(liveSeed(), live.events, live.incidents || [], matchElapsed(live, now())), live.homeName, live.awayName)
@@ -268,10 +270,10 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     watchBusy = true;
     const id = watched.matchId;
     try {
-      const result = await requestJson(`/api/league/watch/${id}`);
+      const result = await requestJson(`/api/${watchKind}/watch/${id}`);
       clockOffset = Date.parse(result.now) - Date.now();
       if (watched?.matchId === id) {
-        if (result.live) watched = { ...result, receivedAt: now() };
+        if (result.live) watched = { ...result, cup: watchKind === "cup", receivedAt: now() };
         else unwatch();
       }
     } catch {
@@ -286,19 +288,21 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     clearInterval(watchTimer);
     watchTimer = null;
     watched = null;
+    watchKind = "league";
     if (!live) stage.stop();
     render();
   }
 
   // Follows any live match of my league.
-  async function watchMatch(id) {
-    const result = await requestJson(`/api/league/watch/${id}`);
+  async function watchMatch(id, kind = "league") {
+    const result = await requestJson(`/api/${kind}/watch/${id}`);
     clockOffset = Date.parse(result.now) - Date.now();
     if (!result.live) {
       setToast("Ce match n’est pas (ou plus) en direct.", true);
       return;
     }
-    watched = { ...result, receivedAt: now() };
+    watchKind = kind;
+    watched = { ...result, cup: kind === "cup", receivedAt: now() };
     clearInterval(watchTimer);
     watchTimer = setVisibleInterval(() => { pollWatch(); if (watched) render(); }, 1000);
     render();
@@ -577,6 +581,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       clearInterval(watchTimer);
       timer = kickoffWatch = watchTimer = null;
       watched = null;
+      watchKind = "league";
       liveNow = [];
       stopLive();
     }
