@@ -1846,6 +1846,19 @@ img, svg, canvas, video { max-width: 100%; }
 .is-dragging-card, .is-dragging-card .team-slot { cursor: grabbing; }
 .team-drag-ghost { position: fixed !important; margin: 0 !important; z-index: 1000; pointer-events: none; transform: translate(-50%, -50%) scale(1.08) !important; opacity: .95; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .5)); }
 
+/* Équipe : onglet Rôles (capitaine, tireurs) */
+.team-modes { display: flex; gap: 6px; padding: 14px 20px; }
+.team-modes button { min-height: 40px; padding: 0 18px; border: 1px solid var(--line-strong); background: transparent; color: var(--muted); font: inherit; cursor: pointer; border-radius: var(--radius-md); }
+.team-modes button[aria-selected="true"] { background: var(--white); color: #07101f; border-color: var(--white); }
+.team-roles { display: grid; gap: 14px; max-width: 560px; padding: 0 20px 24px; }
+.team-role { display: grid; gap: 6px; }
+.team-role-name { font-size: 13px; color: var(--muted); }
+.team-role select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line-strong); background: rgba(255,255,255,.04); color: var(--white); font: inherit; }
+.team-roles-note { margin: 0; font-size: 13px; color: var(--muted); }
+.team-slot-badges { position: absolute; top: -4px; right: -6px; display: flex; gap: 2px; pointer-events: none; z-index: 2; }
+.team-slot-badges:empty { display: none; }
+.team-slot-badges i { display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 3px; border-radius: 9px; background: #ffd24a; color: #07101f; font: 700 10px/1 var(--font-body, system-ui); font-style: normal; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+
 /* Match en direct : onglets Match / Statistiques */
 .match-tabs { display: flex; gap: 6px; margin: 10px 0 8px; }
 .match-tabs button { flex: 1; min-height: 38px; border: 1px solid var(--line-strong); background: transparent; color: var(--muted); font: inherit; cursor: pointer; border-radius: var(--radius-md); }

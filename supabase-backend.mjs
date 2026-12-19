@@ -1,5 +1,5 @@
 import { CHALLENGES } from "./public/challenges.js";
-import { emptyLineup, misplacedStarters, normalizeLineup } from "./lineup-domain.mjs";
+import { emptyLineup, misplacedStarters, normalizeLineup, normalizeRoles } from "./lineup-domain.mjs";
 import { findPackType } from "./public/pack-types.js";
 import { describeRequest } from "./alerts.mjs";
 import { createRealMatchSync, validateBet } from "./real-bets.mjs";
@@ -223,7 +223,7 @@ export function createSupabaseApiHandler({
       const team = await rpc("matchlight_team_create", { p_name: teamName(payload?.name), p_copy: copyFrom }, { accessToken });
       return sendJson(response, 201, team);
     }
-    const match = url.pathname.match(/^\/api\/teams\/([^/]+)(?:\/(rename|league))?$/);
+    const match = url.pathname.match(/^\/api\/teams\/([^/]+)(?:\/(rename|league|roles))?$/);
     if (!match || !UUID.test(match[1])) {
       return sendJson(response, 404, { error: "Route API introuvable." });
     }
@@ -242,6 +242,12 @@ export function createSupabaseApiHandler({
     if (request.method === "POST" && action === "rename") {
       const payload = await readJson(request);
       return sendJson(response, 200, await rpc("matchlight_team_rename", { p_id: id, p_name: teamName(payload?.name) }, { accessToken }));
+    }
+    if (request.method === "PUT" && action === "roles") {
+      const roles = normalizeRoles(await readJson(request));
+      return sendJson(response, 200, await rpc("matchlight_team_roles_save", {
+        p_id: id, p_captain: roles.captain, p_free_kick: roles.freeKick, p_penalty: roles.penalty
+      }, { accessToken }));
     }
     if (request.method === "POST" && action === "league") {
       return sendJson(response, 200, await rpc("matchlight_team_use_league", { p_id: id }, { accessToken }));

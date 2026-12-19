@@ -114,6 +114,10 @@ export function createChanceStage() {
   // The name of the player who takes the shot: the scorer, or a forward of the line-up when it is known.
   const shooterNameOf = (chance) => {
     if (chance.name) return chance.name;
+    // Free kicks and penalties are taken by the player the coach chose.
+    const taker = chance.style === "penalty" ? "penalty" : chance.style === "freekick" ? "freeKick" : null;
+    const chosen = taker && info?.lineups?.()?.[`${chance.side}Roles`]?.[taker];
+    if (chosen) return chosen;
     const squad = info?.lineups?.()?.[chance.side];
     if (!squad?.length) return null;
     const forwards = squad.filter((player) => /^(ST|CF|LW|RW|CAM|LM|RM|CM|CDM|FW|MF|AM)$/.test(player.position));

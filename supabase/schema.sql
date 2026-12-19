@@ -4762,3 +4762,224 @@ GRANT EXECUTE ON FUNCTION public.matchlight_real_sync(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.matchlight_bets_list() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_bet_place(bigint, text, integer) TO authenticated;
 NOTIFY pgrst, 'reload schema';
+
+-- Team roles: captain, free kick taker and penalty taker --------------------------------------
+-- Stored with each team sheet as {"captain": cardId, "freeKick": cardId, "penalty": cardId}; a role that is
+-- missing is chosen by the match itself. The league team is mirrored into `lineups` like the rest.
+ALTER TABLE public.lineup_teams ADD COLUMN IF NOT EXISTS roles jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE public.lineups ADD COLUMN IF NOT EXISTS roles jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+CREATE OR REPLACE FUNCTION public.matchlight_team_json(p_team public.lineup_teams)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT jsonb_build_object(
+    'id', p_team.id, 'name', p_team.name, 'formation', p_team.formation,
+    'starters', to_jsonb(p_team.starters), 'bench', to_jsonb(p_team.bench), 'isLeague', p_team.is_league,
+    'roles', p_team.roles
+  );
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_mirror_league_team(p_team public.lineup_teams)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+  INSERT INTO public.lineups (account_id, formation, starters, bench, roles, updated_at)
+  VALUES (p_team.account_id, p_team.formation, p_team.starters, p_team.bench, p_team.roles, now())
+  ON CONFLICT (account_id) DO UPDATE SET
+    formation = EXCLUDED.formation, starters = EXCLUDED.starters,
+    bench = EXCLUDED.bench, roles = EXCLUDED.roles, updated_at = EXCLUDED.updated_at;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_team_roles_save(p_id uuid, p_captain text, p_free_kick text, p_penalty text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_team public.lineup_teams;
+  v_id text;
+BEGIN
+  SELECT * INTO v_team FROM public.lineup_teams WHERE id = p_id AND account_id = v_user_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Équipe introuvable.' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_team.is_league THEN
+    PERFORM public.matchlight_assert_team_unlocked(v_user_id);
+  END IF;
+  FOREACH v_id IN ARRAY ARRAY[p_captain, p_free_kick, p_penalty] LOOP
+    IF v_id IS NOT NULL AND NOT (v_id = ANY (v_team.starters)) THEN
+      RAISE EXCEPTION 'Le capitaine et les tireurs doivent faire partie des titulaires.' USING ERRCODE = 'P0001';
+    END IF;
+  END LOOP;
+  UPDATE public.lineup_teams
+  SET roles = jsonb_strip_nulls(jsonb_build_object('captain', p_captain, 'freeKick', p_free_kick, 'penalty', p_penalty)),
+      updated_at = now()
+  WHERE id = p_id
+  RETURNING * INTO v_team;
+  IF v_team.is_league THEN
+    PERFORM public.matchlight_mirror_league_team(v_team);
+  END IF;
+  RETURN public.matchlight_team_json(v_team);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_team_roles_save(uuid, text, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_team_roles_save(uuid, text, text, text) TO authenticated;
+
+-- Existing functions that must carry the roles along (patched once, safe to run again).
+DO $patch$
+DECLARE
+  v_def text;
+BEGIN
+  -- Saving a team: a role held by a player who left the starting eleven is cleared.
+  v_def := pg_get_functiondef('public.matchlight_team_save(uuid,text,text[],text[])'::regprocedure);
+  IF position('jsonb_each_text(roles)' in v_def) = 0 THEN
+    IF position('SET formation = p_formation, starters = p_starters, bench = p_bench, updated_at = now()' in v_def) = 0 THEN RAISE EXCEPTION 'team_save changed'; END IF;
+    EXECUTE replace(v_def, 'SET formation = p_formation, starters = p_starters, bench = p_bench, updated_at = now()',
+      E'SET formation = p_formation, starters = p_starters, bench = p_bench, updated_at = now(),\n      roles = coalesce((SELECT jsonb_object_agg(r.key, r.value) FROM jsonb_each_text(roles) AS r(key, value) WHERE r.value = ANY (p_starters)), ''{}''::jsonb)');
+  END IF;
+
+  -- Copying a team copies its roles.
+  v_def := pg_get_functiondef('public.matchlight_team_create(text,uuid)'::regprocedure);
+  IF position('v_source.roles' in v_def) = 0 THEN
+    IF position(E'(account_id, name, formation, starters, bench, is_league)\n  VALUES (' in v_def) = 0 OR position(E'    v_count = 0\n  )' in v_def) = 0 THEN RAISE EXCEPTION 'team_create changed'; END IF;
+    v_def := replace(v_def, E'(account_id, name, formation, starters, bench, is_league)\n  VALUES (', E'(account_id, name, formation, starters, bench, is_league, roles)\n  VALUES (');
+    v_def := replace(v_def, E'    v_count = 0\n  )', E'    v_count = 0,\n    coalesce(v_source.roles, ''{}''::jsonb)\n  )');
+    EXECUTE v_def;
+  END IF;
+
+  -- The frozen team of a league match carries the roles.
+  v_def := pg_get_functiondef('public.matchlight_league_snapshot(uuid)'::regprocedure);
+  IF position('v_lineup.roles' in v_def) = 0 THEN
+    IF position(E'''formation'', v_lineup.formation,' in v_def) = 0 THEN RAISE EXCEPTION 'league_snapshot changed'; END IF;
+    EXECUTE replace(v_def, E'''formation'', v_lineup.formation,', E'''formation'', v_lineup.formation,\n    ''roles'', coalesce(v_lineup.roles, ''{}''::jsonb),');
+  END IF;
+
+  -- So does the frozen team of a friendly match.
+  v_def := pg_get_functiondef('public.matchlight_friendly_respond(bigint,boolean,uuid)'::regprocedure);
+  IF position('v_mine.roles' in v_def) = 0 THEN
+    IF position('v_mine.starters, v_mine.bench);' in v_def) = 0 OR position('v_theirs.starters, v_theirs.bench);' in v_def) = 0 THEN RAISE EXCEPTION 'friendly_respond changed'; END IF;
+    v_def := replace(v_def, 'v_mine.starters, v_mine.bench);', E'v_mine.starters, v_mine.bench)\n    || jsonb_build_object(''roles'', v_mine.roles);');
+    v_def := replace(v_def, 'v_theirs.starters, v_theirs.bench);', E'v_theirs.starters, v_theirs.bench)\n      || jsonb_build_object(''roles'', v_theirs.roles);');
+    EXECUTE v_def;
+  END IF;
+END
+$patch$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_role_names(p_team jsonb)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog
+AS $function$
+  SELECT coalesce(jsonb_object_agg(r.key, c ->> 'name'), '{}'::jsonb)
+  FROM jsonb_each_text(coalesce(p_team -> 'roles', '{}'::jsonb)) AS r(key, value)
+  JOIN jsonb_array_elements(coalesce(p_team -> 'starters', '[]'::jsonb)) AS c ON c ->> 'id' = r.value
+  WHERE jsonb_typeof(c) = 'object';
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_role_names(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.matchlight_role_names(jsonb) TO authenticated;
+
+-- Names for the pitch animation: the lineups and who takes the free kicks and penalties.
+CREATE OR REPLACE FUNCTION public.matchlight_lineup_names(p_home jsonb, p_away jsonb)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog
+AS $function$
+  SELECT jsonb_build_object(
+    'home', coalesce((SELECT jsonb_agg(jsonb_build_object('name', c ->> 'name', 'position', c ->> 'position')) FROM jsonb_array_elements(coalesce(p_home -> 'starters', '[]'::jsonb)) AS c WHERE jsonb_typeof(c) = 'object'), '[]'::jsonb),
+    'away', coalesce((SELECT jsonb_agg(jsonb_build_object('name', c ->> 'name', 'position', c ->> 'position')) FROM jsonb_array_elements(coalesce(p_away -> 'starters', '[]'::jsonb)) AS c WHERE jsonb_typeof(c) = 'object'), '[]'::jsonb),
+    'homeRoles', public.matchlight_role_names(p_home),
+    'awayRoles', public.matchlight_role_names(p_away)
+  );
+$function$;
+
+
+-- Goals now say how they were scored: from a penalty (taken by the team's penalty taker), from a free kick
+-- (taken by its free kick taker) or in open play. A taker who is not on the pitch any more, or none chosen,
+-- is replaced by the usual draw.
+CREATE OR REPLACE FUNCTION public.matchlight_league_events(p_id bigint, p_home jsonb, p_away jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_diff double precision;
+  v_total double precision;
+  v_share double precision;
+  v_side text;
+  v_lineup jsonb;
+  v_pool jsonb;
+  v_inc jsonb := public.matchlight_league_incidents(p_id, p_home, p_away);
+  v_lambda double precision;
+  v_factor double precision;
+  v_goals integer;
+  v_product double precision;
+  v_events jsonb := '[]'::jsonb;
+  v_i integer;
+  v_minute integer;
+  v_chosen jsonb;
+  v_kind text;
+  v_taker text;
+  v_roll double precision;
+  v_red record;
+BEGIN
+  v_diff := least(40, greatest(-40,
+    (p_home ->> 'strength')::double precision - (p_away ->> 'strength')::double precision));
+  v_total := 2.8 + 0.15 * least(12, abs(v_diff));
+  v_share := 1 / (1 + exp(-0.55 * (v_diff + 0.4)));
+  FOREACH v_side IN ARRAY ARRAY['home', 'away'] LOOP
+    v_lineup := CASE WHEN v_side = 'home' THEN p_home -> 'starters' ELSE p_away -> 'starters' END;
+    v_lambda := v_total * CASE WHEN v_side = 'home' THEN v_share ELSE 1 - v_share END;
+    v_factor := 1;
+    FOR v_red IN SELECT (e ->> 'minute')::integer AS mn, e ->> 'side' AS side FROM jsonb_array_elements(v_inc) AS e WHERE e ->> 'type' = 'red' LOOP
+      v_factor := v_factor * CASE WHEN v_red.side = v_side THEN 1 - 0.35 * (90 - v_red.mn) / 90.0 ELSE 1 + 0.25 * (90 - v_red.mn) / 90.0 END;
+    END LOOP;
+    v_lambda := v_lambda * v_factor;
+    v_goals := 0;
+    v_product := public.matchlight_league_u(p_id || ':' || v_side || ':p0');
+    WHILE v_product > exp(-v_lambda) AND v_goals < 10 LOOP
+      v_goals := v_goals + 1;
+      v_product := v_product * public.matchlight_league_u(p_id || ':' || v_side || ':p' || v_goals);
+    END LOOP;
+    FOR v_i IN 1..v_goals LOOP
+      v_minute := 1 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':m' || v_i) * 90)::integer;
+      SELECT coalesce(jsonb_agg(c), '[]'::jsonb) INTO v_pool FROM (
+        SELECT s AS c FROM jsonb_array_elements(v_lineup) AS s
+        WHERE NOT EXISTS (
+          SELECT 1 FROM jsonb_array_elements(v_inc) AS x
+          WHERE x ->> 'side' = v_side AND x ->> 'type' IN ('red', 'injury') AND (x ->> 'minute')::integer <= v_minute AND x ->> 'cardId' = s ->> 'id')
+        UNION ALL
+        SELECT x -> 'sub' FROM jsonb_array_elements(v_inc) AS x
+        WHERE x ->> 'side' = v_side AND x ->> 'type' = 'injury' AND jsonb_typeof(x -> 'sub') = 'object' AND (x ->> 'minute')::integer <= v_minute
+      ) AS t;
+      IF jsonb_array_length(v_pool) = 0 THEN v_pool := v_lineup; END IF;
+      v_roll := public.matchlight_league_u(p_id || ':' || v_side || ':k' || v_i);
+      v_kind := CASE WHEN v_roll < 0.07 THEN 'penalty' WHEN v_roll < 0.12 THEN 'freekick' ELSE 'open' END;
+      v_chosen := NULL;
+      IF v_kind <> 'open' THEN
+        v_taker := (CASE WHEN v_side = 'home' THEN p_home ELSE p_away END) -> 'roles' ->> CASE v_kind WHEN 'penalty' THEN 'penalty' ELSE 'freeKick' END;
+        SELECT c INTO v_chosen FROM jsonb_array_elements(v_pool) AS c WHERE jsonb_typeof(c) = 'object' AND c ->> 'id' = v_taker LIMIT 1;
+      END IF;
+      IF v_chosen IS NULL THEN
+        v_chosen := public.matchlight_pick_card(p_id || ':' || v_side || ':s' || v_i, v_pool, 'goal');
+      END IF;
+      v_events := v_events || jsonb_build_array(jsonb_build_object(
+        'minute', v_minute, 'side', v_side, 'cardId', v_chosen ->> 'id',
+        'playerId', v_chosen ->> 'playerId', 'name', v_chosen ->> 'name', 'position', v_chosen ->> 'position',
+        'kind', v_kind));
+    END LOOP;
+  END LOOP;
+  RETURN coalesce((
+    SELECT jsonb_agg(e ORDER BY (e ->> 'minute')::integer, e ->> 'side') FROM jsonb_array_elements(v_events) AS e
+  ), '[]'::jsonb);
+END;
+$function$;

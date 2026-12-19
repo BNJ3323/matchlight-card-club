@@ -58,6 +58,10 @@ test("teams can be created, saved, renamed, set for the league and deleted", asy
   assert.equal((await send(`/api/teams/${TEAM_ID}/rename`, "POST", { name: "Défense 5" })).status, 200);
   assert.deepEqual(last().body, { p_id: TEAM_ID, p_name: "Défense 5" });
 
+  assert.equal((await send(`/api/teams/${TEAM_ID}/roles`, "PUT", { captain: "pl-2020-21-joueur-a", freeKick: null, penalty: "pl-2020-21-joueur-b" })).status, 200);
+  assert.ok(last().url.endsWith("/rpc/matchlight_team_roles_save"));
+  assert.deepEqual(last().body, { p_id: TEAM_ID, p_captain: "pl-2020-21-joueur-a", p_free_kick: null, p_penalty: "pl-2020-21-joueur-b" });
+
   assert.equal((await send(`/api/teams/${TEAM_ID}/league`, "POST", {})).status, 200);
   assert.ok(last().url.endsWith("/rpc/matchlight_team_use_league"));
 
@@ -72,7 +76,9 @@ test("bad team requests are refused before reaching the database", async () => {
     send("/api/teams", "POST", { name: "x".repeat(31) }),
     send("/api/teams", "POST", { name: "ok", copyFrom: "pas-un-uuid" }),
     send(`/api/teams/${TEAM_ID}/rename`, "POST", { name: "   " }),
-    send(`/api/teams/${TEAM_ID}`, "PUT", { formation: "9-9-9", starters: [], bench: [] })
+    send(`/api/teams/${TEAM_ID}`, "PUT", { formation: "9-9-9", starters: [], bench: [] }),
+    send(`/api/teams/${TEAM_ID}/roles`, "PUT", { captain: "pas un id !" }),
+    send(`/api/teams/${TEAM_ID}/roles`, "PUT", [])
   ];
   for (const response of await Promise.all(checks)) assert.equal(response.status, 400);
   assert.equal((await send("/api/teams/pas-un-uuid", "DELETE")).status, 404);

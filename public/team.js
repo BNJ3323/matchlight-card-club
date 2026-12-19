@@ -194,6 +194,17 @@ export function autoLineup(cards, formation) {
   return { formation, starters, bench };
 }
 
+// Keeps only the roles held by a player who is in the starting eleven.
+export function cleanRoles(roles, starters) {
+  const kept = {};
+  for (const key of ROLE_KEYS) if (roles?.[key] && starters.includes(roles[key])) kept[key] = roles[key];
+  return kept;
+}
+
+export const ROLE_KEYS = ["captain", "freeKick", "penalty"];
+export const ROLE_LABELS = { captain: "Capitaine", freeKick: "Tireur de coup franc", penalty: "Tireur de penalty" };
+const ROLE_BADGES = { captain: ["C", "Capitaine"], freeKick: ["CF", "Tireur de coup franc"], penalty: ["P", "Tireur de penalty"] };
+
 export function createTeamView({ requestJson, setToast, getCards, escapeHtml, isTeamsEnabled = () => false }) {
   const root = document.querySelector("#teamView");
   const formationSelect = root.querySelector("#teamFormation");
@@ -223,8 +234,14 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   const nameInput = root.querySelector("#teamNameInput");
   const nameTitle = root.querySelector("#teamNameTitle");
   const heading = root.querySelector("#teamHeading");
+  const modeTabs = root.querySelector("#teamModes");
+  const layoutEl = root.querySelector(".team-layout");
+  const rolesEl = root.querySelector("#teamRoles");
+  let mode = "lineup";
 
   let lineup = emptyLineup();
+  // Captain, free kick taker and penalty taker: card ids of starters; a missing one is left to the match.
+  let roles = {};
   let target = null;
   let saving = Promise.resolve();
   let loaded = false;
@@ -262,6 +279,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
         aria-label="${escapeHtml(card.name)}, ${card.rating}, ${place}${offPosition ? ", hors poste" : ""}. Cliquer pour remplacer, glisser pour échanger">
       <span class="team-slot-face">${kitMarkup(card, { crop: "mini" })}<b class="team-slot-rating">${card.rating}</b></span>
       <span class="team-slot-name">${escapeHtml(shortName(card))}</span>
+      <span class="team-slot-badges">${ROLE_KEYS.filter((key) => zone === "starters" && roles[key] === card.id).map((key) => `<i title="${ROLE_BADGES[key][1]}">${ROLE_BADGES[key][0]}</i>`).join("")}</span>
       <span class="team-slot-own">${escapeHtml(positionLabel(card.position))}</span>
       <span class="team-slot-pos">${escapeHtml(label)}</span>
     </button>`;
@@ -286,6 +304,9 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
       <div><strong>${starters.length}/${STARTERS}</strong><span>Titulaires</span></div>
       <div><strong>${bench.length}/${BENCH}</strong><span>Remplaçants</span></div>
       <div class="${off ? "has-warning" : ""}"><strong>${off}</strong><span>Hors poste</span></div>`;
+    modeTabs.hidden = !teamsOn();
+    if (!teamsOn() && mode === "roles") setMode("lineup");
+    if (mode === "roles") renderRoles();
     emptyHint.hidden = getCards().length > 0;
     clearButton.disabled = starters.length + bench.length === 0;
     autoButton.disabled = getCards().length === 0;
@@ -325,6 +346,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     const known = new Set(getCards().map((card) => card.id));
     const clean = (ids) => ids.map((id) => (known.has(id) ? id : null));
     lineup = { formation: saved.formation, starters: clean(saved.starters), bench: clean(saved.bench) };
+    roles = cleanRoles(saved.roles || {}, lineup.starters);
   }
 
   function renderRoster() {
@@ -375,6 +397,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
 
   function update(next) {
     lineup = next;
+    roles = cleanRoles(roles, lineup.starters);
     render();
     persist();
   }
@@ -501,6 +524,59 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   });
   root.addEventListener("pointerdown", hideHoverCard);
   document.addEventListener("scroll", hideHoverCard, true);
+
+  // --- roles tab ---------------------------------------------------------------------
+  function renderRoles() {
+    const cards = cardsById();
+    const slots = formationSlots(lineup.formation);
+    const starters = lineup.starters.map((id, index) => ({ card: cards.get(id), label: slots[index].label })).filter((entry) => entry.card);
+    if (!starters.length) {
+      rolesEl.innerHTML = `<p class="empty-state">Place d’abord des titulaires dans l’onglet Composition.</p>`;
+      return;
+    }
+    rolesEl.innerHTML = ROLE_KEYS.map((key) => `
+      <label class="team-role">
+        <span class="team-role-name">${ROLE_LABELS[key]}</span>
+        <select data-role="${key}">
+          <option value="">${key === "captain" ? "Aucun capitaine" : "Choisi par le match"}</option>
+          ${starters.map(({ card, label }) => `<option value="${escapeHtml(card.id)}"${roles[key] === card.id ? " selected" : ""}>${escapeHtml(label)} · ${escapeHtml(card.name)} (${card.rating})</option>`).join("")}
+        </select>
+      </label>`).join("") + `<p class="team-roles-note">Sans choix, le match prend le joueur le plus à même de tirer. Si ton tireur est sorti (blessé ou expulsé), un autre prend sa place.</p>`;
+  }
+
+  function setMode(next) {
+    mode = next;
+    modeTabs.querySelectorAll("[data-mode]").forEach((button) => button.setAttribute("aria-selected", String(button.dataset.mode === mode)));
+    layoutEl.hidden = mode === "roles";
+    rolesEl.hidden = mode !== "roles";
+    if (mode === "roles") renderRoles();
+  }
+  modeTabs.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-mode]");
+    if (button) setMode(button.dataset.mode);
+  });
+  rolesEl.addEventListener("change", async (event) => {
+    const select = event.target.closest("[data-role]");
+    if (!select || !currentTeam()) return;
+    const before = roles;
+    roles = { ...roles };
+    if (select.value) roles[select.dataset.role] = select.value; else delete roles[select.dataset.role];
+    render();
+    setStatus("Enregistrement…");
+    saving = saving.then(async () => {
+      try {
+        const saved = await requestJson(`/api/teams/${currentId}/roles`, { method: "PUT", body: JSON.stringify({ captain: roles.captain ?? null, freeKick: roles.freeKick ?? null, penalty: roles.penalty ?? null }) });
+        teams = teams.map((team) => (team.id === saved.id ? saved : team));
+        setStatus("Rôles enregistrés.");
+      } catch (error) {
+        roles = before;
+        render();
+        setStatus(error.message, true);
+        setToast(`Rôles non enregistrés : ${error.message}`, true);
+        renderRoles();
+      }
+    });
+  });
 
   // --- events -----------------------------------------------------------------------
   // Click on a card = pick a replacement from the collection. Drag a card onto another spot = swap them.
