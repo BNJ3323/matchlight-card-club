@@ -167,24 +167,27 @@ export function createSupabaseApiHandler({
     return sendJson(response, 404, { error: "Route API introuvable." });
   }
 
-  // Trades between friends: propose cards for cards, accept or decline, read a friend's collection.
+  // Trades between members of the same league: propose cards for cards, accept or decline, read a partner's collection.
   async function handleTrades(request, response, url, accessToken) {
     if (request.method === "GET" && url.pathname === "/api/trades") {
       return sendJson(response, 200, await rpc("matchlight_trades", {}, { accessToken }));
     }
+    if (request.method === "GET" && url.pathname === "/api/trades/partners") {
+      return sendJson(response, 200, await rpc("matchlight_trade_partners", {}, { accessToken }));
+    }
     if (request.method === "POST" && url.pathname === "/api/trades") {
       const payload = await readJson(request);
-      if (!UUID.test(payload?.friendId ?? "") || !Array.isArray(payload?.offer) || !Array.isArray(payload?.ask)) {
-        throw Object.assign(new Error("Choisis un ami et les cartes de chaque côté."), { status: 400 });
+      if (!UUID.test(payload?.partnerId ?? "") || !Array.isArray(payload?.offer) || !Array.isArray(payload?.ask)) {
+        throw Object.assign(new Error("Choisis un joueur de ta ligue et les cartes de chaque côté."), { status: 400 });
       }
       return sendJson(response, 201, await rpc("matchlight_trade_propose", {
-        p_friendship: payload.friendId, p_offer: payload.offer, p_ask: payload.ask
+        p_account: payload.partnerId, p_offer: payload.offer, p_ask: payload.ask
       }, { accessToken }));
     }
-    const cards = url.pathname.match(/^\/api\/trades\/friend\/([^/]+)\/cards$/);
+    const cards = url.pathname.match(/^\/api\/trades\/partner\/([^/]+)\/cards$/);
     if (cards) {
       if (request.method !== "GET" || !UUID.test(cards[1])) return sendJson(response, 404, { error: "Route API introuvable." });
-      return sendJson(response, 200, await rpc("matchlight_friend_cards", { p_friendship: cards[1] }, { accessToken }));
+      return sendJson(response, 200, await rpc("matchlight_trade_partner_cards", { p_account: cards[1] }, { accessToken }));
     }
     const match = url.pathname.match(/^\/api\/trades\/(\d{1,15})(?:\/(accept|decline))?$/);
     if (!match) return sendJson(response, 404, { error: "Route API introuvable." });
