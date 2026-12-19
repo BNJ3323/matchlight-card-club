@@ -4158,6 +4158,97 @@ AS $function$
   );
 $function$;
 
+-- Match engine v2 ---------------------------------------------------------------------------
+-- Helpers: positions (GK CB LB RB CDM CM CAM LM RM LW RW ST), how close two positions are, and how likely
+-- a player is to get a card or to score according to his position.
+CREATE OR REPLACE FUNCTION public.matchlight_pos_distance(p_a text, p_b text)
+RETURNS double precision
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog
+AS $function$
+  SELECT CASE
+    WHEN p_a = p_b THEN 0
+    WHEN p_a = 'GK' OR p_b = 'GK' THEN 99
+    WHEN (p_a, p_b) IN (('LB','RB'),('RB','LB'),('LM','RM'),('RM','LM'),('LW','RW'),('RW','LW')) THEN 0.8
+    WHEN (p_a, p_b) IN (('LM','LW'),('LW','LM'),('RM','RW'),('RW','RM'),('CAM','ST'),('ST','CAM'),('CDM','CM'),('CM','CDM'),('CM','CAM'),('CAM','CM')) THEN 0.6
+    WHEN (p_a, p_b) IN (('CB','CDM'),('CDM','CB'),('CB','LB'),('LB','CB'),('CB','RB'),('RB','CB')) THEN 1.2
+    WHEN (p_a, p_b) IN (('LB','LM'),('LM','LB'),('RB','RM'),('RM','RB'),('LW','ST'),('ST','LW'),('RW','ST'),('ST','RW')) THEN 1.4
+    ELSE 1.5 + 1.2 * abs(
+      (CASE WHEN p_a IN ('CB','LB','RB') THEN 0 WHEN p_a IN ('ST','LW','RW') THEN 2 ELSE 1 END)
+      - (CASE WHEN p_b IN ('CB','LB','RB') THEN 0 WHEN p_b IN ('ST','LW','RW') THEN 2 ELSE 1 END))
+  END::double precision;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_pos_weight(p_pos text, p_kind text)
+RETURNS double precision
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog
+AS $function$
+  SELECT (CASE p_kind
+    -- Cards: mostly defenders and defensive midfielders, almost never forwards.
+    WHEN 'card' THEN CASE p_pos
+      WHEN 'CB' THEN 6.0 WHEN 'LB' THEN 5.0 WHEN 'RB' THEN 5.0 WHEN 'CDM' THEN 5.0 WHEN 'CM' THEN 3.0
+      WHEN 'LM' THEN 1.5 WHEN 'RM' THEN 1.5 WHEN 'CAM' THEN 1.2 WHEN 'LW' THEN 0.4 WHEN 'RW' THEN 0.4 WHEN 'ST' THEN 0.25
+      ELSE 0.01 END
+    -- Goals: forwards a lot, midfielders sometimes, defenders very rarely.
+    ELSE CASE p_pos
+      WHEN 'ST' THEN 10.0 WHEN 'LW' THEN 8.0 WHEN 'RW' THEN 8.0 WHEN 'CAM' THEN 2.4 WHEN 'LM' THEN 2.0 WHEN 'RM' THEN 2.0
+      WHEN 'CM' THEN 1.4 WHEN 'CDM' THEN 0.7 WHEN 'CB' THEN 0.25 WHEN 'LB' THEN 0.2 WHEN 'RB' THEN 0.2
+      ELSE 0.005 END
+  END)::double precision;
+$function$;
+
+-- Picks one card of an array of cards (each with position and rating), at random from a seed, with the
+-- weight of its position; cards whose id is in p_exclude cannot be picked.
+CREATE OR REPLACE FUNCTION public.matchlight_pick_card(p_seed text, p_pool jsonb, p_kind text, p_exclude text[] DEFAULT ARRAY[]::text[])
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_card jsonb;
+  v_total double precision := 0;
+  v_roll double precision;
+  v_last jsonb;
+BEGIN
+  FOR v_card IN SELECT c FROM jsonb_array_elements(p_pool) AS c WHERE jsonb_typeof(c) = 'object' AND NOT (c ->> 'id' = ANY (p_exclude)) LOOP
+    v_total := v_total + public.matchlight_pos_weight(v_card ->> 'position', p_kind)
+      * CASE WHEN p_kind = 'goal' THEN power(coalesce((v_card ->> 'rating')::double precision, 60) / 80.0, 3) ELSE 1 END;
+  END LOOP;
+  IF v_total <= 0 THEN RETURN NULL; END IF;
+  v_roll := public.matchlight_league_u(p_seed) * v_total;
+  FOR v_card IN SELECT c FROM jsonb_array_elements(p_pool) AS c WHERE jsonb_typeof(c) = 'object' AND NOT (c ->> 'id' = ANY (p_exclude)) LOOP
+    v_last := v_card;
+    v_roll := v_roll - public.matchlight_pos_weight(v_card ->> 'position', p_kind)
+      * CASE WHEN p_kind = 'goal' THEN power(coalesce((v_card ->> 'rating')::double precision, 60) / 80.0, 3) ELSE 1 END;
+    EXIT WHEN v_roll <= 0;
+  END LOOP;
+  RETURN v_last;
+END;
+$function$;
+
+-- The substitute for an injured player: the bench player whose position is the same, or the closest
+-- one (then the best rated). The goalkeepers on the bench never replace an outfield player.
+CREATE OR REPLACE FUNCTION public.matchlight_pick_substitute(p_bench jsonb, p_position text)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT b FROM jsonb_array_elements(p_bench) WITH ORDINALITY AS t(b, ord)
+  WHERE jsonb_typeof(b) = 'object' AND b ->> 'position' <> 'GK'
+  ORDER BY public.matchlight_pos_distance(b ->> 'position', p_position), (b ->> 'rating')::integer DESC, ord
+  LIMIT 1;
+$function$;
+
+-- Incidents of a match, drawn from the match id so that both players and every spectator see the same ones.
+--  * Yellow cards: 3 per match at most (both teams together), nearly always defenders and holding
+--    midfielders. A second yellow card sends the player off.
+--  * Red card: 1 per match at most, and rare.
+--  * Injury: rare; the substitute plays the same position, or the closest one.
 CREATE OR REPLACE FUNCTION public.matchlight_league_incidents(p_id bigint, p_home jsonb, p_away jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -4166,71 +4257,90 @@ SET search_path = pg_catalog, public
 AS $function$
 DECLARE
   v_side text;
-  v_lineup jsonb;
-  v_bench jsonb;
-  v_order jsonb;
-  v_sub jsonb;
+  v_pool jsonb := '[]'::jsonb;
+  v_side_pool jsonb;
   v_out jsonb := '[]'::jsonb;
+  v_roll double precision;
   v_ny integer;
   v_i integer;
-  v_prod double precision;
   v_card jsonb;
+  v_first jsonb;
+  v_booked text[] := ARRAY[]::text[];
+  v_sent_off boolean := false;
   v_min integer;
   v_min2 integer;
+  v_sub jsonb;
 BEGIN
   FOREACH v_side IN ARRAY ARRAY['home', 'away'] LOOP
-    v_lineup := CASE WHEN v_side = 'home' THEN p_home -> 'starters' ELSE p_away -> 'starters' END;
-    v_bench := CASE WHEN v_side = 'home' THEN p_home -> 'bench' ELSE p_away -> 'bench' END;
-    -- Outfield players in a fixed pseudo-random order: each incident goes to a different player.
-    SELECT coalesce(jsonb_agg(c ORDER BY public.matchlight_league_u(p_id || ':' || v_side || ':o:' || (c ->> 'id'))), '[]'::jsonb)
-    INTO v_order
-    FROM jsonb_array_elements(v_lineup) AS c
+    SELECT coalesce(jsonb_agg(c || jsonb_build_object('side', v_side)), '[]'::jsonb) INTO v_side_pool
+    FROM jsonb_array_elements(CASE WHEN v_side = 'home' THEN p_home -> 'starters' ELSE p_away -> 'starters' END) AS c
     WHERE jsonb_typeof(c) = 'object' AND c ->> 'position' <> 'GK';
-    IF jsonb_array_length(v_order) < 6 THEN CONTINUE; END IF;
+    IF jsonb_array_length(v_side_pool) < 6 THEN RETURN '[]'::jsonb; END IF;
+    v_pool := v_pool || v_side_pool;
+  END LOOP;
 
-    -- Yellow cards: 0 to 3 per team (about one per team on average); the first player booked rarely gets a second one (red).
-    v_ny := 0;
-    v_prod := public.matchlight_league_u(p_id || ':' || v_side || ':y0');
-    WHILE v_prod > exp(-0.9) AND v_ny < 3 LOOP
-      v_ny := v_ny + 1;
-      v_prod := v_prod * public.matchlight_league_u(p_id || ':' || v_side || ':y' || v_ny);
-    END LOOP;
-    FOR v_i IN 1..v_ny LOOP
-      v_card := v_order -> (v_i - 1);
-      v_min := 4 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':ym' || v_i) * 84)::integer;
-      v_out := v_out || jsonb_build_array(jsonb_build_object('minute', v_min, 'side', v_side, 'type', 'yellow',
-        'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position'));
-      IF v_i = 1 AND public.matchlight_league_u(p_id || ':' || v_side || ':second') < 0.03 THEN
-        v_min2 := least(89, v_min + 1 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':second-m') * (89 - v_min))::integer);
-        IF v_min2 > v_min THEN
-          v_out := v_out || jsonb_build_array(
-            jsonb_build_object('minute', v_min2, 'side', v_side, 'type', 'yellow',
-              'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position', 'second', true),
-            jsonb_build_object('minute', v_min2, 'side', v_side, 'type', 'red',
-              'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position', 'second', true));
-        END IF;
-      END IF;
-    END LOOP;
+  -- Yellow cards: none in one match out of five, three in about one out of five.
+  v_roll := public.matchlight_league_u(p_id || ':ycount');
+  v_ny := CASE WHEN v_roll < 0.20 THEN 0 WHEN v_roll < 0.50 THEN 1 WHEN v_roll < 0.78 THEN 2 ELSE 3 END;
+  FOR v_i IN 1..v_ny LOOP
+    v_card := public.matchlight_pick_card(p_id || ':y' || v_i, v_pool, 'card', v_booked);
+    EXIT WHEN v_card IS NULL;
+    v_booked := v_booked || (v_card ->> 'id');
+    v_min := 4 + floor(public.matchlight_league_u(p_id || ':ym' || v_i) * 84)::integer;
+    v_out := v_out || jsonb_build_array(jsonb_build_object('minute', v_min, 'side', v_card ->> 'side', 'type', 'yellow',
+      'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position'));
+    IF v_i = 1 THEN v_first := v_card || jsonb_build_object('minute', v_min); END IF;
+  END LOOP;
 
-    -- A straight red card is very rare.
-    IF public.matchlight_league_u(p_id || ':' || v_side || ':red') < 0.015 THEN
-      v_card := v_order -> v_ny;
-      v_min := 15 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':red-m') * 74)::integer;
-      v_out := v_out || jsonb_build_array(jsonb_build_object('minute', v_min, 'side', v_side, 'type', 'red',
-        'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position'));
+  -- A rare second yellow card for the first booked player: he is sent off (this is the match's red card, and
+  -- the second yellow counts in the three yellow cards of the match).
+  IF v_ny >= 2 AND v_first IS NOT NULL AND public.matchlight_league_u(p_id || ':second') < 0.026 THEN
+    v_min := (v_first ->> 'minute')::integer;
+    v_min2 := least(89, v_min + 1 + floor(public.matchlight_league_u(p_id || ':second-m') * (89 - v_min))::integer);
+    IF v_min2 > v_min THEN
+      -- The second yellow card replaces the last yellow card of the match.
+      SELECT coalesce(jsonb_agg(e ORDER BY ord), '[]'::jsonb) INTO v_out
+      FROM jsonb_array_elements(v_out) WITH ORDINALITY AS t(e, ord)
+      WHERE ord < (SELECT max(ord) FROM jsonb_array_elements(v_out) WITH ORDINALITY AS z(e, ord) WHERE z.e ->> 'type' = 'yellow');
+      v_out := v_out || jsonb_build_array(
+        jsonb_build_object('minute', v_min2, 'side', v_first ->> 'side', 'type', 'yellow',
+          'cardId', v_first ->> 'id', 'playerId', v_first ->> 'playerId', 'name', v_first ->> 'name', 'position', v_first ->> 'position', 'second', true),
+        jsonb_build_object('minute', v_min2, 'side', v_first ->> 'side', 'type', 'red',
+          'cardId', v_first ->> 'id', 'playerId', v_first ->> 'playerId', 'name', v_first ->> 'name', 'position', v_first ->> 'position', 'second', true));
+      v_sent_off := true;
+      v_booked := v_booked || (v_first ->> 'id');
     END IF;
+  END IF;
 
-    -- An injury: the player leaves and the first outfield substitute comes on.
-    IF public.matchlight_league_u(p_id || ':' || v_side || ':inj') < 0.28 THEN
-      v_card := v_order -> (v_ny + 1);
-      v_min := 8 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':inj-m') * 78)::integer;
-      SELECT b INTO v_sub FROM jsonb_array_elements(v_bench) WITH ORDINALITY AS t(b, ord)
-      WHERE jsonb_typeof(b) = 'object' AND b ->> 'position' <> 'GK' ORDER BY ord LIMIT 1;
-      v_out := v_out || jsonb_build_array(jsonb_build_object('minute', v_min, 'side', v_side, 'type', 'injury',
-        'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position',
-        'sub', v_sub));
+  -- A straight red card: rare, and never in the same match as another one.
+  IF NOT v_sent_off AND public.matchlight_league_u(p_id || ':red') < 0.015 THEN
+    v_card := public.matchlight_pick_card(p_id || ':red-p', v_pool, 'card', v_booked);
+    IF v_card IS NOT NULL THEN
+      v_min := 15 + floor(public.matchlight_league_u(p_id || ':red-m') * 74)::integer;
+      v_out := v_out || jsonb_build_array(jsonb_build_object('minute', v_min, 'side', v_card ->> 'side', 'type', 'red',
+        'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position'));
+      v_booked := v_booked || (v_card ->> 'id');
+    END IF;
+  END IF;
+
+  -- Injuries are rare (about one match out of ten has one).
+  FOREACH v_side IN ARRAY ARRAY['home', 'away'] LOOP
+    IF public.matchlight_league_u(p_id || ':' || v_side || ':inj') < 0.05 THEN
+      SELECT coalesce(jsonb_agg(c), '[]'::jsonb) INTO v_side_pool FROM jsonb_array_elements(v_pool) AS c WHERE c ->> 'side' = v_side;
+      -- Anybody but a player who is sent off: the injured player is drawn uniformly.
+      SELECT c INTO v_card FROM jsonb_array_elements(v_side_pool) AS c
+      WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_out) AS x WHERE x ->> 'type' = 'red' AND x ->> 'cardId' = c ->> 'id')
+      ORDER BY public.matchlight_league_u(p_id || ':' || v_side || ':inj-p:' || (c ->> 'id')) LIMIT 1;
+      IF v_card IS NOT NULL THEN
+        v_min := 8 + floor(public.matchlight_league_u(p_id || ':' || v_side || ':inj-m') * 78)::integer;
+        v_sub := public.matchlight_pick_substitute(CASE WHEN v_side = 'home' THEN p_home -> 'bench' ELSE p_away -> 'bench' END, v_card ->> 'position');
+        v_out := v_out || jsonb_build_array(jsonb_build_object('minute', v_min, 'side', v_side, 'type', 'injury',
+          'cardId', v_card ->> 'id', 'playerId', v_card ->> 'playerId', 'name', v_card ->> 'name', 'position', v_card ->> 'position',
+          'sub', v_sub));
+      END IF;
     END IF;
   END LOOP;
+
   RETURN coalesce((
     SELECT jsonb_agg(e ORDER BY (e ->> 'minute')::integer, e ->> 'side', CASE e ->> 'type' WHEN 'yellow' THEN 0 WHEN 'red' THEN 1 ELSE 2 END)
     FROM jsonb_array_elements(v_out) AS e
@@ -4238,8 +4348,10 @@ BEGIN
 END;
 $function$;
 
--- Goals: a red card weakens the team that is sent off for the rest of the match and helps the other one;
--- a player who is sent off or injured cannot score any more, and a substitute can.
+-- Goals. The gap between the two average ratings decides the match: a share of the goals goes to the
+-- stronger team that grows quickly with the gap (2 points: about 3 wins out of 4, 5 points: about 9 out of 10),
+-- and the gap also adds goals. A red card weakens the team that is sent off for the rest of the match. A
+-- player who is sent off or injured cannot score any more, and a substitute can.
 CREATE OR REPLACE FUNCTION public.matchlight_league_events(p_id bigint, p_home jsonb, p_away jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -4248,6 +4360,8 @@ SET search_path = pg_catalog, public
 AS $function$
 DECLARE
   v_diff double precision;
+  v_total double precision;
+  v_share double precision;
   v_side text;
   v_lineup jsonb;
   v_pool jsonb;
@@ -4259,18 +4373,17 @@ DECLARE
   v_events jsonb := '[]'::jsonb;
   v_i integer;
   v_minute integer;
-  v_total double precision;
-  v_roll double precision;
-  v_card jsonb;
   v_chosen jsonb;
-  v_weight double precision;
   v_red record;
 BEGIN
-  v_diff := least(25, greatest(-25,
+  v_diff := least(40, greatest(-40,
     (p_home ->> 'strength')::double precision - (p_away ->> 'strength')::double precision));
+  v_total := 2.8 + 0.15 * least(12, abs(v_diff));
+  -- Home advantage: worth about half a rating point.
+  v_share := 1 / (1 + exp(-0.55 * (v_diff + 0.4)));
   FOREACH v_side IN ARRAY ARRAY['home', 'away'] LOOP
     v_lineup := CASE WHEN v_side = 'home' THEN p_home -> 'starters' ELSE p_away -> 'starters' END;
-    v_lambda := CASE WHEN v_side = 'home' THEN 1.4 * 1.08 * exp(0.05 * v_diff) ELSE 1.4 * exp(-0.05 * v_diff) END;
+    v_lambda := v_total * CASE WHEN v_side = 'home' THEN v_share ELSE 1 - v_share END;
     v_factor := 1;
     FOR v_red IN SELECT (e ->> 'minute')::integer AS mn, e ->> 'side' AS side FROM jsonb_array_elements(v_inc) AS e WHERE e ->> 'type' = 'red' LOOP
       v_factor := v_factor * CASE WHEN v_red.side = v_side THEN 1 - 0.35 * (90 - v_red.mn) / 90.0 ELSE 1 + 0.25 * (90 - v_red.mn) / 90.0 END;
@@ -4278,7 +4391,7 @@ BEGIN
     v_lambda := v_lambda * v_factor;
     v_goals := 0;
     v_product := public.matchlight_league_u(p_id || ':' || v_side || ':p0');
-    WHILE v_product > exp(-v_lambda) AND v_goals < 9 LOOP
+    WHILE v_product > exp(-v_lambda) AND v_goals < 10 LOOP
       v_goals := v_goals + 1;
       v_product := v_product * public.matchlight_league_u(p_id || ':' || v_side || ':p' || v_goals);
     END LOOP;
@@ -4295,21 +4408,8 @@ BEGIN
         WHERE x ->> 'side' = v_side AND x ->> 'type' = 'injury' AND jsonb_typeof(x -> 'sub') = 'object' AND (x ->> 'minute')::integer <= v_minute
       ) AS t;
       IF jsonb_array_length(v_pool) = 0 THEN v_pool := v_lineup; END IF;
-      -- Scorer: strikers score most, then midfielders, then defenders; better players score more.
-      v_total := 0;
-      FOR v_card IN SELECT * FROM jsonb_array_elements(v_pool) LOOP
-        v_total := v_total + CASE WHEN v_card ->> 'position' IN ('FW','ST','LW','RW') THEN 6.0 WHEN v_card ->> 'position' IN ('MF','CAM','CM','CDM','LM','RM') THEN 2.5 WHEN v_card ->> 'position' IN ('DF','CB','LB','RB') THEN 1.0 ELSE 0.02 END
-          * power((v_card ->> 'rating')::double precision / 80.0, 3);
-      END LOOP;
-      v_roll := public.matchlight_league_u(p_id || ':' || v_side || ':s' || v_i) * v_total;
-      v_chosen := NULL;
-      FOR v_card IN SELECT * FROM jsonb_array_elements(v_pool) LOOP
-        v_weight := CASE WHEN v_card ->> 'position' IN ('FW','ST','LW','RW') THEN 6.0 WHEN v_card ->> 'position' IN ('MF','CAM','CM','CDM','LM','RM') THEN 2.5 WHEN v_card ->> 'position' IN ('DF','CB','LB','RB') THEN 1.0 ELSE 0.02 END
-          * power((v_card ->> 'rating')::double precision / 80.0, 3);
-        v_chosen := v_card;
-        v_roll := v_roll - v_weight;
-        EXIT WHEN v_roll <= 0;
-      END LOOP;
+      -- Scorer: forwards score most, then midfielders, very rarely defenders; better players score more.
+      v_chosen := public.matchlight_pick_card(p_id || ':' || v_side || ':s' || v_i, v_pool, 'goal');
       v_events := v_events || jsonb_build_array(jsonb_build_object(
         'minute', v_minute, 'side', v_side, 'cardId', v_chosen ->> 'id',
         'playerId', v_chosen ->> 'playerId', 'name', v_chosen ->> 'name', 'position', v_chosen ->> 'position'));
@@ -4320,6 +4420,11 @@ BEGIN
   ), '[]'::jsonb);
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_pos_distance(text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_pos_weight(text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_pick_card(text, jsonb, text, text[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_pick_substitute(jsonb, text) FROM PUBLIC, anon, authenticated;
 
 -- Pause or resume a match I am playing (league match or friendly). One pause of 30 seconds at most
 -- per player; the other player cannot pause while a pause is running.
