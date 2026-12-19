@@ -397,7 +397,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
 
   function standingsMarkup() {
     const rows = data.standings.map((row, index) => `
-      <tr class="${row.isMe ? "is-me" : ""}"><td>${index + 1}</td><th scope="row">${onlineDot(row.online)}${esc(row.name)}</th>
+      <tr class="${row.isMe ? "is-me" : ""}"><td>${index + 1}</td><th scope="row">${onlineDot(row.online)}${row.isMe ? esc(row.name) : `<button type="button" class="league-player" data-friend-request="${esc(row.name)}" title="Envoyer une demande d’ami à ${esc(row.name)}">${esc(row.name)}</button>`}</th>
         <td>${row.played}</td><td>${row.won}</td><td>${row.drawn}</td><td>${row.lost}</td>
         <td>${row.goalDifference > 0 ? "+" : ""}${row.goalDifference}</td><td><strong>${row.points}</strong></td></tr>`).join("");
     return `<article class="league-card league-half">
@@ -502,6 +502,18 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
   body.addEventListener("click", async (event) => {
     const queueTeam = event.target.closest("[data-queue-team]");
     if (queueTeam) return openQueueTeam(queueTeam.dataset.queueTeam);
+    const friendRequest = event.target.closest("[data-friend-request]");
+    if (friendRequest) {
+      const name = friendRequest.dataset.friendRequest;
+      if (!window.confirm(`Envoyer une demande d’ami à ${name} ?`)) return;
+      try {
+        const result = await requestJson("/api/friends/request", { method: "POST", body: JSON.stringify({ name }) });
+        setToast(result.status === "accepted" ? `${result.name} t’avait déjà ajouté : vous êtes amis.` : `Demande envoyée à ${result.name}.`);
+      } catch (error) {
+        setToast(error.message, true);
+      }
+      return;
+    }
     const watch = event.target.closest("[data-watch]");
     if (watch) {
       try {
