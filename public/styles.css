@@ -1445,27 +1445,6 @@ button.calendar-match:hover { border-color: var(--line-strong); }
 .challenge-row:has(.challenge-role) { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
 @media (max-width: 860px) { .challenge-row:has(.challenge-role) { grid-template-columns: auto minmax(0, 1fr) auto auto; } }
 
-/* Chat under the home headline */
-.chat { margin-top: 18px; width: min(520px, calc(100% - var(--page-x) - 36px)); display: grid; gap: 8px; }
-@media (max-width: 860px) { .chat { width: 100%; } }
-.chat-log { list-style: none; margin: 0; padding: 10px 12px; height: 190px; overflow-y: auto; background: rgba(5, 8, 20, .62); border: 1px solid var(--line-strong); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-size: 14px; line-height: 1.4; }
-.chat-line { overflow-wrap: anywhere; padding: 2px 0; }
-.chat-line time { opacity: .5; font-size: 12px; margin-right: 4px; }
-.chat-line strong { color: #9fefff; }
-.chat-line.is-mine strong { color: #ffc94d; }
-.chat-empty { opacity: .6; }
-.chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.chat-form input { min-height: 44px; padding: 0 12px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line-strong); color: inherit; font: inherit; }
-.chat-form input:focus-visible { outline: 2px solid #ffc94d; outline-offset: 1px; }
-
-.chat-line.is-system { opacity: .85; font-style: italic; }
-
-/* Chat commands */
-html.theme-pipi { filter: sepia(1) saturate(5) hue-rotate(-8deg) brightness(1.12); }
-body.is-blind :is(.player-card, .team-slot, .market-face, .challenge-row, .catalogue-card, .rt-face, .team-roster-card) { visibility: hidden; }
-#banCover { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; text-align: center; background: rgba(5, 8, 17, .96); color: #f7f5ff; }
-#banCover h2 { margin: 0 0 8px; font-size: 40px; }
-#banCover strong { color: #ff6aae; font-size: 1.4em; }
 
 /* Adaptation à tous les écrans : grands écrans, tablettes, petits téléphones */
 @supports (height: 100dvh) {
@@ -1909,3 +1888,15 @@ img, svg, canvas, video { max-width: 100%; }
   .cup-bracket { grid-template-columns: minmax(0, 1fr); }
   .cup-slots { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Messages privés entre amis */
+.dm-log { list-style: none; margin: 0 0 10px; padding: 10px 12px; height: min(320px, 45vh); overflow-y: auto; display: grid; align-content: start; gap: 6px; background: rgba(5, 8, 20, .62); border: 1px solid var(--line-strong); }
+.dm-line { max-width: 82%; padding: 6px 10px; overflow-wrap: anywhere; background: rgba(255, 255, 255, .08); justify-self: start; line-height: 1.35; }
+.dm-line.is-mine { justify-self: end; background: rgba(255, 201, 77, .18); }
+.dm-line time { display: block; opacity: .5; font-size: 11px; margin-top: 2px; }
+.dm-empty { opacity: .6; }
+.dm-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.dm-form input { min-height: 44px; padding: 0 12px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line-strong); color: inherit; font: inherit; }
+.dm-form input:focus-visible { outline: 2px solid #ffc94d; outline-offset: 1px; }
+.dm-form .primary-button { width: auto; min-width: 0; min-height: 0; height: 44px; padding: 0 16px; }
+.friend-unread { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: #ff6aae; color: #fff; font-size: 11px; font-style: normal; font-weight: 800; }

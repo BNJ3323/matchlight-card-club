@@ -14,7 +14,6 @@ import { createCalendarView } from "./calendar-view.js";
 import { createDiscordGate } from "./discord-gate.js";
 import { createTradesView } from "/trades-view.js";
 import { createBetsView } from "/bets-view.js";
-import { createChat } from "/chat.js";
 import { createDailyReward } from "/daily.js";
 import { cardThemeStyle, cardThemeVars, kitMarkup, loadKits } from "/kit.js";
 import { initLanguage } from "/i18n.js";
@@ -137,24 +136,6 @@ let detailOriginView = "collection";
 let authEnabled = false;
 let authMode = "login";
 
-// Locked out by a secret chat command: a cover with a countdown, lifted by itself.
-function showBan(until) {
-  if (document.querySelector("#banCover")) return;
-  const cover = document.createElement("div");
-  cover.id = "banCover";
-  cover.setAttribute("role", "alert");
-  cover.innerHTML = `<div><h2>Tu es banni</h2><p>Tu t’es banni toi-même. Retour dans <strong></strong> s.</p></div>`;
-  document.body.append(cover);
-  const left = cover.querySelector("strong");
-  const tick = () => {
-    const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-    left.textContent = String(seconds);
-    if (!seconds) { clearInterval(timer); cover.remove(); }
-  };
-  const timer = setVisibleInterval(tick, 250);
-  tick();
-}
-
 async function requestJson(url, options = {}) {
   const response = await fetch(url, {
     headers: { "Content-Type": "application/json", ...options.headers },
@@ -162,7 +143,6 @@ async function requestJson(url, options = {}) {
     ...options
   });
   const payload = await response.json();
-  if (response.status === 403 && payload.code === "banned") showBan(payload.until);
   if (!response.ok) throw new Error((payload.error || `Erreur ${response.status}`).replace(/^HUMAN_CHECK_REQUIRED : /, ""));
   return payload;
 }
@@ -187,7 +167,6 @@ function showAuth(feedback = "", isError = false) {
   if (typeof rankingView !== "undefined") rankingView.disable();
   if (typeof tradesView !== "undefined") tradesView.disable();
   if (typeof betsView !== "undefined") betsView.disable();
-  if (typeof chatView !== "undefined") chatView.disable();
   elements.authFeedback.textContent = feedback;
   elements.authFeedback.classList.toggle("is-error", isError);
   renderAuthMode();
@@ -211,7 +190,6 @@ async function showGame() {
   if (authEnabled && rankingEnabled) rankingView.enable();
   if (authEnabled && tradesEnabled) tradesView.enable();
   if (authEnabled && betsEnabled) betsView.enable();
-  if (authEnabled && chatEnabled) chatView.enable();
   if (marketWatch && authEnabled) marketView.watchSales();
   if (authEnabled && leagueEnabled) startPresence();
 }
@@ -234,7 +212,6 @@ let friendsEnabled = false;
 let rankingEnabled = false;
 let tradesEnabled = false;
 let betsEnabled = false;
-let chatEnabled = false;
 let discordEnabled = false;
 let leagueEnabled = false;
 async function startApp() {
@@ -253,7 +230,6 @@ async function startApp() {
     rankingEnabled = Boolean(config.ranking);
     tradesEnabled = Boolean(config.trades);
     betsEnabled = Boolean(config.bets);
-    chatEnabled = Boolean(config.chat);
     discordEnabled = Boolean(config.discord);
     if (betsEnabled) document.querySelector("#betsNav").hidden = false;
     if (tradesEnabled) {
@@ -891,22 +867,6 @@ const marketView = createMarketView({
 
 const discordGate = createDiscordGate({ requestJson });
 
-const chatView = createChat({ requestJson, setToast, escapeHtml, onBonus: () => refreshClub({ includeCatalog: false }).catch(() => {}),
-  onBuzz: () => refreshClub({ includeCatalog: false }).catch(() => {}),
-  onReward: async (result) => {
-    await refreshClub({ includeCatalog: false }).catch(() => {});
-    if (isOpeningPack) return;
-    isOpeningPack = true;
-    renderState();
-    try {
-      await packRitual.play({ pack: { ...findPackType("ultimate"), name: "Commande secrète", size: 1 }, open: async () => result });
-      setToast(`${result.cards[0].name} rejoint ta collection (${result.uses}/${result.max}).`);
-    } finally {
-      isOpeningPack = false;
-      renderState();
-    }
-  }
-});
 const tradesView = createTradesView({
   requestJson,
   setToast,

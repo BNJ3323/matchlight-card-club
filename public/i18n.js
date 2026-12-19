@@ -44,6 +44,9 @@ const EN = {
   "Boutique du club": "Club shop",
   "À toi de choisir le pack qui fera progresser ton club": "Pick the pack that will make your club grow",
   "Envoyer": "Send",
+  "Message": "Message",
+  "MESSAGE PRIVÉ": "PRIVATE MESSAGE",
+  "Écris ton message": "Write your message",
   "Classement des clubs": "Club ranking",
   "Tous": "All",
   "Mes amis": "My friends",
@@ -277,7 +280,7 @@ export function setLanguage(next, { save = true } = {}) {
   observer.disconnect();
   walk(document.body);
   // In French there is nothing to translate: watching every DOM change would only cost time
-  // (the live matches and the chat re-render all the time).
+  // (the live matches re-render all the time).
   if (lang === "en") connect();
   document.dispatchEvent(new CustomEvent("matchlight:language", { detail: lang }));
 }

@@ -81,7 +81,6 @@ export function createSupabaseApiHandler({
   catalogAdminEmail = "",
   onAlert = () => {},
   onFriendly = () => {},
-  onBan = () => {},
   footballToken = "",
   fetchImpl = fetch
 }) {
@@ -113,6 +112,19 @@ export function createSupabaseApiHandler({
         throw Object.assign(new Error("Entre le pseudo complet du joueur (3 à 20 caractères)."), { status: 400 });
       }
       return sendJson(response, 201, await rpc("matchlight_friend_request", { p_name: name }, { accessToken }));
+    }
+    // Private messages with a friend (the id is the friendship).
+    const dm = url.pathname.match(/^\/api\/friends\/([^/]+)\/messages$/);
+    if (dm && UUID.test(dm[1])) {
+      if (request.method === "GET") {
+        const after = Number(url.searchParams.get("after") || 0);
+        return sendJson(response, 200, await rpc("matchlight_dm_list", { p_friendship: dm[1], p_after: Number.isSafeInteger(after) && after > 0 ? after : 0 }, { accessToken }));
+      }
+      if (request.method === "POST") {
+        const payload = await readJson(request);
+        if (typeof payload?.body !== "string") throw Object.assign(new Error("Écris un message."), { status: 400 });
+        return sendJson(response, 201, await rpc("matchlight_dm_send", { p_friendship: dm[1], p_body: payload.body }, { accessToken }));
+      }
     }
     const match = url.pathname.match(/^\/api\/friends\/([^/]+)(?:\/(accept|decline))?$/);
     if (!match || !UUID.test(match[1])) {
@@ -609,20 +621,6 @@ export function createSupabaseApiHandler({
     if (request.method === "GET" && url.pathname === "/api/ranking") {
       const scope = url.searchParams.get("scope") === "friends" ? "friends" : "all";
       return sendJson(response, 200, await rpc("matchlight_ranking", { p_scope: scope }, { accessToken }));
-    }
-
-    if (url.pathname === "/api/chat") {
-      if (request.method === "GET") {
-        const after = Number(url.searchParams.get("after") || 0);
-        return sendJson(response, 200, { messages: await rpc("matchlight_chat_list", { p_after: Number.isSafeInteger(after) && after > 0 ? after : 0 }, { accessToken }) });
-      }
-      if (request.method === "POST") {
-        const payload = await readJson(request);
-        if (typeof payload?.body !== "string") throw Object.assign(new Error("Écris un message."), { status: 400 });
-        const posted = await rpc("matchlight_chat_post", { p_body: payload.body }, { accessToken });
-        if (posted?.ban) onBan(user?.id, Date.now() + posted.ban * 1000);
-        return sendJson(response, 201, posted);
-      }
     }
 
     if (url.pathname === "/api/bets") {

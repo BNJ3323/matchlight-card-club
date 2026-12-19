@@ -19,6 +19,14 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
   const input = dialog.querySelector("#friendsName");
   const feedback = dialog.querySelector("#friendsFeedback");
   const esc = escapeHtml;
+  const dm = document.querySelector("#dmDialog");
+  const dmLog = dm.querySelector("#dmLog");
+  const dmForm = dm.querySelector("#dmForm");
+  const dmInput = dm.querySelector("#dmInput");
+  let dmFriend = null; // { id, name } of the open conversation
+  let dmLast = 0;
+  let dmTimer = null;
+  let dmBusy = false;
   const friendly = document.querySelector("#friendlyDialog");
   const friendlyBody = friendly.querySelector("#friendlyBody");
   let data = { friends: [], incoming: [], outgoing: [] };
@@ -34,10 +42,10 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
   const now = () => Date.now() + clockOffset;
 
   function setBadge() {
-    const count = data.incoming.length + games.incoming.length;
+    const count = data.incoming.length + games.incoming.length + data.friends.reduce((sum, row) => sum + (row.unread || 0), 0);
     badge.hidden = count === 0;
     badge.textContent = String(count);
-    button.setAttribute("aria-label", count ? `Amis, ${count} demande${count > 1 ? "s" : ""} ou défi${count > 1 ? "s" : ""} en attente` : "Amis");
+    button.setAttribute("aria-label", count ? `Amis, ${count} demande${count > 1 ? "s" : ""}, défi${count > 1 ? "s" : ""} ou message${count > 1 ? "s" : ""} en attente` : "Amis");
   }
 
   function dot(online) {
@@ -60,7 +68,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       <span class="friends-actions"><button type="button" class="primary-button" data-accept="${esc(row.id)}">Accepter</button>
       <button type="button" class="team-clear" data-decline="${esc(row.id)}">Refuser</button></span></li>`);
     const friends = data.friends.map((row) => `<li><span class="friends-name">${dot(row.online)}<span class="friends-nick">${esc(row.name)}</span>${record(row)}</span>
-      <span class="friends-actions"><button type="button" class="primary-button" data-challenge="${esc(row.id)}" data-name="${esc(row.name)}">Défier</button><button type="button" class="team-clear" data-remove="${esc(row.id)}" aria-label="Retirer ${esc(row.name)} de mes amis">Retirer</button></span></li>`);
+      <span class="friends-actions"><button type="button" class="team-clear" data-message="${esc(row.id)}" data-name="${esc(row.name)}" aria-label="Écrire à ${esc(row.name)}">Message${row.unread ? `<i class="friend-unread" aria-label="${row.unread} non lu${row.unread > 1 ? "s" : ""}">${row.unread}</i>` : ""}</button><button type="button" class="primary-button" data-challenge="${esc(row.id)}" data-name="${esc(row.name)}">Défier</button><button type="button" class="team-clear" data-remove="${esc(row.id)}" aria-label="Retirer ${esc(row.name)} de mes amis">Retirer</button></span></li>`);
     const outgoing = data.outgoing.map((row) => `<li><span class="friends-name">${esc(row.name)}</span>
       <span class="friends-actions"><button type="button" class="team-clear" data-remove="${esc(row.id)}" aria-label="Annuler la demande à ${esc(row.name)}">Annuler</button></span></li>`);
     const challenges = games.incoming.map((row) => `<li><span class="friends-name">${esc(row.name)} te défie</span>
@@ -114,6 +122,75 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       busy = false;
     }
   }
+
+  // ---- Private messages ------------------------------------------------------------------
+  const clock = (iso) => new Date(iso).toLocaleString("fr-FR", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+  const dmLine = (m) => `<li class="dm-line${m.mine ? " is-mine" : ""}"><span>${esc(m.body)}</span><time>${clock(m.at)}</time></li>`;
+
+  async function dmPoll() {
+    if (dmBusy || !dmFriend || !dm.open || document.hidden) return;
+    dmBusy = true;
+    const friend = dmFriend;
+    try {
+      const { messages: received } = await requestJson(`/api/friends/${friend.id}/messages?after=${dmLast}`);
+      if (dmFriend !== friend) return;
+      const messages = received.filter((m) => m.id > dmLast);
+      if (messages.length) {
+        const stick = dmLog.scrollHeight - dmLog.scrollTop - dmLog.clientHeight < 40 || !dmLast;
+        dmLog.querySelector(".dm-empty")?.remove();
+        dmLog.insertAdjacentHTML("beforeend", messages.map(dmLine).join(""));
+        dmLast = messages[messages.length - 1].id;
+        if (stick) dmLog.scrollTop = dmLog.scrollHeight;
+      } else if (!dmLast && !dmLog.children.length) {
+        dmLog.innerHTML = `<li class="dm-empty">Pas encore de message. Écris le premier.</li>`;
+      }
+    } catch {
+      // the next check tries again
+    } finally {
+      dmBusy = false;
+    }
+  }
+
+  function openMessages(id, name) {
+    dmFriend = { id, name };
+    dmLast = 0;
+    dmLog.innerHTML = "";
+    dmInput.value = "";
+    dm.querySelector("#dmTitle").textContent = name;
+    dm.showModal();
+    clearInterval(dmTimer);
+    dmTimer = setVisibleInterval(dmPoll, 4000);
+    dmPoll().then(() => refresh({ quiet: true }));
+    dmInput.focus();
+  }
+
+  dm.addEventListener("close", () => {
+    clearInterval(dmTimer);
+    dmTimer = null;
+    dmFriend = null;
+    refresh({ quiet: true });
+  });
+  dm.addEventListener("click", (event) => {
+    if (event.target === dm || event.target.closest("[data-close]")) dm.close();
+  });
+  dmForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const text = dmInput.value.trim();
+    if (!text || !dmFriend) return;
+    dmInput.disabled = true;
+    try {
+      await requestJson(`/api/friends/${dmFriend.id}/messages`, { method: "POST", body: JSON.stringify({ body: text }) });
+      dmInput.value = "";
+      while (dmBusy) await new Promise((resolve) => setTimeout(resolve, 50));
+      await dmPoll();
+      dmLog.scrollTop = dmLog.scrollHeight;
+    } catch (error) {
+      setToast(error.message, true);
+    } finally {
+      dmInput.disabled = false;
+      dmInput.focus();
+    }
+  });
 
   // ---- Friendly matches: team picker and live match -------------------------------------
   function stopMatch() {
@@ -291,6 +368,8 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       await requestJson(`/api/friends/${decline.dataset.decline}/decline`, { method: "POST", body: "{}" });
       setToast("Demande refusée.");
     });
+    const message = event.target.closest("[data-message]");
+    if (message) return openMessages(message.dataset.message, message.dataset.name);
     const challenge = event.target.closest("[data-challenge]");
     if (challenge) return pickTeam(`Défier ${challenge.dataset.name}`, "Envoyer le défi", async (teamId) => {
       await requestJson("/api/friendly/challenge", { method: "POST", body: JSON.stringify({ friendId: challenge.dataset.challenge, teamId }) });
@@ -355,6 +434,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       stopMatch();
       setBadge();
       if (friendly.open) friendly.close();
+      if (dm.open) dm.close();
       if (dialog.open) dialog.close();
     }
   };
