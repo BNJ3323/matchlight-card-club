@@ -680,6 +680,15 @@ export function createSupabaseApiHandler({
       return handleMarket(request, response, url, accessToken);
     }
 
+    if (request.method === "POST" && url.pathname === "/api/packs/announce") {
+      const payload = await readJson(request);
+      if (!payload || !UUID.test(String(payload.packId)) || typeof payload.cardId !== "string" || payload.cardId.length > 120) {
+        throw Object.assign(new Error("Annonce invalide."), { status: 400 });
+      }
+      await rpc("matchlight_pack_announce", { p_pack: payload.packId, p_card: payload.cardId }, { accessToken });
+      return sendJson(response, 200, { ok: true });
+    }
+
     if (request.method === "POST" && url.pathname === "/api/packs/open") {
       const hasBody = Number(request.headers["content-length"] || 0) > 0
         || request.headers["transfer-encoding"] !== undefined;

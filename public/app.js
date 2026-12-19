@@ -805,7 +805,12 @@ const teamView = createTeamView({
 const packRitual = createPackRitual({
   renderCard: (card) => cardMarkup(card, 0, false),
   rarityLabel: (card) => RARITY_LABELS[card.rarity] || card.rarity,
-  appRoot: elements.gameApp
+  appRoot: elements.gameApp,
+  // The Discord "gros tirage" message goes out when the card is turned over, not when the pack is torn.
+  onReveal: (card, result) => {
+    if (!result?.packId || !card?.id || card.rating < 86) return;
+    requestJson("/api/packs/announce", { method: "POST", body: JSON.stringify({ packId: result.packId, cardId: card.id }) }).catch(() => {});
+  }
 });
 
 const dailyReward = createDailyReward({
