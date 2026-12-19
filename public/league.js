@@ -7,6 +7,7 @@ import { positionLabel } from "./positions.js";
 import { createChanceStage } from "./chance-stage.js";
 import { liveState, matchElapsed } from "./chances.js";
 import { eventsMarkup as factsMarkup, pauseMarkup } from "./match-ui.js";
+import { liveTabsMarkup, matchStats, statsMarkup } from "./match-stats.js";
 import { capitalize, formatCountdown, readinessMessage } from "/league-domain.js";
 
 const TIME_ZONE = "Europe/Paris";
@@ -198,6 +199,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
   }
 
   // Minutes are seconds: the clock runs from the kick-off, 90 seconds for 90 minutes.
+  let liveTab = "facts";
   const current = () => watched || live;
   const liveSeed = () => `league:${current().matchId}:${current().homeName}:${current().awayName}`;
   // The clock stops during every action, so the state (minute, goals, end) comes from the timeline.
@@ -240,7 +242,10 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       <div class="league-live-bar" role="progressbar" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${minute}"><i style="width:${(minute / 90) * 100}%"></i></div>
       <div class="chance-slot" data-chance-slot></div>
       ${over ? "" : pauseMarkup(live, now(), { canPause: canPause(), iAmHome: live.iAmHome })}
-      ${factsMarkup(shown, clock.incidents, live.homeName, live.awayName) || `<p class="league-copy">Aucun but pour l’instant.</p>`}
+      ${liveTabsMarkup(liveTab)}
+      ${liveTab === "stats"
+        ? statsMarkup(matchStats(liveSeed(), live.events, live.incidents || [], matchElapsed(live, now())), live.homeName, live.awayName)
+        : factsMarkup(shown, clock.incidents, live.homeName, live.awayName) || `<p class="league-copy">Aucun but pour l’instant.</p>`}
       ${watched ? `<button type="button" class="secondary-button" data-action="unwatch">${live === watched && data?.nextMatch && liveNow.some((m) => m.mine) ? "Revenir à mon match" : "Fermer le direct"}</button>` : ""}
     </article>${liveListMarkup()}`;
   }
@@ -504,6 +509,8 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     const action = event.target.closest("[data-action]")?.dataset.action;
     const pause = event.target.closest("[data-pause]");
     if (pause) return sendPause(pause.dataset.pause);
+    const liveTabButton = event.target.closest("[data-live-tab]");
+    if (liveTabButton) { liveTab = liveTabButton.dataset.liveTab; return render(); }
     if (action === "unwatch") return unwatch();
     if (action === "team") return openTeam();
     if (action === "pseudo") return profile.open();

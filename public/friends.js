@@ -5,6 +5,7 @@ import { createChanceStage } from "./chance-stage.js";
 import { positionLabel } from "./positions.js";
 import { liveState, matchElapsed } from "./chances.js";
 import { eventsMarkup as factsMarkup, pauseMarkup } from "./match-ui.js";
+import { liveTabsMarkup, matchStats, statsMarkup } from "./match-stats.js";
 
 const BADGE_REFRESH_MS = 60_000;
 
@@ -168,6 +169,8 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       `<li><span>${esc(positionLabel(card.position))}</span>${esc(card.name)}<b>${card.rating}</b></li>`).join("")}</ol></div>`;
   }
 
+  let liveTab = "facts";
+
   function renderMatch() {
     if (!match) return;
     const playing = match.status === "playing";
@@ -177,8 +180,10 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     const shown = clock ? clock.goals : match.events;
     const goals = (side) => shown.filter((goal) => goal.side === side).length;
     const over = !playing || clock.over;
-    const events = factsMarkup(shown, clock ? clock.incidents : match.incidents || [], match.homeName, match.awayName)
-      || `<p class="league-copy">Aucun but pour l’instant.</p>`;
+    const incidentsNow = clock ? clock.incidents : match.incidents || [];
+    const events = liveTab === "stats"
+      ? statsMarkup(matchStats(seed, match.events, match.incidents || [], playing ? matchElapsed(match, now()) : 200), match.homeName, match.awayName)
+      : factsMarkup(shown, incidentsNow, match.homeName, match.awayName) || `<p class="league-copy">Aucun but pour l’instant.</p>`;
     friendlyBody.innerHTML = `<article class="league-card league-live" aria-live="polite">
       <p class="league-kicker">${over ? "MATCH AMICAL · FIN DU MATCH" : `<span class="live-dot"></span> MATCH AMICAL · EN DIRECT`}</p>
       <p class="league-scoreline league-live-score"><span>${esc(match.homeName)}</span><strong>${goals("home")} - ${goals("away")}</strong><span>${esc(match.awayName)}</span></p>
@@ -186,6 +191,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       <div class="league-live-bar" role="progressbar" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${minute}"><i style="width:${(minute / 90) * 100}%"></i></div>
       <div class="chance-slot" data-chance-slot></div>
       ${over ? "" : pauseMarkup(match, now(), { canPause: true, iAmHome: match.iAmChallenger })}
+      ${liveTabsMarkup(liveTab)}
       ${events}
     </article>
     <div class="friendly-lineups">${lineupList(match.home)}${lineupList(match.away)}</div>`;
@@ -247,6 +253,8 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
   }
 
   friendly.addEventListener("click", async (event) => {
+    const tab = event.target.closest("[data-live-tab]");
+    if (tab) { liveTab = tab.dataset.liveTab; return renderMatch(); }
     const pause = event.target.closest("[data-pause]");
     if (pause && match) {
       try {
