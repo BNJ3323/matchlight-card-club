@@ -304,6 +304,32 @@ export function createSupabaseApiHandler({
     throw Object.assign(new Error("Route introuvable."), { status: 404 });
   }
 
+  async function handleCup(request, response, url, accessToken) {
+    if (request.method === "GET" && url.pathname === "/api/cup") {
+      return sendJson(response, 200, await rpc("matchlight_cup_overview", {}, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/cup") {
+      const payload = await readJson(request);
+      const name = typeof payload?.name === "string" ? payload.name.trim() : "";
+      if (name.length < 3 || name.length > 30) {
+        throw Object.assign(new Error("Le nom de la coupe doit faire entre 3 et 30 caractères."), { status: 400 });
+      }
+      return sendJson(response, 200, await rpc("matchlight_cup_create", { p_name: name }, { accessToken }));
+    }
+    const joinRoute = url.pathname.match(/^\/api\/cup\/([0-9a-f-]{36})\/join$/);
+    if (request.method === "POST" && joinRoute) {
+      return sendJson(response, 200, await rpc("matchlight_cup_join", { p_cup: joinRoute[1] }, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/cup/leave") {
+      return sendJson(response, 200, await rpc("matchlight_cup_leave", {}, { accessToken }));
+    }
+    const watchRoute = url.pathname.match(/^\/api\/cup\/watch\/(\d{1,15})$/);
+    if (request.method === "GET" && watchRoute) {
+      return sendJson(response, 200, await rpc("matchlight_cup_watch", { p_match_id: Number(watchRoute[1]) }, { accessToken }));
+    }
+    throw Object.assign(new Error("Route introuvable."), { status: 404 });
+  }
+
   function dayKey(date = new Date()) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   }
@@ -610,6 +636,10 @@ export function createSupabaseApiHandler({
 
     if (url.pathname === "/api/teams" || url.pathname.startsWith("/api/teams/")) {
       return handleTeams(request, response, url, accessToken);
+    }
+
+    if (url.pathname === "/api/cup" || url.pathname.startsWith("/api/cup/")) {
+      return handleCup(request, response, url, accessToken);
     }
 
     if (url.pathname === "/api/league" || url.pathname.startsWith("/api/league/") || url.pathname === "/api/match/pause") {
