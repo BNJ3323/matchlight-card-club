@@ -37,6 +37,8 @@ function rng(text) {
 }
 
 const STYLES = ["attack", "counter", "cross", "freekick", "corner", "long", "attack", "cross"];
+// Styles of a goal scored in open play: the set pieces with a chosen taker are not among them.
+const OPEN_PLAY_STYLES = ["attack", "counter", "cross", "corner", "long", "attack", "cross"];
 const MISS_OUTCOMES = ["saved", "saved", "post", "off", "off"];
 const DEFENSE_OUTCOMES = ["tackle", "interception", "block", "clearance"];
 
@@ -105,7 +107,13 @@ export const planMisses = (seed) => planActions(seed).filter((action) => action.
 
 export function goalChance(seed, event) {
   const rand = rng(`${seed}:goal:${event.minute}:${event.side}:${event.name}`);
-  const style = rand() < 0.08 ? "penalty" : undefined;
+  const roll = rand();
+  // The server says how the goal was scored; goals of older matches (no `kind`) keep the old random look.
+  let style;
+  if (event.kind === "penalty") style = "penalty";
+  else if (event.kind === "freekick") style = "freekick";
+  else if (event.kind === "open") style = OPEN_PLAY_STYLES[Math.floor(roll * OPEN_PLAY_STYLES.length)];
+  else style = roll < 0.08 ? "penalty" : undefined;
   return { ...makeChance(rand, event.minute, event.side, "goal", "goal", style), name: event.name };
 }
 

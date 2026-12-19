@@ -59,3 +59,14 @@ export function misplacedStarters(lineup, previous, cards) {
   });
   return bad;
 }
+
+// Captain, free kick taker and penalty taker: each is a card id (a starter of the team) or null for "chosen by the match".
+export function normalizeRoles(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw badRequest("Les rôles doivent être un objet JSON.");
+  const one = (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    if (typeof value !== "string" || !CARD_ID.test(value)) throw badRequest("Identifiant de carte invalide.");
+    return value;
+  };
+  return { captain: one(payload.captain), freeKick: one(payload.freeKick), penalty: one(payload.penalty) };
+}

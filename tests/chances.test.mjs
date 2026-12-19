@@ -174,3 +174,14 @@ test("the shooter is named from the line-up and set pieces last longer than open
   for (const a of pens) assert.ok(a.duration > ACTION_SECONDS);
   assert.ok(timeline.length >= 1);
 });
+
+test("a goal shows how it was scored: penalty, free kick, or open play without set pieces", async () => {
+  const { goalChance } = await import("../public/chances.js");
+  const base = { minute: 33, side: "home", name: "Buteur" };
+  assert.equal(goalChance("s", { ...base, kind: "penalty" }).style, "penalty");
+  assert.equal(goalChance("s", { ...base, kind: "freekick" }).style, "freekick");
+  for (let minute = 1; minute < 60; minute += 1) {
+    const style = goalChance("s", { ...base, minute, kind: "open" }).style;
+    assert.ok(!["penalty", "freekick"].includes(style), style);
+  }
+});

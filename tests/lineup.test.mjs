@@ -273,3 +273,9 @@ test("Supabase mode refuses un joueur placé à un poste qu'il ne joue pas, mais
   const tolerated = await fetch(`${baseUrl}/api/lineup`, { method: "PUT", headers, body: JSON.stringify(lineup) });
   assert.equal(tolerated.status, 200);
 });
+
+test("roles held by a player who left the starting eleven are dropped", async () => {
+  const { cleanRoles } = await import("../public/team.js");
+  assert.deepEqual(cleanRoles({ captain: "a", freeKick: "b", penalty: "zz" }, ["a", "b", "c"]), { captain: "a", freeKick: "b" });
+  assert.deepEqual(cleanRoles(undefined, ["a"]), {});
+});
