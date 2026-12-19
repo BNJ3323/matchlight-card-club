@@ -4,6 +4,7 @@ import { setVisibleInterval } from "/ticker.js";
 import { createChanceStage } from "./chance-stage.js";
 import { positionLabel } from "./positions.js";
 import { liveState, matchElapsed } from "./chances.js";
+import { tacticsOf } from "./tactics.js";
 import { eventsMarkup as factsMarkup, pauseMarkup } from "./match-ui.js";
 import { liveTabsMarkup, matchStats, statsMarkup } from "./match-stats.js";
 
@@ -175,14 +176,15 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     if (!match) return;
     const playing = match.status === "playing";
     const seed = `friendly:${match.id}:${match.homeName}:${match.awayName}`;
-    const clock = playing ? liveState(seed, match.events, matchElapsed(match, now()), match.incidents || []) : null;
+    const tactics = tacticsOf({ home: match.home?.starters, away: match.away?.starters });
+    const clock = playing ? liveState(seed, match.events, matchElapsed(match, now()), match.incidents || [], tactics) : null;
     const minute = clock ? clock.minute : 90;
     const shown = clock ? clock.goals : match.events;
     const goals = (side) => shown.filter((goal) => goal.side === side).length;
     const over = !playing || clock.over;
     const incidentsNow = clock ? clock.incidents : match.incidents || [];
     const events = liveTab === "stats"
-      ? statsMarkup(matchStats(seed, match.events, match.incidents || [], playing ? matchElapsed(match, now()) : 200), match.homeName, match.awayName)
+      ? statsMarkup(matchStats(seed, match.events, match.incidents || [], playing ? matchElapsed(match, now()) : 200, tactics), match.homeName, match.awayName)
       : factsMarkup(shown, incidentsNow, match.homeName, match.awayName) || `<p class="league-copy">Aucun but pour l’instant.</p>`;
     friendlyBody.innerHTML = `<article class="league-card league-live" aria-live="polite">
       <p class="league-kicker">${over ? "MATCH AMICAL · FIN DU MATCH" : `<span class="live-dot"></span> MATCH AMICAL · EN DIRECT`}</p>

@@ -1,5 +1,6 @@
 // Draws the actions of a live match on a small canvas (dots on a full pitch). The pitch only shows while
 // something happens (an attack, a tackle, a card): it opens just before the action and folds away after it.
+import { tacticsOf } from "./tactics.js";
 import { ACTION_SECONDS, GOAL_LAND, INCIDENT_LABELS, OUTCOME_LABELS, liveState, scene } from "./chances.js";
 
 const W = 800;
@@ -221,7 +222,7 @@ export function createChanceStage() {
     if (!info) return;
     const dt = Math.min(0.1, Math.max(0, (time - lastTime) / 1000));
     lastTime = time;
-    const state = liveState(info.seed, info.events(), info.elapsed(), info.incidents?.() || []);
+    const state = liveState(info.seed, info.events(), info.elapsed(), info.incidents?.() || [], tacticsOf(info.lineups?.()));
     let target = null;
     let progress = 0;
     if (state.active) {

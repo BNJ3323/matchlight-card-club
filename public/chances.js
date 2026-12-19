@@ -2,6 +2,7 @@
 // Goals, cards and injuries come from the server (they are the truth); the other attacks and the
 // defensive actions are only decoration, drawn from a seed so that everybody watching the same match
 // sees the very same actions.
+import { wideShare } from "./tactics.js";
 export const ACTION_SECONDS = 5;
 // Set pieces (free kick, penalty, corner) take longer: the run-up and the wall need to be seen.
 export const SET_PIECE_SECONDS = 7;
@@ -39,6 +40,18 @@ function rng(text) {
 const STYLES = ["attack", "counter", "cross", "freekick", "corner", "long", "attack", "cross"];
 // Styles of a goal scored in open play: the set pieces with a chosen taker are not among them.
 const OPEN_PLAY_STYLES = ["attack", "counter", "cross", "corner", "long", "attack", "cross"];
+// Picks the style of an attack from one random roll. Free kicks and corners keep their usual share; the
+// rest of the open play goes down the wings (crosses) with probability `wide`, otherwise through the middle.
+function tacticalStyle(roll, wide, withFreeKick) {
+  const share = withFreeKick ? 0.125 : 0;
+  if (withFreeKick && roll < share) return "freekick";
+  if (roll < share + 0.125) return "corner";
+  const open = (roll - share - 0.125) / (1 - share - 0.125);
+  if (open < wide) return "cross";
+  const middle = (open - wide) / (1 - wide);
+  return middle < 0.5 ? "attack" : middle < 0.75 ? "counter" : "long";
+}
+
 const MISS_OUTCOMES = ["saved", "saved", "post", "off", "off"];
 const DEFENSE_OUTCOMES = ["tackle", "interception", "block", "clearance"];
 
@@ -46,10 +59,12 @@ const DEFENSE_OUTCOMES = ["tackle", "interception", "block", "clearance"];
 // v goes across the pitch. `toPitch` turns them into pitch coordinates (home attacks to the right).
 const toPitch = (side, p) => (side === "home" ? { x: p.u, y: p.v } : { x: 1 - p.u, y: 1 - p.v });
 
-function makeChance(rand, minute, side, outcome, kind, forcedStyle) {
+function makeChance(rand, minute, side, outcome, kind, forcedStyle, wide) {
   const sign = rand() < 0.5 ? -1 : 1;
   const DEFENSE_STYLE = { interception: "attack", tackle: "long", block: "attack", clearance: "cross" };
-  const style = forcedStyle || (kind === "defense" ? DEFENSE_STYLE[outcome] : STYLES[Math.floor(rand() * STYLES.length)]);
+  const rolled = rand();
+  const style = forcedStyle || (kind === "defense" ? DEFENSE_STYLE[outcome]
+    : wide == null ? STYLES[Math.floor(rolled * STYLES.length)] : tacticalStyle(rolled, wide, true));
   const targets = {
     goal: 0.5 + sign * (0.05 + rand() * 0.03),
     saved: 0.5 + (rand() - 0.5) * 0.14,
@@ -77,7 +92,7 @@ function makeChance(rand, minute, side, outcome, kind, forcedStyle) {
 
 // Extra actions (decoration): near-misses by either team and defensive actions that stop an attack.
 // Spread out over the match, never closer than 4 minutes to each other.
-export function planActions(seed) {
+export function planActions(seed, tactics) {
   const rand = rng(`${seed}:actions`);
   const offensive = 7 + Math.floor(rand() * 3);
   const defensive = 4 + Math.floor(rand() * 2);
@@ -96,7 +111,7 @@ export function planActions(seed) {
         ? MISS_OUTCOMES[Math.floor(rand() * MISS_OUTCOMES.length)]
         : DEFENSE_OUTCOMES[Math.floor(rand() * DEFENSE_OUTCOMES.length)];
       const penalty = kind === "miss" && rand() < 0.07;
-      actions.push({ ...makeChance(rand, minute, side, outcome, kind, penalty ? "penalty" : undefined) });
+      actions.push({ ...makeChance(rand, minute, side, outcome, kind, penalty ? "penalty" : undefined, tactics ? wideShare(tactics[side], tactics[side === "home" ? "away" : "home"]) : undefined) });
       break;
     }
   }
@@ -105,15 +120,18 @@ export function planActions(seed) {
 // Kept under its old name for the tests and the callers that only want the near-misses.
 export const planMisses = (seed) => planActions(seed).filter((action) => action.kind === "miss");
 
-export function goalChance(seed, event) {
+export function goalChance(seed, event, tactics) {
   const rand = rng(`${seed}:goal:${event.minute}:${event.side}:${event.name}`);
   const roll = rand();
   // The server says how the goal was scored; goals of older matches (no `kind`) keep the old random look.
   let style;
   if (event.kind === "penalty") style = "penalty";
   else if (event.kind === "freekick") style = "freekick";
-  else if (event.kind === "open") style = OPEN_PLAY_STYLES[Math.floor(roll * OPEN_PLAY_STYLES.length)];
-  else style = roll < 0.08 ? "penalty" : undefined;
+  else if (event.kind === "open") {
+    style = tactics
+      ? tacticalStyle(roll, wideShare(tactics[event.side], tactics[event.side === "home" ? "away" : "home"]), false)
+      : OPEN_PLAY_STYLES[Math.floor(roll * OPEN_PLAY_STYLES.length)];
+  } else style = roll < 0.08 ? "penalty" : undefined;
   return { ...makeChance(rand, event.minute, event.side, "goal", "goal", style), name: event.name };
 }
 
@@ -132,14 +150,14 @@ const durationOf = (action) => (action.kind === "incident" ? INCIDENT_SECONDS : 
 // The match as a timeline: every action stops the clock for a few seconds, and two actions never share
 // a minute. Goals and incidents come from the server, the rest from the seed; the rest is dropped when
 // it would not fit in the stoppage budget.
-export function buildTimeline(seed, goals, incidents = []) {
+export function buildTimeline(seed, goals, incidents = [], tactics) {
   const mandatory = [
-    ...goals.map((event) => ({ ...goalChance(seed, event), event })),
+    ...goals.map((event) => ({ ...goalChance(seed, event, tactics), event })),
     ...incidents.map((incident) => incidentAction(seed, incident))
   ];
   let budget = STOPPAGE_BUDGET - mandatory.reduce((sum, action) => sum + durationOf(action), 0);
   const extras = [];
-  for (const action of planActions(seed)) {
+  for (const action of planActions(seed, tactics)) {
     if (budget < durationOf(action)) continue;
     extras.push(action);
     budget -= durationOf(action);
@@ -177,8 +195,8 @@ export function matchElapsed(info, nowMs) {
 // action), the action being played, the goals already scored, the incidents already shown and whether
 // the match is over. `upcoming` is the next action and `recent` the last one, to let the pitch appear
 // just before and fade just after an action.
-export function liveState(seed, events, elapsed, incidents = []) {
-  const actions = buildTimeline(seed, events, incidents);
+export function liveState(seed, events, elapsed, incidents = [], tactics) {
+  const actions = buildTimeline(seed, events, incidents, tactics);
   let paused = 0;
   let active = null;
   let minute = 0;
@@ -249,7 +267,7 @@ function chainOf(c) {
     case "penalty":
       return [{ p: 7 - (c.runner % 2) * 2, pos: shotAt, runUp: true }];
     default: // attack
-      return [{ p: 6, pos: at(0.46, 0.5) }, { p: sideMid, pos: at(0.6, lane < 0.5 ? 0.3 : 0.7) }, { p: 8 + (c.runner % 3), pos: shotAt }];
+      return [{ p: 6, pos: at(0.46, 0.5) }, { p: sideMid, pos: at(0.6, lane < 0.5 ? 0.36 : 0.64) }, { p: 8 + (c.runner % 3), pos: shotAt }];
   }
 }
 
