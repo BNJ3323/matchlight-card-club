@@ -5498,3 +5498,141 @@ GRANT EXECUTE ON FUNCTION public.matchlight_cup_join(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_cup_leave() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_cup_overview() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_cup_watch(bigint) TO authenticated;
+
+-- Trades with the members of my league (instead of friends) ---------------------------------
+CREATE OR REPLACE FUNCTION public.matchlight_same_league(p_a uuid, p_b uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT p_a <> p_b AND EXISTS (
+    SELECT 1 FROM public.league_members AS a
+    JOIN public.league_members AS b ON b.league_id = a.league_id
+    JOIN public.leagues AS l ON l.id = a.league_id
+    WHERE a.account_id = p_a AND b.account_id = p_b AND l.status = 'active'
+  );
+$function$;
+
+-- The other members of my league, to choose who to trade with.
+CREATE OR REPLACE FUNCTION public.matchlight_trade_partners()
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+BEGIN
+  RETURN jsonb_build_object('partners', coalesce((
+    SELECT jsonb_agg(jsonb_build_object('id', a.id, 'name', a.name) ORDER BY lower(a.name), a.id)
+    FROM public.accounts AS a
+    WHERE public.matchlight_same_league(v_user_id, a.id)
+  ), '[]'::jsonb));
+END;
+$function$;
+
+DROP FUNCTION IF EXISTS public.matchlight_friend_cards(uuid);
+DROP FUNCTION IF EXISTS public.matchlight_trade_propose(uuid, jsonb, jsonb);
+
+-- The collection of a member of my league, to choose what to ask for.
+CREATE OR REPLACE FUNCTION public.matchlight_trade_partner_cards(p_account uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+BEGIN
+  IF NOT public.matchlight_same_league(v_user_id, p_account) THEN
+    RAISE EXCEPTION 'Ce joueur n''est pas dans ta ligue.' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN jsonb_build_object(
+    'name', (SELECT name FROM public.accounts WHERE id = p_account),
+    'cards', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', x.id, 'playerId', x.player_id, 'name', x.name, 'position', x.position, 'rating', x.rating,
+        'rarity', x.rarity, 'clubId', x.club_id, 'club', x.club, 'edition', x.edition, 'ownedCount', x.owned
+      ) ORDER BY x.rating DESC, x.id)
+      FROM (
+        SELECT c.id, p.id AS player_id, p.name, c.position, c.rating, c.rarity, cl.id AS club_id, cl.name AS club, c.edition, count(*) AS owned
+        FROM public.collection_cards AS cc
+        JOIN public.cards AS c ON c.id = cc.card_id
+        JOIN public.players AS p ON p.id = c.player_id
+        JOIN public.clubs AS cl ON cl.id = c.club_id
+        WHERE cc.account_id = p_account
+        GROUP BY c.id, p.id, cl.id
+      ) AS x
+    ), '[]'::jsonb)
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_trade_propose(p_account uuid, p_offer jsonb, p_ask jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_id bigint;
+  v_row record;
+BEGIN
+  IF NOT public.matchlight_same_league(v_user_id, p_account) THEN
+    RAISE EXCEPTION 'Ce joueur n''est pas dans ta ligue.' USING ERRCODE = 'P0001';
+  END IF;
+
+  DELETE FROM public.trades WHERE status = 'pending' AND created_at < now() - interval '7 days';
+  IF (SELECT count(*) FROM public.trades WHERE proposer_id = v_user_id AND status = 'pending') >= 10 THEN
+    RAISE EXCEPTION 'Tu as déjà 10 échanges en attente.' USING ERRCODE = 'P0001';
+  END IF;
+
+  FOR v_row IN SELECT * FROM public.matchlight_trade_normalize(p_offer) LOOP
+    IF (SELECT count(*) FROM public.collection_cards WHERE account_id = v_user_id AND card_id = v_row.card_id) < v_row.quantity THEN
+      RAISE EXCEPTION 'Tu ne possèdes pas toutes les cartes que tu proposes.' USING ERRCODE = 'P0001';
+    END IF;
+  END LOOP;
+  FOR v_row IN SELECT * FROM public.matchlight_trade_normalize(p_ask) LOOP
+    IF (SELECT count(*) FROM public.collection_cards WHERE account_id = p_account AND card_id = v_row.card_id) < v_row.quantity THEN
+      RAISE EXCEPTION 'Ce joueur ne possède pas toutes les cartes que tu demandes.' USING ERRCODE = 'P0001';
+    END IF;
+  END LOOP;
+
+  INSERT INTO public.trades (proposer_id, recipient_id) VALUES (v_user_id, p_account) RETURNING id INTO v_id;
+  INSERT INTO public.trade_cards (trade_id, side, card_id, quantity)
+    SELECT v_id, 'offer', n.card_id, n.quantity FROM public.matchlight_trade_normalize(p_offer) AS n;
+  INSERT INTO public.trade_cards (trade_id, side, card_id, quantity)
+    SELECT v_id, 'ask', n.card_id, n.quantity FROM public.matchlight_trade_normalize(p_ask) AS n;
+  RETURN jsonb_build_object('id', v_id, 'status', 'pending');
+END;
+$function$;
+
+-- Accepting now needs both players to still be in the same league.
+DO $patch$
+DECLARE
+  v_def text := pg_get_functiondef('public.matchlight_trade_respond(bigint, boolean)'::regprocedure);
+  v_old text := E'IF NOT EXISTS (\n    SELECT 1 FROM public.friendships AS f\n    WHERE f.status = ''accepted'' AND v_trade.proposer_id IN (f.requester_id, f.addressee_id) AND v_user_id IN (f.requester_id, f.addressee_id)\n  ) THEN';
+  v_new text;
+BEGIN
+  IF position(v_old in v_def) = 0 THEN
+    RAISE EXCEPTION 'trade_respond: friendship check not found';
+  END IF;
+  v_new := replace(v_def, v_old, 'IF NOT public.matchlight_same_league(v_trade.proposer_id, v_user_id) THEN');
+  v_new := replace(v_new, 'Vous n''''êtes plus amis : l''''échange est annulé.', 'Vous n''''êtes plus dans la même ligue : l''''échange est annulé.');
+  v_new := replace(v_new, 'Ton ami ne possède plus', 'L''''autre joueur ne possède plus');
+  EXECUTE v_new;
+END
+$patch$;
+
+REVOKE ALL ON FUNCTION public.matchlight_same_league(uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_trade_partners() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_trade_partner_cards(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_trade_propose(uuid, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_trade_partners() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_trade_partner_cards(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_trade_propose(uuid, jsonb, jsonb) TO authenticated;

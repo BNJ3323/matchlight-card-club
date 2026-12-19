@@ -111,7 +111,7 @@ const EN = {
   "Meilleure note": "Best rating",
   "Voir plus d’annonces": "See more listings",
   "ÉCHANGES": "TRADES",
-  "Échange des cartes avec tes amis.": "Trade cards with your friends.",
+  "Échange des cartes avec ta ligue.": "Trade cards with your league.",
   "DÉFIS DE CRÉATION": "BUILD CHALLENGES",
   "Compose une équipe, gagne un joueur.": "Build a team, win a player.",
   "Cartes disponibles": "Available cards",

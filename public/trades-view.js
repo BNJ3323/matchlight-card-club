@@ -1,8 +1,8 @@
 import { setVisibleInterval } from "/ticker.js";
 import { kitMarkup } from "./kit.js";
 import { positionLabel } from "./positions.js";
-// "Échanges" tab: swap cards with friends. You pick up to 5 of your cards and up to 5 of a friend's,
-// the friend accepts or declines, and the database swaps the copies in one go (and re-checks that
+// "Échanges" tab: swap cards with the members of your league. You pick up to 5 of your cards and up to 5 of theirs,
+// the other player accepts or declines, and the database swaps the copies in one go (and re-checks that
 // both players still own them and that no last copy of a league-team player leaves).
 const MAX = 5;
 const PAGE = 24;
@@ -16,10 +16,10 @@ export function createTradesView({ requestJson, setToast, escapeHtml, getCollect
   const badge = document.querySelector("#tradesBadge");
   const esc = escapeHtml;
   let data = { incoming: [], outgoing: [], history: [] };
-  let friends = [];
-  let friendId = "";
-  let friendName = "";
-  let friendCards = [];
+  let partners = [];
+  let partnerId = "";
+  let partnerName = "";
+  let partnerCards = [];
   let offer = new Map();
   let ask = new Map();
   let queries = { offer: "", ask: "" };
@@ -100,19 +100,19 @@ export function createTradesView({ requestJson, setToast, escapeHtml, getCollect
   }
 
   function builderMarkup() {
-    if (!friends.length) {
-      return `<section class="trade-section"><h3>Nouvel échange</h3><p class="league-copy">Ajoute d’abord des amis (bouton Amis, à côté de tes crédits) pour échanger des cartes avec eux.</p></section>`;
+    if (!partners.length) {
+      return `<section class="trade-section"><h3>Nouvel échange</h3><p class="league-copy">Tu pourras échanger des cartes avec les membres de ta ligue dès que tu en auras une.</p></section>`;
     }
-    const options = friends.map((friend) => `<option value="${esc(friend.id)}"${friend.id === friendId ? " selected" : ""}>${esc(friend.name)}</option>`).join("");
-    const ready = friendId && total(offer) > 0 && total(ask) > 0 && !busy;
+    const options = partners.map((partner) => `<option value="${esc(partner.id)}"${partner.id === partnerId ? " selected" : ""}>${esc(partner.name)}</option>`).join("");
+    const ready = partnerId && total(offer) > 0 && total(ask) > 0 && !busy;
     return `<section class="trade-section"><h3>Nouvel échange</h3>
       <label class="trade-friend">Avec qui veux-tu échanger ?
-        <select id="tradeFriend"><option value="">Choisis un ami</option>${options}</select></label>
-      ${friendId ? `<div class="trade-builder">
+        <select id="tradeFriend"><option value="">Choisis un joueur de ta ligue</option>${options}</select></label>
+      ${partnerId ? `<div class="trade-builder">
         ${picker("offer", "Je donne", getCollection(), offer)}
-        ${picker("ask", `Je reçois de ${esc(friendName)}`, friendCards, ask)}
+        ${picker("ask", `Je reçois de ${esc(partnerName)}`, partnerCards, ask)}
       </div>
-      <div class="trade-submit"><p class="league-copy" role="status">${total(offer)} carte${total(offer) > 1 ? "s" : ""} contre ${total(ask)} de ${esc(friendName)}. Il doit accepter pour que l’échange ait lieu.</p>
+      <div class="trade-submit"><p class="league-copy" role="status">${total(offer)} carte${total(offer) > 1 ? "s" : ""} contre ${total(ask)} de ${esc(partnerName)}. Il doit accepter pour que l’échange ait lieu.</p>
         <button type="button" class="primary-button" data-propose${ready ? "" : " disabled"}>Proposer l’échange</button></div>` : ""}
     </section>`;
   }
@@ -142,28 +142,28 @@ export function createTradesView({ requestJson, setToast, escapeHtml, getCollect
     }
   }
 
-  async function loadFriends() {
+  async function loadPartners() {
     try {
-      friends = (await requestJson("/api/friends")).friends;
+      partners = (await requestJson("/api/trades/partners")).partners;
     } catch {
-      friends = [];
+      partners = [];
     }
   }
 
-  async function chooseFriend(id) {
-    friendId = id;
+  async function choosePartner(id) {
+    partnerId = id;
     offer = new Map();
     ask = new Map();
     queries = { offer: "", ask: "" };
     shown = { offer: PAGE, ask: PAGE };
-    friendCards = [];
-    friendName = friends.find((friend) => friend.id === id)?.name || "";
+    partnerCards = [];
+    partnerName = partners.find((partner) => partner.id === id)?.name || "";
     render();
     if (!id) return;
     try {
-      const result = await requestJson(`/api/trades/friend/${id}/cards`);
-      friendCards = result.cards;
-      friendName = result.name;
+      const result = await requestJson(`/api/trades/partner/${id}/cards`);
+      partnerCards = result.cards;
+      partnerName = result.name;
     } catch (error) {
       setToast(error.message, true);
     }
@@ -185,8 +185,8 @@ export function createTradesView({ requestJson, setToast, escapeHtml, getCollect
   }
 
   const propose = () => run(async () => {
-    await requestJson("/api/trades", { method: "POST", body: JSON.stringify({ friendId, offer: items(offer), ask: items(ask) }) });
-    setToast(`Échange proposé à ${friendName}.`);
+    await requestJson("/api/trades", { method: "POST", body: JSON.stringify({ partnerId, offer: items(offer), ask: items(ask) }) });
+    setToast(`Échange proposé à ${partnerName}.`);
     offer = new Map();
     ask = new Map();
   });
@@ -219,7 +219,7 @@ export function createTradesView({ requestJson, setToast, escapeHtml, getCollect
     render();
   });
   body.addEventListener("change", (event) => {
-    if (event.target.id === "tradeFriend") chooseFriend(event.target.value);
+    if (event.target.id === "tradeFriend") choosePartner(event.target.value);
   });
   body.addEventListener("input", (event) => {
     const side = event.target.dataset?.search;
@@ -241,7 +241,7 @@ export function createTradesView({ requestJson, setToast, escapeHtml, getCollect
       clearInterval(timer);
       timer = null;
       data = { incoming: [], outgoing: [], history: [] };
-      friendId = "";
+      partnerId = "";
       setBadge();
       body.innerHTML = "";
     },
@@ -249,9 +249,9 @@ export function createTradesView({ requestJson, setToast, escapeHtml, getCollect
       if (!active) return;
       offer = new Map();
       ask = new Map();
-      friendId = "";
+      partnerId = "";
       render();
-      await Promise.all([load(), loadFriends()]);
+      await Promise.all([load(), loadPartners()]);
       render();
     },
     refresh: load
