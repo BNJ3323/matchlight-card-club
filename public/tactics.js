@@ -39,3 +39,15 @@ export function wideShare(attacker, defender) {
   const open = Math.max(0, 2 - defender.fullbacks) * 0.11 + Math.min(2, defender.holders) * 0.04;
   return Math.min(0.8, Math.max(0.08, 0.35 + own + open));
 }
+
+// Names of the players chosen as captain, free kick taker and penalty taker of a saved line-up
+// ({ starters: [{ id, name }], roles: { captain, freeKick, penalty } } -> { freeKick: "Name", ... }).
+// A role whose player is not among the starters is left out.
+export function roleNamesOf(lineup) {
+  const names = {};
+  for (const [role, id] of Object.entries(lineup?.roles || {})) {
+    const player = (lineup?.starters || []).find((card) => card && card.id === id);
+    if (player) names[role] = player.name;
+  }
+  return names;
+}

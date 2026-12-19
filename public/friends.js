@@ -4,7 +4,7 @@ import { setVisibleInterval } from "/ticker.js";
 import { createChanceStage } from "./chance-stage.js";
 import { positionLabel } from "./positions.js";
 import { liveState, matchElapsed } from "./chances.js";
-import { tacticsOf } from "./tactics.js";
+import { roleNamesOf, tacticsOf } from "./tactics.js";
 import { eventsMarkup as factsMarkup, pauseMarkup } from "./match-ui.js";
 import { liveTabsMarkup, matchStats, statsMarkup } from "./match-stats.js";
 
@@ -205,7 +205,9 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
         events: () => match?.events || [], incidents: () => match?.incidents || [],
         lineups: () => ({
           home: (match?.home?.starters || []).filter(Boolean).map((card) => ({ name: card.name, position: card.position })),
-          away: (match?.away?.starters || []).filter(Boolean).map((card) => ({ name: card.name, position: card.position }))
+          away: (match?.away?.starters || []).filter(Boolean).map((card) => ({ name: card.name, position: card.position })),
+          homeRoles: roleNamesOf(match?.home),
+          awayRoles: roleNamesOf(match?.away)
         })
       });
       if (stage.element.parentElement !== friendly) friendly.appendChild(stage.element);

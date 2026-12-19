@@ -64,3 +64,11 @@ test("the statistics show the crosses and the formations", () => {
   assert.equal(stats.formation.away, "3-5-2");
   assert.ok(stats.crosses.home + stats.crosses.away >= 0);
 });
+
+test("the chosen takers are found by name in a saved line-up", async () => {
+  const { roleNamesOf } = await import("../public/tactics.js");
+  const starters = [{ id: "a", name: "Keeper" }, { id: "b", name: "Taker One" }, { id: "c", name: "Taker Two" }];
+  assert.deepEqual(roleNamesOf({ starters, roles: { captain: "a", freeKick: "b", penalty: "c" } }), { captain: "Keeper", freeKick: "Taker One", penalty: "Taker Two" });
+  assert.deepEqual(roleNamesOf({ starters, roles: { penalty: "gone" } }), {});
+  assert.deepEqual(roleNamesOf(undefined), {});
+});
