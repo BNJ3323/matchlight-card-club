@@ -391,12 +391,14 @@ export function createSupabaseApiHandler({
     if (request.method === "POST" && url.pathname === "/api/challenges/submit") {
       const payload = await readJson(request);
       const cards = payload?.cards;
+      const times = payload?.times ?? 1;
       if (typeof payload?.challenge !== "string" || !CHALLENGES.some((item) => item.id === payload.challenge)
-        || !Array.isArray(cards) || cards.length > 22
+        || !Number.isInteger(times) || times < 1 || times > 10
+        || !Array.isArray(cards) || cards.length > 22 * times
         || cards.some((id) => typeof id !== "string" || !id || id.length > 200)) {
         throw Object.assign(new Error("Défi invalide."), { status: 400 });
       }
-      return sendJson(response, 200, await rpc("matchlight_challenge_submit", { p_challenge: payload.challenge, p_cards: cards }, { accessToken }));
+      return sendJson(response, 200, await rpc("matchlight_challenge_submit", { p_challenge: payload.challenge, p_cards: cards, p_times: times }, { accessToken }));
     }
     return sendJson(response, 404, { error: "Route API introuvable." });
   }

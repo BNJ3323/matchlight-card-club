@@ -16,6 +16,7 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
   let shown = PAGE;
   let query = "";
   let busy = false;
+  let times = 1; // how many times the challenge is validated in one go (one pack, all the rewards)
   let roles = new Map(); // card id -> "starter" | "bench", from the team played in the league
 
   // Which of my cards are in the team I play with, so a starter is not handed in by mistake.
@@ -40,6 +41,9 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
   const pool = (challenge) => getCollection().filter((card) => card.rarity === challenge.from && card.rating >= (challenge.giveMin || 0));
   const wanted = (challenge) => `${RARITY_LABELS[challenge.from]}${challenge.giveMin ? ` de ${challenge.giveMin} ou plus` : ""}`;
   const available = (challenge) => pool(challenge).reduce((sum, card) => sum + card.ownedCount, 0);
+  const MAX_TIMES = 10;
+  const maxTimes = (challenge) => Math.max(1, Math.min(MAX_TIMES, Math.floor(available(challenge) / challenge.need)));
+  const target = () => active.need * times;
 
   function renderList() {
     grid.innerHTML = CHALLENGES.map((challenge) => {
@@ -57,7 +61,7 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
 
   function rowMarkup(card) {
     const n = picked.get(card.id) || 0;
-    const full = total() >= active.need;
+    const full = total() >= target();
     return `<li class="challenge-row${n ? " is-picked" : ""}" data-rarity="${esc(card.rarity)}">
       <span class="market-face">${kitMarkup(card, { crop: "bust" })}</span>
       <span class="market-rating">${card.rating}</span>
@@ -79,17 +83,26 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
     const cards = pool(active)
       .filter((card) => !q || `${card.name} ${card.club} ${card.edition}`.toLowerCase().includes(q))
       .sort((a, b) => a.rating - b.rating || a.name.localeCompare(b.name, "fr"));
-    const dots = Array.from({ length: active.need }, (_, i) => `<i class="${i < count ? "is-on" : ""}"></i>`).join("");
+    const goal = target();
+    const dots = Array.from({ length: Math.min(goal, 22) }, (_, i) => `<i class="${i < count ? "is-on" : ""}"></i>`).join("");
+    const most = maxTimes(active);
     panel.innerHTML = `
       <div class="challenge-head">
         <h2>${esc(active.name)}</h2>
-        <p>Choisis ${active.need} joueurs ${esc(wanted(active))}. Ils quitteront ton club en échange de ${esc(active.reward)}.</p>
-        <div class="challenge-dots" role="img" aria-label="${count} joueurs sur ${active.need}">${dots}</div>
-        <p class="challenge-count" role="status">${count} / ${active.need} joueurs</p>
+        <p>Choisis ${goal} joueurs ${esc(wanted(active))}. Ils quitteront ton club en échange de ${times > 1 ? `${times} récompenses (${esc(active.reward)} chacune), toutes dans un seul pack` : esc(active.reward)}.</p>
+        <div class="challenge-dots" role="img" aria-label="${count} joueurs sur ${goal}">${dots}</div>
+        <p class="challenge-count" role="status">${count} / ${goal} joueurs</p>
         <div class="challenge-actions">
           <button type="button" class="secondary-button" data-auto>Remplir avec les plus faibles</button>
           <button type="button" class="secondary-button" data-clear${count ? "" : " disabled"}>Vider</button>
-          <button type="button" class="primary-button" data-submit${count === active.need && !busy ? "" : " disabled"}>Valider le défi</button>
+          <button type="button" class="primary-button" data-submit${count === goal && !busy ? "" : " disabled"}>${times > 1 ? `Valider ${times} fois le défi` : "Valider le défi"}</button>
+          <span class="challenge-times" role="group" aria-label="Nombre de validations">
+            <span>Valider</span>
+            <button type="button" data-times-less aria-label="Valider une fois de moins"${times > 1 ? "" : " disabled"}>−</button>
+            <output>×${times}</output>
+            <button type="button" data-times-more aria-label="Valider une fois de plus"${times < most ? "" : " disabled"}>+</button>
+            <button type="button" data-times-max${times < most ? "" : " disabled"}>Max</button>
+          </span>
         </div>
       </div>
       <input type="search" id="challengeSearch" placeholder="Chercher un joueur, un club ou une saison" value="${esc(query)}" aria-label="Chercher dans tes joueurs">
@@ -100,6 +113,7 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
   function open(id) {
     active = CHALLENGES.find((challenge) => challenge.id === id) || null;
     picked = new Map();
+    times = 1;
     shown = PAGE;
     query = "";
     renderList();
@@ -110,7 +124,7 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
 
   function autoFill() {
     picked = new Map();
-    let left = active.need;
+    let left = target();
     for (const card of pool(active).sort((a, b) => a.rating - b.rating || a.id.localeCompare(b.id))) {
       const take = Math.min(card.ownedCount, left);
       if (take) picked.set(card.id, take);
@@ -120,18 +134,19 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
   }
 
   async function submit() {
-    if (busy || total() !== active.need) return;
+    if (busy || total() !== target()) return;
     busy = true;
     renderPanel();
     const cards = [...picked].flatMap(([id, n]) => Array(n).fill(id));
     try {
       const result = await requestJson("/api/challenges/submit", {
         method: "POST",
-        body: JSON.stringify({ challenge: active.id, cards })
+        body: JSON.stringify({ challenge: active.id, cards, times })
       });
       const finished = active;
       active = null;
       picked = new Map();
+      times = 1;
       renderPanel();
       await onSubmitted(result, finished);
     } catch (error) {
@@ -154,6 +169,9 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
     else if (t.dataset.less) {
       const n = (picked.get(t.dataset.less) || 0) - 1;
       if (n > 0) picked.set(t.dataset.less, n); else picked.delete(t.dataset.less);
+    } else if (t.hasAttribute("data-times-less") || t.hasAttribute("data-times-more") || t.hasAttribute("data-times-max")) {
+      times = t.hasAttribute("data-times-max") ? maxTimes(active) : Math.max(1, Math.min(maxTimes(active), times + (t.hasAttribute("data-times-more") ? 1 : -1)));
+      if (total() > target()) picked = new Map();
     } else if (t.hasAttribute("data-auto")) autoFill();
     else if (t.hasAttribute("data-clear")) picked = new Map();
     else if (t.hasAttribute("data-more-rows")) shown += PAGE;
