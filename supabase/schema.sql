@@ -6028,3 +6028,36 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.matchlight_challenge_submit(text, text[], integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_challenge_submit(text, text[], integer) TO authenticated;
+
+-- Friendlies: at most one match in progress per player (checked when challenging and when accepting).
+DO $patch$
+DECLARE
+  v_def text;
+  v_new text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_friendly_challenge(uuid, uuid)'::regprocedure);
+  IF position('déjà un match amical en cours' IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$  IF (SELECT count(*) FROM public.friendly_matches WHERE challenger_id = v_user_id AND status = 'pending') >= 5 THEN$o$,
+$n$  IF EXISTS (SELECT 1 FROM public.friendly_matches WHERE status = 'playing' AND v_user_id IN (challenger_id, opponent_id)) THEN
+    RAISE EXCEPTION 'Tu as déjà un match amical en cours.' USING ERRCODE = 'P0001';
+  END IF;
+  IF (SELECT count(*) FROM public.friendly_matches WHERE challenger_id = v_user_id AND status = 'pending') >= 5 THEN$n$);
+    IF v_new = v_def THEN RAISE EXCEPTION 'friendly_challenge body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+
+  v_def := pg_get_functiondef('public.matchlight_friendly_respond(bigint, boolean, uuid)'::regprocedure);
+  IF position('déjà un match amical en cours' IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$  SELECT * INTO v_mine FROM public.lineup_teams WHERE id = p_team AND account_id = v_user_id;$o$,
+$n$  IF EXISTS (SELECT 1 FROM public.friendly_matches WHERE status = 'playing' AND v_user_id IN (challenger_id, opponent_id)) THEN
+    RAISE EXCEPTION 'Tu as déjà un match amical en cours.' USING ERRCODE = 'P0001';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.friendly_matches WHERE status = 'playing' AND v_match.challenger_id IN (challenger_id, opponent_id)) THEN
+    RAISE EXCEPTION 'Ton ami a déjà un match amical en cours. Réessaie quand il sera terminé.' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT * INTO v_mine FROM public.lineup_teams WHERE id = p_team AND account_id = v_user_id;$n$);
+    IF v_new = v_def THEN RAISE EXCEPTION 'friendly_respond body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+END
+$patch$;
