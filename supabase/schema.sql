@@ -6286,3 +6286,41 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.matchlight_ranking(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_ranking(text) TO authenticated;
+
+-- Friendly rewards are capped: from a player's 11th friendly match of the day (Paris time) onwards, no credits.
+CREATE OR REPLACE FUNCTION public.matchlight_friendly_finish()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+BEGIN
+  DELETE FROM public.friendly_matches WHERE status = 'pending' AND created_at < now() - interval '24 hours';
+  WITH finished AS (
+    UPDATE public.friendly_matches AS m
+    SET status = 'played',
+        challenger_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'home'),
+        opponent_goals = (SELECT count(*) FROM jsonb_array_elements(m.events) AS e WHERE e ->> 'side' = 'away')
+    WHERE m.status = 'playing' AND public.matchlight_friendly_elapsed(m) >= 200
+    RETURNING m.id, m.kickoff_at, m.challenger_id, m.opponent_id, m.challenger_goals, m.opponent_goals
+  ), paid AS (
+    -- 100 credits to the winner, 50 each for a draw, nothing for the loser; and nothing at all from a player's
+    -- 11th friendly match of the day (Paris time) onwards.
+    SELECT p.player_id, sum(p.reward) AS reward
+    FROM finished AS f, LATERAL (VALUES
+      (f.challenger_id, CASE WHEN f.challenger_goals > f.opponent_goals THEN 100 WHEN f.challenger_goals = f.opponent_goals THEN 50 ELSE 0 END),
+      (f.opponent_id, CASE WHEN f.opponent_goals > f.challenger_goals THEN 100 WHEN f.challenger_goals = f.opponent_goals THEN 50 ELSE 0 END)
+    ) AS p(player_id, reward)
+    WHERE (
+      SELECT count(*) FROM public.friendly_matches AS x
+      WHERE p.player_id IN (x.challenger_id, x.opponent_id)
+        AND x.status IN ('playing', 'played')
+        AND (x.kickoff_at AT TIME ZONE 'Europe/Paris')::date = (f.kickoff_at AT TIME ZONE 'Europe/Paris')::date
+        AND (x.kickoff_at, x.id) <= (f.kickoff_at, f.id)
+    ) <= 10
+    GROUP BY p.player_id
+  )
+  UPDATE public.wallets AS w SET credits = w.credits + paid.reward
+  FROM paid WHERE w.account_id = paid.player_id AND paid.reward > 0;
+END;
+$function$;
