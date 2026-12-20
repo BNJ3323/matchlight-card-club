@@ -90,6 +90,8 @@ function makeChance(rand, minute, side, outcome, kind, forcedStyle, wide) {
   };
 }
 
+const PENALTY_MISS_SHARE = 0.003; // share of the near-misses that are missed penalties
+
 // Extra actions (decoration): near-misses by either team and defensive actions that stop an attack.
 // Spread out over the match, never closer than 4 minutes to each other.
 export function planActions(seed, tactics) {
@@ -110,7 +112,9 @@ export function planActions(seed, tactics) {
       const outcome = kind === "miss"
         ? MISS_OUTCOMES[Math.floor(rand() * MISS_OUTCOMES.length)]
         : DEFENSE_OUTCOMES[Math.floor(rand() * DEFENSE_OUTCOMES.length)];
-      const penalty = kind === "miss" && rand() < 0.07;
+      // Penalties are scored 9 times out of 10: about 7% of the goals are penalties (see matchlight_league_events),
+      // so a missed one is rare enough to keep the conversion at 90%.
+      const penalty = kind === "miss" && rand() < PENALTY_MISS_SHARE;
       actions.push({ ...makeChance(rand, minute, side, outcome, kind, penalty ? "penalty" : undefined, tactics ? wideShare(tactics[side], tactics[side === "home" ? "away" : "home"]) : undefined) });
       break;
     }
