@@ -1197,7 +1197,11 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .challenge-dots { display: flex; flex-wrap: wrap; gap: 4px; }
 .challenge-dots i { width: 18px; height: 18px; border: 1px solid var(--line-strong); transform: rotate(45deg) scale(.7); }
 .challenge-dots i.is-on { background: var(--cobalt); border-color: var(--cobalt); }
-.challenge-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.challenge-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.challenge-times { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.challenge-times output { min-width: 3ch; text-align: center; }
+.challenge-times button { min-width: 34px; min-height: 34px; padding: 0 10px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.challenge-times button:disabled { opacity: .4; cursor: default; }
 #challengeSearch { width: 100%; min-height: 44px; margin-bottom: 12px; padding: 0 12px; border: 1px solid var(--line-strong); background: rgba(255,255,255,.04); color: var(--white); font: inherit; }
 .challenge-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line-strong); border-left: 4px solid var(--line-strong); background: rgba(255,255,255,.03); }
 .challenge-row[data-rarity="RARE"] { border-left-color: #6aa9ff; }

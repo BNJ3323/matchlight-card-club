@@ -22,7 +22,7 @@ test("the challenges ask for 5, 11 or 22 cards and the SQL function applies the 
     ["icon", 5, "ELITE", "ICONIC", 0, 99]
   ]);
   const sql = readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8");
-  const fn = sql.slice(sql.indexOf("FUNCTION public.matchlight_challenge_submit"));
+  const fn = sql.slice(sql.lastIndexOf("CREATE OR REPLACE FUNCTION public.matchlight_challenge_submit"));
   for (const c of CHALLENGES) {
     const row = new RegExp(`'${c.id}',\\s+${c.need},\\s+'${c.from}',\\s+'${c.to}',\\s+${c.min},\\s+${c.max},\\s+${c.giveMin || 0}\\)`);
     assert.match(fn, row, `${c.id} matches the SQL`);
@@ -56,7 +56,11 @@ test("submitting a challenge forwards the cards to the database function", async
   const cards = Array.from({ length: 11 }, (_, i) => `pl-c${i}`);
   const ok = await fetch(`${baseUrl}/api/challenges/submit`, { method: "POST", headers, body: JSON.stringify({ challenge: "foundation", cards }) });
   assert.equal(ok.status, 200);
-  assert.deepEqual(calls.at(-1).body, { p_challenge: "foundation", p_cards: cards });
+  assert.deepEqual(calls.at(-1).body, { p_challenge: "foundation", p_cards: cards, p_times: 1 });
+  const many = Array.from({ length: 33 }, (_, i) => `pl-c${i}`);
+  const triple = await fetch(`${baseUrl}/api/challenges/submit`, { method: "POST", headers, body: JSON.stringify({ challenge: "foundation", cards: many, times: 3 }) });
+  assert.equal(triple.status, 200);
+  assert.deepEqual(calls.at(-1).body, { p_challenge: "foundation", p_cards: many, p_times: 3 });
 });
 
 test("bad challenge requests are refused before reaching the database", async () => {
@@ -65,7 +69,9 @@ test("bad challenge requests are refused before reaching the database", async ()
     { challenge: "nope", cards: [] },
     { challenge: "rare", cards: Array(23).fill("pl-a") },
     { challenge: "rare", cards: [42] },
-    { challenge: "rare" }
+    { challenge: "rare" },
+    { challenge: "rare", cards: ["pl-a"], times: 11 },
+    { challenge: "rare", cards: Array(23).fill("pl-a"), times: 1 }
   ]) {
     const response = await fetch(`${baseUrl}/api/challenges/submit`, { method: "POST", headers, body: JSON.stringify(body) });
     assert.equal(response.status, 400);

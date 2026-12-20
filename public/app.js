@@ -896,7 +896,7 @@ const challengesView = createChallengesView({
   escapeHtml,
   getCollection: () => collectionCards,
   onSubmitted: async (result, challenge) => {
-    const reward = result.cards[0];
+    const reward = result.cards;
     await refreshClub({ includeCatalog: false }).catch(() => {});
     // The reward pack is already opened on the server; the ritual just reveals it, without leaving the Défis tab.
     await playChallengeReward(result, challenge, reward);
@@ -911,12 +911,12 @@ async function playChallengeReward(result, challenge, reward) {
   shown.hidden = true;
   shown.innerHTML = "";
   try {
-    const pack = { ...findPackType("ultimate"), name: "Récompense de défi", size: 1 };
-    const played = await packRitual.play({ pack, open: async () => ({ ...result, cards: [reward] }) });
+    const pack = { ...findPackType("ultimate"), name: "Récompense de défi", size: reward.length };
+    const played = await packRitual.play({ pack, open: async () => ({ ...result, cards: reward }) });
     if (!played) return;
-    shown.innerHTML = `<h2>${escapeHtml(challenge.name)} réussi !</h2><div class="card-stage">${cardMarkup(reward, 0, true)}</div>`;
+    shown.innerHTML = `<h2>${escapeHtml(challenge.name)} réussi !</h2><div class="card-stage">${reward.map((card, i) => cardMarkup(card, i, true)).join("")}</div>`;
     shown.hidden = false;
-    setToast(`${challenge.name} réussi : ${reward.name} rejoint ta collection.`);
+    setToast(reward.length > 1 ? `${challenge.name} réussi ${reward.length} fois : ${reward.length} joueurs rejoignent ta collection.` : `${challenge.name} réussi : ${reward[0].name} rejoint ta collection.`);
   } finally {
     isOpeningPack = false;
     renderState();
