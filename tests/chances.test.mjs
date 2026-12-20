@@ -185,3 +185,18 @@ test("a goal shows how it was scored: penalty, free kick, or open play without s
     assert.ok(!["penalty", "freekick"].includes(style), style);
   }
 });
+
+test("missed penalties are rare enough for a 90% conversion", () => {
+  let misses = 0;
+  let missedPenalties = 0;
+  for (let i = 0; i < 3000; i += 1) {
+    for (const action of planActions(`pen-${i}`)) {
+      if (action.kind !== "miss") continue;
+      misses += 1;
+      if (action.style === "penalty") missedPenalties += 1;
+    }
+  }
+  // About 7% of ~3 goals per match are penalties (0.21 a match); 90% conversion means ~0.023 missed ones a match.
+  assert.ok(missedPenalties / 3000 < 0.04, `${missedPenalties} missed penalties in 3000 matches`);
+  assert.ok(missedPenalties > 0 && misses > 0);
+});
