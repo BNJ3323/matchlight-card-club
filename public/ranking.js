@@ -1,7 +1,10 @@
 import { setVisibleInterval } from "/ticker.js";
 // Club board on the home page: my collection figures and the club ranking (everyone, or me and my
 // friends). The score and the rules live in the database (matchlight_ranking); this only displays them.
-const REFRESH_MS = 90_000;
+const REFRESH_MS = 120_000;
+const FRESH_MS = 20_000; // a board younger than this is shown as is, no new request
+const RETRY_MS = [3000, 8000, 20000]; // wait before each new try after a failure, then wait for the next refresh
+const STORE_KEY = "matchlight-ranking";
 const RARITY_LABELS = { COMMON: "Fondation", RARE: "Rare", ELITE: "Projecteur", ICONIC: "Iconique" };
 const number = new Intl.NumberFormat("fr-FR");
 
@@ -16,7 +19,29 @@ export function createRankingView({ requestJson, escapeHtml }) {
   let timer = null;
   let pending = null;
   let active = false;
-  let loading = false;
+  let sequence = 0;
+  let retries = 0;
+  let retryTimer = null;
+  const boards = {}; // scope -> { data, at }: what was last received, shown at once when the tab is opened again
+
+  // Survives a page reload: the board appears immediately and is then updated.
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || "{}");
+    for (const key of ["all", "friends"]) if (saved[key]?.data?.rows) boards[key] = { data: saved[key].data, at: 0 };
+  } catch { /* storage unavailable: no instant paint */ }
+  function remember(key, data) {
+    boards[key] = { data, at: Date.now() };
+    try { sessionStorage.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(Object.entries(boards).map(([k, v]) => [k, { data: v.data }])))); } catch { /* ignore */ }
+  }
+
+  function showLoading() {
+    tiles.innerHTML = ["Rang", "Collection", "Joueurs", "Meilleure carte"].map((label) => tile(label, "…")).join("");
+    rows.innerHTML = `<li class="club-empty">Chargement du classement…</li>`;
+  }
+
+  function showFailure() {
+    rows.innerHTML = `<li class="club-empty">Le classement n’a pas pu se charger. <button type="button" class="secondary-button" data-retry>Réessayer</button></li>`;
+  }
 
   function tile(label, value, detail = "") {
     return `<div class="club-tile"><span>${label}</span><strong>${value}</strong>${detail ? `<small>${detail}</small>` : ""}</div>`;
@@ -56,16 +81,26 @@ export function createRankingView({ requestJson, escapeHtml }) {
     }).join("");
   }
 
-  async function load() {
-    if (!active || loading) return;
-    loading = true;
+  // `force` skips the freshness check (tab change, retry button). The latest request wins, so a slow answer
+  // for the other tab can never overwrite what is shown now.
+  async function load(force = false) {
+    if (!active) return;
+    const asked = scope;
+    const known = boards[asked];
+    if (known) render(known.data);
+    else showLoading();
+    if (!force && known && Date.now() - known.at < FRESH_MS) return;
+    const mine = ++sequence;
+    clearTimeout(retryTimer);
     try {
-      const data = await requestJson(`/api/ranking?scope=${scope}`);
-      if (active && data.scope === scope) render(data);
+      const data = await requestJson(`/api/ranking?scope=${asked}`);
+      remember(asked, data);
+      retries = 0;
+      if (active && mine === sequence && scope === asked) render(data);
     } catch {
-      // Keep what is shown; the next refresh tries again.
-    } finally {
-      loading = false;
+      if (!active || mine !== sequence) return;
+      if (!boards[asked]) showFailure();
+      if (retries < RETRY_MS.length) retryTimer = setTimeout(() => load(true), RETRY_MS[retries++]);
     }
   }
 
@@ -73,13 +108,20 @@ export function createRankingView({ requestJson, escapeHtml }) {
   function refresh() {
     if (!active) return;
     clearTimeout(pending);
-    pending = setTimeout(load, 600);
+    pending = setTimeout(() => { retries = 0; load(true); }, 600);
   }
+
+  rows.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-retry]")) return;
+    retries = 0;
+    load(true);
+  });
 
   for (const tab of tabs) {
     tab.addEventListener("click", () => {
       scope = tab.dataset.scope;
       for (const other of tabs) other.setAttribute("aria-selected", String(other === tab));
+      retries = 0;
       load();
     });
   }
@@ -88,15 +130,17 @@ export function createRankingView({ requestJson, escapeHtml }) {
     enable() {
       active = true;
       root.hidden = false;
+      retries = 0;
       load();
       clearInterval(timer);
-      timer = setVisibleInterval(load, REFRESH_MS);
+      timer = setVisibleInterval(() => load(), REFRESH_MS);
     },
     disable() {
       active = false;
       root.hidden = true;
       clearInterval(timer);
       clearTimeout(pending);
+      clearTimeout(retryTimer);
       tiles.innerHTML = rows.innerHTML = "";
     },
     refresh
