@@ -30,7 +30,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
   const friendly = document.querySelector("#friendlyDialog");
   const friendlyBody = friendly.querySelector("#friendlyBody");
   let data = { friends: [], incoming: [], outgoing: [] };
-  let games = { incoming: [], outgoing: [], live: [], recent: [] };
+  let games = { incoming: [], outgoing: [], live: [], recent: [], others: [] };
   let timer = null;
   let busy = false;
   let clockOffset = 0;
@@ -80,9 +80,15 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       <span class="friends-actions"><button type="button" class="primary-button" data-game-open="${esc(row.id)}">Regarder</button></span></li>`);
     const recent = games.recent.map((row) => `<li><span class="friends-name">${esc(row.name)} <b class="friendly-score is-${row.mine > row.theirs ? "win" : row.mine < row.theirs ? "loss" : "draw"}">${row.mine} - ${row.theirs}</b></span>
       <span class="friends-actions"><button type="button" class="team-clear" data-game-open="${esc(row.id)}">Voir</button></span></li>`);
+    const others = (games.others || []).map((row) => {
+      const playing = row.status === "playing";
+      return `<li><span class="friends-name">${playing ? `<span class="live-dot"></span>` : ""}${esc(row.homeName)} <b class="friendly-score is-draw">${playing ? "en cours" : `${row.homeGoals} - ${row.awayGoals}`}</b> ${esc(row.awayName)}</span>
+      <span class="friends-actions"><button type="button" class="${playing ? "primary-button" : "team-clear"}" data-game-open="${esc(row.id)}">${playing ? "Regarder" : "Voir"}</button></span></li>`;
+    });
     const rowsGames = [...challenges, ...live, ...sent];
     body.innerHTML = (rowsGames.length ? section("Matchs amicaux", rowsGames, "") : "")
       + (games.recent.length ? section("Derniers matchs amicaux", recent, "") : "")
+      + (others.length ? section("Matchs amicaux des autres joueurs", others, "") : "")
       + (data.incoming.length ? section(`Demandes reçues (${data.incoming.length})`, incoming, "") : "")
       + section(`Mes amis (${data.friends.length})`, friends, "Pas encore d’ami. Envoie une demande avec son pseudo.")
       + (data.outgoing.length ? section("Demandes envoyées", outgoing, "") : "");
@@ -269,7 +275,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       <p class="league-live-clock"><b>${over ? "90’" : `${minute}’`}</b></p>
       <div class="league-live-bar" role="progressbar" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${minute}"><i style="width:${(minute / 90) * 100}%"></i></div>
       <div class="chance-slot" data-chance-slot></div>
-      ${over ? "" : pauseMarkup(match, now(), { canPause: true, iAmHome: match.iAmChallenger })}
+      ${over ? "" : pauseMarkup(match, now(), { canPause: !match.spectator, iAmHome: match.iAmChallenger })}
       ${liveTabsMarkup(liveTab)}
       ${events}
     </article>
@@ -430,7 +436,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
       clearInterval(timer);
       timer = null;
       data = { friends: [], incoming: [], outgoing: [] };
-      games = { incoming: [], outgoing: [], live: [], recent: [] };
+      games = { incoming: [], outgoing: [], live: [], recent: [], others: [] };
       stopMatch();
       setBadge();
       if (friendly.open) friendly.close();
