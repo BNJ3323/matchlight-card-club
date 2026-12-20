@@ -484,7 +484,26 @@ export function createSupabaseApiHandler({
     return pages.flat();
   }
 
+  // The club ranking is read by every open page every couple of minutes: keep each player's answer for a few
+  // seconds (and let simultaneous requests share one database call). Anything the player changes (open a pack,
+  // sell a card...) is a non-GET request and clears it, so their own figures are never stale.
+  const RANKING_TTL_MS = 15_000;
+  const rankings = new Map();
+  const forgetRanking = (userId) => { for (const scope of ["all", "friends"]) rankings.delete(`${userId}:${scope}`); };
+  function readRanking(user, scope, accessToken) {
+    const key = `${user?.id}:${scope}`;
+    const hit = rankings.get(key);
+    if (hit && Date.now() - hit.at < RANKING_TTL_MS) return hit.promise;
+    if (rankings.size > 500) for (const [k, v] of rankings) if (Date.now() - v.at >= RANKING_TTL_MS) rankings.delete(k);
+    const promise = rpc("matchlight_ranking", { p_scope: scope }, { accessToken });
+    const entry = { at: Date.now(), promise };
+    rankings.set(key, entry);
+    promise.catch(() => { if (rankings.get(key) === entry) rankings.delete(key); });
+    return promise;
+  }
+
   return async (request, response, url, user, accessToken) => {
+    if (request.method !== "GET" && user?.id) forgetRanking(user.id);
     if (!accessToken) {
       throw Object.assign(new Error("Reconnecte-toi pour accéder à ton club."), { status: 401 });
     }
@@ -622,7 +641,7 @@ export function createSupabaseApiHandler({
 
     if (request.method === "GET" && url.pathname === "/api/ranking") {
       const scope = url.searchParams.get("scope") === "friends" ? "friends" : "all";
-      return sendJson(response, 200, await rpc("matchlight_ranking", { p_scope: scope }, { accessToken }));
+      return sendJson(response, 200, await readRanking(user, scope, accessToken));
     }
 
     if (url.pathname === "/api/bets") {
