@@ -6101,3 +6101,59 @@ BEGIN$n$);
   END IF;
 END
 $patch$;
+
+-- Friendly bans: a player listed here cannot challenge, accept or be challenged until `until`.
+-- `message` is the text shown to the banned player ({quand} = aujourd'hui/demain, {heure} = hour in Paris).
+CREATE TABLE IF NOT EXISTS public.friendly_bans (
+  account_id uuid PRIMARY KEY REFERENCES public.accounts(id) ON DELETE CASCADE,
+  until timestamptz NOT NULL,
+  message text NOT NULL
+);
+ALTER TABLE public.friendly_bans ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.friendly_bans FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_friendly_ban_check(p_account uuid)
+RETURNS void
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_ban public.friendly_bans%ROWTYPE;
+BEGIN
+  SELECT * INTO v_ban FROM public.friendly_bans WHERE account_id = p_account AND until > now();
+  IF FOUND THEN
+    RAISE EXCEPTION '%', replace(replace(v_ban.message, '{quand}',
+      CASE WHEN (v_ban.until AT TIME ZONE 'Europe/Paris')::date > (now() AT TIME ZONE 'Europe/Paris')::date THEN 'demain' ELSE 'aujourd''hui' END),
+      '{heure}', to_char(v_ban.until AT TIME ZONE 'Europe/Paris', 'HH24"h"MI')) USING ERRCODE = 'P0001';
+  END IF;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_friendly_ban_check(uuid) FROM PUBLIC, anon, authenticated;
+
+DO $patch$
+DECLARE
+  v_def text;
+  v_new text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_friendly_challenge(uuid, uuid)'::regprocedure);
+  IF position('friendly_ban' IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$  PERFORM public.matchlight_friendly_finish();$o$, $n$  PERFORM public.matchlight_friendly_ban_check(v_user_id);
+  IF EXISTS (SELECT 1 FROM public.friendly_bans WHERE account_id = v_friend AND until > now()) THEN
+    RAISE EXCEPTION 'Cet ami ne peut pas jouer de match amical pour le moment.' USING ERRCODE = 'P0001';
+  END IF;
+  PERFORM public.matchlight_friendly_finish();$n$);
+    IF v_new = v_def THEN RAISE EXCEPTION 'friendly_challenge body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+
+  v_def := pg_get_functiondef('public.matchlight_friendly_respond(bigint, boolean, uuid)'::regprocedure);
+  IF position('friendly_ban' IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$  PERFORM public.matchlight_friendly_finish();$o$, $n$  PERFORM public.matchlight_friendly_ban_check(v_user_id);
+  PERFORM public.matchlight_friendly_finish();$n$);
+    IF v_new = v_def THEN RAISE EXCEPTION 'friendly_respond body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+END
+$patch$;
