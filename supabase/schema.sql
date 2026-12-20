@@ -5836,7 +5836,7 @@ DECLARE
   v_new text;
 BEGIN
   v_def := pg_get_functiondef('public.matchlight_friendly_list()'::regprocedure);
-  IF position(''others'' IN v_def) = 0 THEN
+  IF position('others' IN v_def) = 0 THEN
     v_new := replace(v_def, $o$    'recent', coalesce($o$, $n$    'others', coalesce((
       SELECT jsonb_agg(r ORDER BY (r ->> 'kickoffAt') DESC) FROM (
         SELECT jsonb_build_object(
@@ -5856,11 +5856,11 @@ BEGIN
   END IF;
 
   v_def := pg_get_functiondef('public.matchlight_friendly_get(bigint)'::regprocedure);
-  IF position(''spectator'' IN v_def) = 0 THEN
+  IF position('spectator' IN v_def) = 0 THEN
     v_new := replace(v_def, $o$WHERE id = p_id AND v_user_id IN (challenger_id, opponent_id);$o$, $n$WHERE id = p_id AND (v_user_id IN (challenger_id, opponent_id) OR status IN ('playing', 'played'));$n$);
     v_new := replace(v_new, $o$'iAmChallenger', v_match.challenger_id = v_user_id,$o$, $n$'iAmChallenger', v_match.challenger_id = v_user_id,
     'spectator', v_user_id NOT IN (v_match.challenger_id, v_match.opponent_id),$n$);
-    IF v_new = v_def OR position(''spectator'' IN v_new) = 0 THEN RAISE EXCEPTION 'friendly_get body changed'; END IF;
+    IF v_new = v_def OR position('spectator' IN v_new) = 0 THEN RAISE EXCEPTION 'friendly_get body changed'; END IF;
     EXECUTE v_new;
   END IF;
 END
