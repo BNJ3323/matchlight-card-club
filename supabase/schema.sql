@@ -6211,7 +6211,8 @@ BEGIN
   IF NOT pg_try_advisory_xact_lock(hashtextextended('ranking_cache', 11)) THEN
     RETURN;
   END IF;
-  DELETE FROM public.ranking_cache;
+  -- The WHERE is required: requests coming from the API refuse a DELETE without one (safeupdate).
+  DELETE FROM public.ranking_cache WHERE account_id IS NOT NULL;
   INSERT INTO public.ranking_cache (account_id, score, best_rating, cards)
   SELECT s.account_id, s.score, s.best_rating, s.cards FROM public.matchlight_ranking_scores(NULL) AS s;
 END;
