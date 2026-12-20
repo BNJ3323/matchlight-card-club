@@ -5827,3 +5827,41 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.matchlight_pack_announce(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.matchlight_pack_announce(uuid, text) TO authenticated;
+
+-- Friendly matches of other players: the list gets an "others" key (live + finished matches I am not in)
+-- and a started match can be opened by anyone (matchlight_friendly_get returns 'spectator').
+DO $patch$
+DECLARE
+  v_def text;
+  v_new text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_friendly_list()'::regprocedure);
+  IF position(''others'' IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$    'recent', coalesce($o$, $n$    'others', coalesce((
+      SELECT jsonb_agg(r ORDER BY (r ->> 'kickoffAt') DESC) FROM (
+        SELECT jsonb_build_object(
+          'id', m.id, 'kickoffAt', m.kickoff_at, 'status', m.status,
+          'homeName', hc.name, 'awayName', ho.name,
+          'homeGoals', m.challenger_goals, 'awayGoals', m.opponent_goals) AS r
+        FROM public.friendly_matches AS m
+        JOIN public.accounts AS hc ON hc.id = m.challenger_id
+        JOIN public.accounts AS ho ON ho.id = m.opponent_id
+        WHERE m.status IN ('playing', 'played') AND v_user_id NOT IN (m.challenger_id, m.opponent_id)
+        ORDER BY m.kickoff_at DESC LIMIT 15
+      ) AS y
+    ), '[]'::jsonb),
+    'recent', coalesce($n$);
+    IF v_new = v_def THEN RAISE EXCEPTION 'friendly_list body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+
+  v_def := pg_get_functiondef('public.matchlight_friendly_get(bigint)'::regprocedure);
+  IF position(''spectator'' IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$WHERE id = p_id AND v_user_id IN (challenger_id, opponent_id);$o$, $n$WHERE id = p_id AND (v_user_id IN (challenger_id, opponent_id) OR status IN ('playing', 'played'));$n$);
+    v_new := replace(v_new, $o$'iAmChallenger', v_match.challenger_id = v_user_id,$o$, $n$'iAmChallenger', v_match.challenger_id = v_user_id,
+    'spectator', v_user_id NOT IN (v_match.challenger_id, v_match.opponent_id),$n$);
+    IF v_new = v_def OR position(''spectator'' IN v_new) = 0 THEN RAISE EXCEPTION 'friendly_get body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+END
+$patch$;
