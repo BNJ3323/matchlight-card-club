@@ -6061,3 +6061,43 @@ $n$  IF EXISTS (SELECT 1 FROM public.friendly_matches WHERE status = 'playing' A
   END IF;
 END
 $patch$;
+
+-- Goals now name the player who made the pass (assistId / assistName): about 4 open-play goals out of 5.
+-- Penalties and free kicks have none. New draw seeds only, so scorers, minutes and scores do not change.
+DO $patch$
+DECLARE
+  v_def text;
+  v_new text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_pos_weight(text, text)'::regprocedure);
+  IF position('''assist''' IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$    ELSE CASE p_pos
+      WHEN 'ST' THEN 10.0$o$, $n$    -- Assists: attacking midfielders and wingers first.
+    WHEN 'assist' THEN CASE p_pos
+      WHEN 'CAM' THEN 8.0 WHEN 'LW' THEN 7.0 WHEN 'RW' THEN 7.0 WHEN 'CM' THEN 6.0 WHEN 'LM' THEN 5.0 WHEN 'RM' THEN 5.0
+      WHEN 'ST' THEN 3.0 WHEN 'LB' THEN 3.0 WHEN 'RB' THEN 3.0 WHEN 'CDM' THEN 2.0 WHEN 'CB' THEN 0.6
+      ELSE 0.01 END
+    ELSE CASE p_pos
+      WHEN 'ST' THEN 10.0$n$);
+    IF v_new = v_def THEN RAISE EXCEPTION 'pos_weight body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+
+  v_def := pg_get_functiondef('public.matchlight_league_events(bigint, jsonb, jsonb)'::regprocedure);
+  IF position('assistName' IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$  v_red record;
+BEGIN$o$, $n$  v_red record;
+  v_assist jsonb;
+BEGIN$n$);
+    v_new := replace(v_new, $o$      v_events := v_events || jsonb_build_array(jsonb_build_object($o$, $n$      v_assist := NULL;
+      IF v_kind = 'open' AND public.matchlight_league_u(p_id || ':' || v_side || ':a' || v_i) < 0.8 THEN
+        v_assist := public.matchlight_pick_card(p_id || ':' || v_side || ':b' || v_i, v_pool, 'assist', ARRAY[v_chosen ->> 'id']);
+      END IF;
+      v_events := v_events || jsonb_build_array(jsonb_build_object($n$);
+    v_new := replace(v_new, $o$        'kind', v_kind));$o$, $n$        'kind', v_kind) || CASE WHEN v_assist IS NULL THEN '{}'::jsonb
+          ELSE jsonb_build_object('assistId', v_assist ->> 'id', 'assistName', v_assist ->> 'name') END);$n$);
+    IF v_new = v_def OR position('assistName' IN v_new) = 0 OR position('v_assist := NULL' IN v_new) = 0 THEN RAISE EXCEPTION 'league_events body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+END
+$patch$;

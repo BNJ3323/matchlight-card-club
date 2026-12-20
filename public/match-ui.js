@@ -9,7 +9,7 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&
 // Goals and incidents in the order they happened.
 export function eventsMarkup(goals, incidents, homeName, awayName) {
   const rows = [
-    ...goals.map((goal) => ({ ...goal, icon: "⚽", text: goal.name })),
+    ...goals.map((goal) => ({ ...goal, icon: "⚽", text: goal.name, assist: goal.assistName })),
     ...incidents.map((incident) => ({
       ...incident,
       icon: incident.type === "injury" ? "🚑" : incident.type === "red" ? "🟥" : "🟨",
@@ -18,7 +18,7 @@ export function eventsMarkup(goals, incidents, homeName, awayName) {
   ].sort((a, b) => a.minute - b.minute);
   if (!rows.length) return "";
   return `<ol class="league-events" aria-label="Faits de match">${rows.map((row) => `
-      <li class="league-event is-${esc(row.side)}${row.type ? ` is-${esc(row.type)}` : ""}"><b>${row.minute}’</b><span>${row.icon} ${esc(row.text)}</span><small>${esc(row.side === "home" ? homeName : awayName)}</small></li>`).join("")}</ol>`;
+      <li class="league-event is-${esc(row.side)}${row.type ? ` is-${esc(row.type)}` : ""}"><b>${row.minute}’</b><span>${row.icon} ${esc(row.text)}${row.assist ? ` <em class="league-assist">passe de ${esc(row.assist)}</em>` : ""}</span><small>${esc(row.side === "home" ? homeName : awayName)}</small></li>`).join("")}</ol>`;
 }
 
 // canPause is only true for the two players of the match; spectators just see the banner.
