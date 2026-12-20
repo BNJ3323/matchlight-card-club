@@ -211,6 +211,7 @@ export function createChanceStage() {
         ctx.fillRect(0, 0, W, H);
       }
       if (progress >= GOAL_LAND - 0.02) label(outcomeLabel, chance.outcome === "goal" ? GOLD : "#fff", Math.round((chance.outcome === "goal" ? 36 : 24) * pulse));
+      if (chance.outcome === "goal" && chance.assist && progress >= GOAL_LAND) text(ctx, `Passe décisive : ${chance.assist}`, W / 2, H - 40, 17, "#9fefff");
       text(ctx, team, W / 2, H - 14, 17);
     } else {
       text(ctx, team, W / 2, H - 14, 17);

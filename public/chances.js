@@ -132,7 +132,7 @@ export function goalChance(seed, event, tactics) {
       ? tacticalStyle(roll, wideShare(tactics[event.side], tactics[event.side === "home" ? "away" : "home"]), false)
       : OPEN_PLAY_STYLES[Math.floor(roll * OPEN_PLAY_STYLES.length)];
   } else style = roll < 0.08 ? "penalty" : undefined;
-  return { ...makeChance(rand, event.minute, event.side, "goal", "goal", style), name: event.name };
+  return { ...makeChance(rand, event.minute, event.side, "goal", "goal", style), name: event.name, assist: event.assistName };
 }
 
 function incidentAction(seed, incident) {

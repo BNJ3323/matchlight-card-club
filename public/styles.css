@@ -1909,3 +1909,4 @@ img, svg, canvas, video { max-width: 100%; }
 .league-player { all: unset; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .league-player:hover { text-decoration: underline; text-underline-offset: 3px; }
 .league-player:focus-visible { outline: 2px solid #ffc94d; outline-offset: 2px; }
+.league-assist { font-style: normal; font-size: .85em; opacity: .75; }
