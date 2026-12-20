@@ -6157,3 +6157,131 @@ BEGIN
   END IF;
 END
 $patch$;
+
+-- Classement mis en cache : le score de tous les comptes est recalculé au plus une fois par minute
+-- (un seul appelant à la fois, les autres lisent le cache). Mon propre score est toujours calculé en direct.
+-- Avant, chaque appel relisait toute la collection (la requête la plus coûteuse de la base).
+CREATE TABLE IF NOT EXISTS public.ranking_cache (
+  account_id uuid PRIMARY KEY REFERENCES public.accounts(id) ON DELETE CASCADE,
+  score integer NOT NULL,
+  best_rating integer NOT NULL,
+  cards integer NOT NULL,
+  refreshed_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.ranking_cache ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.ranking_cache FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_ranking_scores(p_accounts uuid[] DEFAULT NULL)
+RETURNS TABLE (account_id uuid, score integer, best_rating integer, cards integer)
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+  WITH scope AS (
+    SELECT a.id FROM public.accounts AS a WHERE p_accounts IS NULL OR a.id = ANY (p_accounts)
+  ), best AS (
+    SELECT s.id AS account_id, c.player_id, max(c.rating) AS rating
+    FROM scope AS s
+    JOIN public.collection_cards AS cc ON cc.account_id = s.id
+    JOIN public.cards AS c ON c.id = cc.card_id
+    GROUP BY s.id, c.player_id
+  ), ranked AS (
+    SELECT b.account_id, b.rating, row_number() OVER (PARTITION BY b.account_id ORDER BY b.rating DESC, b.player_id) AS n
+    FROM best AS b
+  )
+  SELECT s.id,
+    coalesce(sum(r.rating) FILTER (WHERE r.n <= 18), 0)::integer,
+    coalesce(max(r.rating), 0)::integer,
+    (SELECT count(*) FROM public.collection_cards AS x WHERE x.account_id = s.id)::integer
+  FROM scope AS s
+  LEFT JOIN ranked AS r ON r.account_id = s.id
+  GROUP BY s.id;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_ranking_refresh()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.ranking_cache WHERE refreshed_at > now() - interval '60 seconds') THEN
+    RETURN;
+  END IF;
+  IF NOT pg_try_advisory_xact_lock(hashtextextended('ranking_cache', 11)) THEN
+    RETURN;
+  END IF;
+  DELETE FROM public.ranking_cache;
+  INSERT INTO public.ranking_cache (account_id, score, best_rating, cards)
+  SELECT s.account_id, s.score, s.best_rating, s.cards FROM public.matchlight_ranking_scores(NULL) AS s;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_ranking_scores(uuid[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_ranking_refresh() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_ranking(p_scope text DEFAULT 'all'::text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public', 'auth'
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_rows jsonb;
+  v_me jsonb;
+  v_stats jsonb;
+BEGIN
+  IF p_scope NOT IN ('all', 'friends') THEN
+    RAISE EXCEPTION 'Classement inconnu.' USING ERRCODE = '22023';
+  END IF;
+  PERFORM public.matchlight_ranking_refresh();
+
+  WITH mine AS (
+    SELECT * FROM public.matchlight_ranking_scores(ARRAY[v_user_id])
+  ), scope AS (
+    SELECT a.id, a.name, a.last_seen_at,
+      CASE WHEN a.id = v_user_id THEN (SELECT m.score FROM mine AS m) ELSE coalesce(k.score, 0) END AS score,
+      CASE WHEN a.id = v_user_id THEN (SELECT m.best_rating FROM mine AS m) ELSE coalesce(k.best_rating, 0) END AS best_rating,
+      CASE WHEN a.id = v_user_id THEN (SELECT m.cards FROM mine AS m) ELSE coalesce(k.cards, 0) END AS cards
+    FROM public.accounts AS a
+    LEFT JOIN public.ranking_cache AS k ON k.account_id = a.id
+    WHERE (p_scope = 'all' AND (a.id = v_user_id OR (a.name_confirmed AND coalesce(k.cards, 0) > 0)))
+       OR (p_scope = 'friends' AND (a.id = v_user_id OR EXISTS (
+         SELECT 1 FROM public.friendships AS f
+         WHERE f.status = 'accepted' AND v_user_id IN (f.requester_id, f.addressee_id) AND a.id IN (f.requester_id, f.addressee_id))))
+  ), placed AS (
+    SELECT t.*, rank() OVER (ORDER BY t.score DESC, t.cards DESC) AS place
+    FROM scope AS t
+  )
+  SELECT
+    coalesce(jsonb_agg(jsonb_build_object(
+      'rank', p.place, 'name', p.name, 'score', p.score, 'cards', p.cards, 'best', p.best_rating,
+      'isMe', p.id = v_user_id,
+      'online', coalesce(p.last_seen_at > now() - interval '2 minutes', false)
+    ) ORDER BY p.place, lower(p.name)) FILTER (WHERE p.place <= 20 OR p.id = v_user_id), '[]'::jsonb),
+    (SELECT jsonb_build_object('rank', q.place, 'of', (SELECT count(*) FROM placed), 'score', q.score)
+     FROM placed AS q WHERE q.id = v_user_id)
+  INTO v_rows, v_me
+  FROM placed AS p;
+
+  SELECT jsonb_build_object(
+    'cards', (SELECT count(*) FROM public.collection_cards WHERE account_id = v_user_id),
+    'unique', (SELECT count(DISTINCT card_id) FROM public.collection_cards WHERE account_id = v_user_id),
+    'catalogue', (SELECT count(*) FROM public.cards),
+    'players', (SELECT count(DISTINCT c.player_id) FROM public.collection_cards AS cc JOIN public.cards AS c ON c.id = cc.card_id WHERE cc.account_id = v_user_id),
+    'byRarity', coalesce((
+      SELECT jsonb_object_agg(x.rarity, x.n) FROM (
+        SELECT c.rarity, count(*) AS n FROM public.collection_cards AS cc JOIN public.cards AS c ON c.id = cc.card_id
+        WHERE cc.account_id = v_user_id GROUP BY c.rarity) AS x), '{}'::jsonb),
+    'bestCard', (
+      SELECT jsonb_build_object('name', p.name, 'rating', c.rating, 'rarity', c.rarity, 'club', cl.name)
+      FROM public.collection_cards AS cc JOIN public.cards AS c ON c.id = cc.card_id
+      JOIN public.players AS p ON p.id = c.player_id JOIN public.clubs AS cl ON cl.id = c.club_id
+      WHERE cc.account_id = v_user_id ORDER BY c.rating DESC, p.name LIMIT 1)
+  ) INTO v_stats;
+
+  RETURN jsonb_build_object('scope', p_scope, 'rows', v_rows, 'me', v_me, 'stats', v_stats);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_ranking(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_ranking(text) TO authenticated;
