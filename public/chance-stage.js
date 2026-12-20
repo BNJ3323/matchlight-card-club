@@ -197,12 +197,10 @@ export function createChanceStage() {
     }
     const outcomeLabel = OUTCOME_LABELS[chance.outcome];
     if (chance.kind === "defense") {
-      if (progress < 0.55) label("ACTION DÉFENSIVE", "#7ee0ff", 22);
-      else label(outcomeLabel, "#7ee0ff", 24);
+      // No title while the action builds up ("ACTION DÉFENSIVE" would say that no goal is coming).
+      if (progress >= 0.55) label(outcomeLabel, "#7ee0ff", 24);
       text(ctx, team, W / 2, H - 14, 17);
     } else if (!view.striking) {
-      const head = { penalty: "PENALTY", freekick: "COUP FRANC", corner: "CORNER", counter: "CONTRE-ATTAQUE", cross: "CENTRE", long: "FRAPPE DE LOIN" }[chance.style] || "GROSSE OCCASION";
-      label(head, GOLD, 22);
       text(ctx, team, W / 2, H - 14, 17);
     } else if (progress >= GOAL_LAND || chance.outcome === "saved") {
       const pulse = 1 + Math.sin((progress - GOAL_LAND) * 40) * 0.04;
