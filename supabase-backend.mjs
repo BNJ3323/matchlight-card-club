@@ -370,7 +370,7 @@ export function createSupabaseApiHandler({
           p_sort: sort,
           p_limit: limit,
           p_offset: offset,
-          p_nation: String(params.get("nation") ?? "").slice(0, 60),
+          p_nation: String(params.get("nation") ?? "").slice(0, 400),
           p_league: String(params.get("league") ?? "").slice(0, 60),
           p_club: String(params.get("club") ?? "").slice(0, 80),
           p_min_price: priceParam(params.get("minPrice")),

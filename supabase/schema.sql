@@ -6445,3 +6445,16 @@ AS $function$
 $function$;
 REVOKE ALL ON FUNCTION public.matchlight_market_filters() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_market_filters() TO authenticated;
+
+-- The country filter of the market receives several spellings of one country at once
+-- ("France|FRA"), because the catalogue mixes names and codes.
+DO $patch$
+DECLARE
+  v_def text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_market_browse(text,text,text,text,integer,integer,text,text,text,integer,integer)'::regprocedure);
+  v_def := replace(v_def, 'p.nationality = p_nation', 'p.nationality = ANY (string_to_array(p_nation, ''|''))');
+  IF position('string_to_array(p_nation' in v_def) = 0 THEN RAISE EXCEPTION 'nation patch anchor not found'; END IF;
+  EXECUTE v_def;
+END
+$patch$;
