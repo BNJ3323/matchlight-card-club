@@ -195,7 +195,10 @@ export function createChanceStage() {
       halo(ctx, attacker, time, GOLD);
       text(ctx, shooterName, px(attacker.x), py(attacker.y) + 32, 15);
     }
-    const outcomeLabel = OUTCOME_LABELS[chance.outcome];
+    // Only penalties and free kicks are named; a goal from open play is just "BUT".
+    const outcomeLabel = chance.outcome === "goal" && chance.goalKind === "penalty" ? "BUT SUR PENALTY"
+      : chance.outcome === "goal" && chance.goalKind === "freekick" ? "BUT SUR COUP FRANC"
+      : OUTCOME_LABELS[chance.outcome];
     if (chance.kind === "defense") {
       // No title while the action builds up ("ACTION DÉFENSIVE" would say that no goal is coming).
       if (progress >= 0.55) label(outcomeLabel, "#7ee0ff", 24);
