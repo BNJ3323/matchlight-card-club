@@ -349,6 +349,12 @@ export function createSupabaseApiHandler({
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   }
 
+  // A price bound of the search menu: a whole number of credits, or nothing.
+  const priceParam = (value) => {
+    const number = Number.parseInt(value, 10);
+    return Number.isFinite(number) && number >= 0 && number <= 10000000 ? number : null;
+  };
+
   // Marketplace: every rule (escrow, 2 -> 1 copies, credits) lives in the database functions.
   async function handleMarket(request, response, url, accessToken) {
     const params = url.searchParams;
@@ -363,9 +369,17 @@ export function createSupabaseApiHandler({
           p_rarity: ["COMMON", "RARE", "ELITE", "ICONIC"].includes(params.get("rarity")) ? params.get("rarity") : "",
           p_sort: sort,
           p_limit: limit,
-          p_offset: offset
+          p_offset: offset,
+          p_nation: String(params.get("nation") ?? "").slice(0, 60),
+          p_league: String(params.get("league") ?? "").slice(0, 60),
+          p_club: String(params.get("club") ?? "").slice(0, 80),
+          p_min_price: priceParam(params.get("minPrice")),
+          p_max_price: priceParam(params.get("maxPrice"))
         }, { accessToken });
       return sendJson(response, 200, result);
+    }
+    if (request.method === "GET" && url.pathname === "/api/market/filters") {
+      return sendJson(response, 200, await rpc("matchlight_market_filters", {}, { accessToken }));
     }
     if (request.method === "GET" && url.pathname === "/api/market/mine") {
       return sendJson(response, 200, await rpc("matchlight_market_mine", {}, { accessToken }));
