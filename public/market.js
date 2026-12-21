@@ -1,6 +1,7 @@
 import { setVisibleInterval } from "/ticker.js";
 import { kitMarkup } from "./kit.js";
 import { positionLabel, fillPositionSelect } from "./positions.js";
+import { flagCode } from "./flags.js";
 // "Marché" tab: buy cards from other players with game credits, and manage my own listings.
 // The database enforces every rule (escrow of the sold copy, credits, one buyer per listing).
 const PAGE = 20;
@@ -35,9 +36,31 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
   // offers choices that have results. The club list follows the league and stays shut until one is picked.
   let menu = { nations: [], leagues: [], clubs: [] };
   function setOptions(select, values, keep) {
+    const entries = values.map((value) => (typeof value === "string" ? { value, label: value } : value));
     const first = select.querySelector("option").outerHTML;
-    select.innerHTML = first + values.map((value) => `<option value="${esc(value)}">${esc(value)}</option>`).join("");
-    select.value = values.includes(keep) ? keep : "";
+    select.innerHTML = first + entries.map((entry) => `<option value="${esc(entry.value)}">${esc(entry.label)}</option>`).join("");
+    select.value = entries.some((entry) => entry.value === keep) ? keep : "";
+  }
+  const BRITISH = { "gb-eng": "Angleterre", "gb-sct": "Écosse", "gb-wls": "Pays de Galles", "gb-nir": "Irlande du Nord" };
+  let regionNames = null;
+  try { regionNames = new Intl.DisplayNames(["fr"], { type: "region" }); } catch { /* old browser: raw names */ }
+  // The catalogue spells one country several ways ("France", "FRA"): they become a single choice.
+  function nationEntries(nations) {
+    const groups = new Map();
+    for (const nation of nations) {
+      const code = flagCode(nation);
+      const key = code || `raw:${nation}`;
+      if (!groups.has(key)) groups.set(key, { code, raw: [] });
+      groups.get(key).raw.push(nation);
+    }
+    return [...groups.values()].map(({ code, raw }) => {
+      let label = BRITISH[code];
+      if (!label && code && !code.includes("-")) {
+        try { label = regionNames?.of(code.toUpperCase()); } catch { /* unknown region */ }
+      }
+      if (!label || label === code.toUpperCase()) label = raw.find((name) => name.length > 3) || raw[0];
+      return { value: raw.join("|"), label };
+    }).sort((a, b) => a.label.localeCompare(b.label, "fr"));
   }
   function fillClubs() {
     const league = form.elements.league.value;
@@ -48,7 +71,7 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
   async function loadMenu() {
     try {
       menu = await requestJson("/api/market/filters");
-      setOptions(form.elements.nation, menu.nations, form.elements.nation.value);
+      setOptions(form.elements.nation, nationEntries(menu.nations), form.elements.nation.value);
       setOptions(form.elements.league, menu.leagues, form.elements.league.value);
       fillClubs();
     } catch {
