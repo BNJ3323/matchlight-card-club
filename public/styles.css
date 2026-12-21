@@ -974,7 +974,7 @@ button.league-fixture:hover { border-color: var(--line-strong); }
 .market-tile select { appearance: none; -webkit-appearance: none; font-weight: 700; cursor: pointer; padding-right: 22px; text-overflow: ellipsis; }
 .market-tile::after { content: "▼"; position: absolute; right: 14px; font-size: 12px; pointer-events: none; }
 .market-tile:has(select:disabled) { opacity: .4; }
-.market-tile select option { color: #07101f; }
+.market-tile select option { background: #101826; color: #fff; }
 .market-icon { width: 24px; text-align: center; flex: none; }
 .market-price-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
 .market-price-range legend { grid-column: 1 / -1; padding: 0; margin-bottom: 6px; font-weight: 700; }
