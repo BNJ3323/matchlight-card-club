@@ -18,6 +18,7 @@ async function start() {
     if (url.endsWith("/auth/v1/token?grant_type=password")) return json({ access_token: "access-test-token", refresh_token: "refresh-test-token", expires_in: 3600, user });
     if (url.endsWith("/auth/v1/user")) return json(user);
     if (url.endsWith("/rpc/matchlight_market_browse")) return json({ total: 1, items: [{ listingId: LISTING, price: 300, card: { id: "pl-a", name: "A" } }] });
+    if (url.endsWith("/rpc/matchlight_market_filters")) return json({ nations: [], leagues: [], clubs: [] });
     if (url.endsWith("/rpc/matchlight_market_list")) return json({ listingId: LISTING, copiesLeft: 1 });
     if (url.endsWith("/rpc/matchlight_market_buy")) return json({ listingId: LISTING, price: 300, credits: 4700, card: { id: "pl-a", name: "A" } });
     if (url.endsWith("/rpc/matchlight_market_cancel")) return json({ listingId: LISTING });
@@ -44,7 +45,19 @@ test("the market is advertised and can be browsed with sanitised filters", async
   const result = await (await fetch(`${baseUrl}/api/market?q=mbappe&position=XX&rarity=ICONIC&sort=drop&limit=999&offset=-4`, { headers })).json();
   assert.equal(result.total, 1);
   const call = calls.find((entry) => entry.url.endsWith("/rpc/matchlight_market_browse")).body;
-  assert.deepEqual(call, { p_search: "mbappe", p_position: "", p_rarity: "ICONIC", p_sort: "recent", p_limit: 50, p_offset: 0 });
+  assert.deepEqual(call, {
+    p_search: "mbappe", p_position: "", p_rarity: "ICONIC", p_sort: "recent", p_limit: 50, p_offset: 0,
+    p_nation: "", p_league: "", p_club: "", p_min_price: null, p_max_price: null
+  });
+});
+
+test("the search menu filters by country, league, club and price, and ignores bad prices", async () => {
+  const { baseUrl, headers, calls } = await start();
+  await fetch(`${baseUrl}/api/market?nation=France&league=Ligue%201&club=AS%20Monaco%20FC&minPrice=200&maxPrice=abc`, { headers });
+  const call = calls.find((entry) => entry.url.endsWith("/rpc/matchlight_market_browse")).body;
+  assert.deepEqual([call.p_nation, call.p_league, call.p_club, call.p_min_price, call.p_max_price], ["France", "Ligue 1", "AS Monaco FC", 200, null]);
+  assert.equal((await fetch(`${baseUrl}/api/market/filters`, { headers })).status, 200);
+  assert.ok(calls.some((entry) => entry.url.endsWith("/rpc/matchlight_market_filters")));
 });
 
 test("listing, buying and withdrawing go through the database functions", async () => {

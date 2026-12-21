@@ -31,10 +31,35 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
 
   const fmt = (n) => Number(n).toLocaleString("fr-FR");
 
+  // Countries, leagues and clubs of the cards on sale: filled when the market opens, so the menu only
+  // offers choices that have results. The club list follows the league and stays shut until one is picked.
+  let menu = { nations: [], leagues: [], clubs: [] };
+  function setOptions(select, values, keep) {
+    const first = select.querySelector("option").outerHTML;
+    select.innerHTML = first + values.map((value) => `<option value="${esc(value)}">${esc(value)}</option>`).join("");
+    select.value = values.includes(keep) ? keep : "";
+  }
+  function fillClubs() {
+    const league = form.elements.league.value;
+    const clubs = league ? menu.clubs.filter((club) => club.league === league).map((club) => club.name) : [];
+    setOptions(form.elements.club, clubs, form.elements.club.value);
+    form.elements.club.disabled = !league;
+  }
+  async function loadMenu() {
+    try {
+      menu = await requestJson("/api/market/filters");
+      setOptions(form.elements.nation, menu.nations, form.elements.nation.value);
+      setOptions(form.elements.league, menu.leagues, form.elements.league.value);
+      fillClubs();
+    } catch {
+      // The menu keeps its last choices; the search itself still works.
+    }
+  }
+
   function buildQuery(offset) {
     const params = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
     const data = new FormData(form);
-    for (const key of ["q", "position", "rarity", "sort"]) {
+    for (const key of ["q", "position", "rarity", "sort", "nation", "league", "club", "minPrice", "maxPrice"]) {
       const value = String(data.get(key) ?? "").trim();
       if (value) params.set(key, value);
     }
@@ -221,14 +246,24 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
     else if (button === more) loadBuy(false);
     else if (button.dataset.buy || button.dataset.cancel) act(button);
   });
-  form.addEventListener("input", () => {
+  form.addEventListener("input", (event) => {
+    if (event.target === form.elements.league) form.elements.club.value = "";
+    if (event.target === form.elements.league) fillClubs();
     clearTimeout(timer);
     timer = setTimeout(() => loadBuy(true), 250);
   });
-  form.addEventListener("submit", (event) => event.preventDefault());
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    clearTimeout(timer);
+    loadBuy(true);
+  });
+  form.addEventListener("reset", () => {
+    // The browser empties the fields right after this event.
+    setTimeout(() => { fillClubs(); loadBuy(true); }, 0);
+  });
 
   return {
-    show() { setTab(tab); startLive(); },
+    show() { setTab(tab); startLive(); loadMenu(); },
     hide: stopLive,
     // Called once the market is enabled: watches for sales of my own listings in the background.
     watchSales() {

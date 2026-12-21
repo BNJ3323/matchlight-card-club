@@ -392,18 +392,38 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
             </div>
             <div id="marketBuyPanel">
               <form class="market-filters" id="marketFilters" role="search">
-                <input name="q" type="search" placeholder="Joueur, club ou saison" autocomplete="off" aria-label="Rechercher une annonce">
-                <select name="position" aria-label="Poste">
-                  <option value="">Tous les postes</option>
-                </select>
-                <select name="rarity" aria-label="Rareté">
-                  <option value="">Toutes les raretés</option><option value="ICONIC">Iconique</option><option value="ELITE">Élite</option>
-                  <option value="RARE">Rare</option><option value="COMMON">Commune</option>
-                </select>
-                <select name="sort" aria-label="Tri">
-                  <option value="recent">Plus récentes</option><option value="price-asc">Prix croissant</option>
-                  <option value="price-desc">Prix décroissant</option><option value="rating-desc">Meilleure note</option>
-                </select>
+                <label class="market-search"><span class="market-icon" aria-hidden="true">🔍</span>
+                  <input name="q" type="search" placeholder="Nom du joueur, club ou saison" autocomplete="off" aria-label="Rechercher une annonce">
+                </label>
+                <div class="market-tiles">
+                  <label class="market-tile"><span class="market-icon" aria-hidden="true">💎</span>
+                    <select name="rarity" aria-label="Rareté">
+                      <option value="">Rareté</option><option value="ICONIC">Icône</option><option value="ELITE">Projecteur</option>
+                      <option value="RARE">Rare</option><option value="COMMON">Fondation</option>
+                    </select></label>
+                  <label class="market-tile"><span class="market-icon" aria-hidden="true">🧍</span>
+                    <select name="position" aria-label="Poste"><option value="">Poste</option></select></label>
+                  <label class="market-tile"><span class="market-icon" aria-hidden="true">🚩</span>
+                    <select name="nation" aria-label="Pays"><option value="">Pays</option></select></label>
+                  <label class="market-tile"><span class="market-icon" aria-hidden="true">🏆</span>
+                    <select name="league" aria-label="Championnat"><option value="">Championnat</option></select></label>
+                  <label class="market-tile"><span class="market-icon" aria-hidden="true">🛡️</span>
+                    <select name="club" aria-label="Club" disabled><option value="">Club</option></select></label>
+                  <label class="market-tile"><span class="market-icon" aria-hidden="true">↕️</span>
+                    <select name="sort" aria-label="Tri">
+                      <option value="recent">Plus récentes</option><option value="price-asc">Prix croissant</option>
+                      <option value="price-desc">Prix décroissant</option><option value="rating-desc">Meilleure note</option>
+                    </select></label>
+                </div>
+                <fieldset class="market-price-range">
+                  <legend>Prix (crédits)</legend>
+                  <label>Min<input name="minPrice" type="number" min="0" max="10000000" step="1" inputmode="numeric" placeholder="0"></label>
+                  <label>Max<input name="maxPrice" type="number" min="0" max="10000000" step="1" inputmode="numeric" placeholder="Illimité"></label>
+                </fieldset>
+                <div class="market-filter-actions">
+                  <button type="reset" class="secondary-button">Réinitialiser</button>
+                  <button type="submit" class="primary-button">Rechercher</button>
+                </div>
               </form>
               <p class="market-count" id="marketCount" role="status"></p>
               <ul class="market-list" id="marketList"></ul>

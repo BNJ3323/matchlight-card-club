@@ -6324,3 +6324,124 @@ BEGIN
   FROM paid WHERE w.account_id = paid.player_id AND paid.reward > 0;
 END;
 $function$;
+
+-- Market restock ---------------------------------------------------------------------
+-- Every day the game itself puts a few Rare and Projecteur cards on sale, 5 to 10 copies of each, at a
+-- fixed price. These listings have no seller (seller_id NULL, shown as "Marché"): no account exists for
+-- them, so they never show up in the ranking, the friends or the leagues. The credits of a sale
+-- are simply not paid to anybody. Yesterday's unsold system listings are withdrawn first.
+ALTER TABLE public.market_listings ALTER COLUMN seller_id DROP NOT NULL;
+
+DO $patch$
+DECLARE
+  v_def text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_market_buy(uuid)'::regprocedure);
+  v_def := replace(v_def,
+$a$  UPDATE public.wallets SET credits = credits + v_listing.price WHERE account_id = v_listing.seller_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Le vendeur n''a pas de portefeuille.' USING ERRCODE = 'P0001'; END IF;$a$,
+$b$  IF v_listing.seller_id IS NOT NULL THEN
+    UPDATE public.wallets SET credits = credits + v_listing.price WHERE account_id = v_listing.seller_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Le vendeur n''a pas de portefeuille.' USING ERRCODE = 'P0001';
+    END IF;
+  END IF;$b$);
+  IF position('seller_id IS NOT NULL' in v_def) = 0 THEN RAISE EXCEPTION 'buy patch anchor not found'; END IF;
+  EXECUTE v_def;
+
+  v_def := pg_get_functiondef('public.matchlight_market_browse(text,text,text,text,integer,integer)'::regprocedure);
+  v_def := replace(v_def, 'JOIN public.accounts AS a ON a.id = ml.seller_id', 'LEFT JOIN public.accounts AS a ON a.id = ml.seller_id');
+  v_def := replace(v_def, 'a.name AS seller_name', 'coalesce(a.name, ''Marché'') AS seller_name');
+  v_def := replace(v_def, '''isMine'', page.seller_id = auth.uid()', '''isMine'', coalesce(page.seller_id = auth.uid(), false)');
+  IF position('LEFT JOIN public.accounts' in v_def) = 0 OR position('coalesce(page.seller_id' in v_def) = 0 OR position('''Marché''' in v_def) = 0 THEN
+    RAISE EXCEPTION 'browse patch anchor not found';
+  END IF;
+  EXECUTE v_def;
+END
+$patch$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_market_restock()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_card record;
+  v_added integer := 0;
+  v_copies integer;
+BEGIN
+  DELETE FROM public.market_listings WHERE seller_id IS NULL AND status = 'active';
+  FOR v_card IN
+    (SELECT id, rarity, rating FROM public.cards WHERE rarity = 'RARE' ORDER BY random() LIMIT 2)
+    UNION ALL
+    (SELECT id, rarity, rating FROM public.cards WHERE rarity = 'ELITE' ORDER BY random() LIMIT 2)
+  LOOP
+    v_copies := 5 + floor(random() * 6)::integer;
+    INSERT INTO public.market_listings (seller_id, card_id, price)
+    SELECT NULL, v_card.id,
+      CASE v_card.rarity
+        WHEN 'RARE' THEN 250 + (v_card.rating - 76) * 50
+        ELSE 800 + (v_card.rating - 86) * 190
+      END
+    FROM generate_series(1, v_copies);
+    v_added := v_added + v_copies;
+  END LOOP;
+  RETURN v_added;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_market_restock() FROM PUBLIC, anon, authenticated;
+
+-- 06:00 in Paris (05:00 UTC in winter).
+SELECT cron.unschedule('matchlight-market-restock') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'matchlight-market-restock');
+SELECT cron.schedule('matchlight-market-restock', '0 5 * * *', $cron$SELECT public.matchlight_market_restock()$cron$);
+
+-- Market search menu: more filters (country, league, club, price range) and the lists that feed them.
+DO $patch$
+DECLARE
+  v_def text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_market_browse(text,text,text,text,integer,integer)'::regprocedure);
+  v_def := replace(v_def, 'p_offset integer DEFAULT 0)',
+    'p_offset integer DEFAULT 0, p_nation text DEFAULT NULL::text, p_league text DEFAULT NULL::text, p_club text DEFAULT NULL::text, p_min_price integer DEFAULT NULL::integer, p_max_price integer DEFAULT NULL::integer)');
+  v_def := replace(v_def, $a$AND (coalesce(p_rarity, '') = '' OR c.rarity = p_rarity)$a$,
+    $b$AND (coalesce(p_rarity, '') = '' OR c.rarity = p_rarity)
+      AND (coalesce(p_nation, '') = '' OR p.nationality = p_nation)
+      AND (coalesce(p_league, '') = '' OR cl.league = p_league)
+      AND (coalesce(p_club, '') = '' OR cl.name = p_club)
+      AND (p_min_price IS NULL OR ml.price >= p_min_price)
+      AND (p_max_price IS NULL OR ml.price <= p_max_price)$b$);
+  IF position('p_max_price' in v_def) = 0 OR position('p_nation' in v_def) < 200 OR position('cl.league = p_league' in v_def) = 0 THEN
+    RAISE EXCEPTION 'browse filter patch anchor not found';
+  END IF;
+  EXECUTE v_def;
+END
+$patch$;
+DROP FUNCTION IF EXISTS public.matchlight_market_browse(text, text, text, text, integer, integer);
+REVOKE ALL ON FUNCTION public.matchlight_market_browse(text, text, text, text, integer, integer, text, text, text, integer, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_market_browse(text, text, text, text, integer, integer, text, text, text, integer, integer) TO authenticated;
+
+-- What can be picked in the menu: only countries, leagues and clubs that have an active listing.
+CREATE OR REPLACE FUNCTION public.matchlight_market_filters()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+  WITH active AS (
+    SELECT DISTINCT p.nationality, cl.league, cl.name AS club
+    FROM public.market_listings AS ml
+    JOIN public.cards AS c ON c.id = ml.card_id
+    JOIN public.players AS p ON p.id = c.player_id
+    JOIN public.clubs AS cl ON cl.id = c.club_id
+    WHERE auth.uid() IS NOT NULL AND ml.status = 'active'
+  )
+  SELECT jsonb_build_object(
+    'nations', coalesce((SELECT jsonb_agg(n ORDER BY n) FROM (SELECT DISTINCT nationality AS n FROM active WHERE nationality IS NOT NULL) AS x), '[]'::jsonb),
+    'leagues', coalesce((SELECT jsonb_agg(l ORDER BY l) FROM (SELECT DISTINCT league AS l FROM active WHERE league IS NOT NULL) AS x), '[]'::jsonb),
+    'clubs', coalesce((SELECT jsonb_agg(jsonb_build_object('name', club, 'league', league) ORDER BY club) FROM (SELECT DISTINCT club, league FROM active) AS x), '[]'::jsonb)
+  );
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_market_filters() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_market_filters() TO authenticated;
