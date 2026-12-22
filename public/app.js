@@ -521,7 +521,9 @@ function showPlayerDetail(card) {
   detailOriginView = activeView;
   const returnLabel = detailOriginView === "catalogue"
     ? "au catalogue"
-    : detailOriginView === "pack" ? "au plateau" : "à la collection";
+    : detailOriginView === "pack" ? "au plateau"
+    : detailOriginView === "team" ? "à l’équipe"
+    : detailOriginView === "market" ? "au marché" : "à la collection";
   elements.detailBackButton.innerHTML = `<span aria-hidden="true">←</span> Retour ${returnLabel}`;
   showView("detail");
   elements.detailBackButton.focus();
@@ -783,8 +785,14 @@ new IntersectionObserver((entries) => {
 }, { rootMargin: "600px 0px" }).observe(elements.catalogueMoreButton);
 elements.detailBackButton.addEventListener("click", () => showView(detailOriginView));
 document.body.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-card-detail]");
-  if (!button) return;
+  let button = event.target.closest("[data-card-detail]");
+  if (!button) {
+    // Clicking the card itself (collection, catalogue) opens its sheet, like the "Fiche" button.
+    const card = event.target.closest("#collectionGrid .player-card, #catalogueList .catalogue-row");
+    if (!card || event.target.closest("button, a, input, select")) return;
+    button = card.querySelector("[data-card-detail]");
+    if (!button) return;
+  }
   const sourceCards = button.dataset.cardOrigin === "catalogue" ? catalogCards : collectionCards;
   const card = sourceCards.find((entry) => entry.id === button.dataset.cardDetail)
     || catalogCards.find((entry) => entry.id === button.dataset.cardDetail);
@@ -799,7 +807,12 @@ const teamView = createTeamView({
   setToast,
   getCards: () => collectionCards,
   escapeHtml,
-  isTeamsEnabled: () => teamsEnabled
+  isTeamsEnabled: () => teamsEnabled,
+  onOpenCard: (cardId) => {
+    const card = collectionCards.find((entry) => entry.id === cardId);
+    if (card) showPlayerDetail(card);
+    else setToast("Fiche introuvable. Recharge ta collection pour réessayer.", true);
+  }
 });
 
 const packRitual = createPackRitual({
@@ -867,7 +880,8 @@ const marketView = createMarketView({
   setToast,
   escapeHtml,
   getCredits: () => clubState.credits,
-  onTrade: () => refreshClub({ includeCatalog: false })
+  onTrade: () => refreshClub({ includeCatalog: false }),
+  onOpenCard: (card) => showPlayerDetail(card)
 });
 
 const discordGate = createDiscordGate({ requestJson });

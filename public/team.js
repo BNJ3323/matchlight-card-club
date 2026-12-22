@@ -205,7 +205,7 @@ export const ROLE_KEYS = ["captain", "freeKick", "penalty"];
 export const ROLE_LABELS = { captain: "Capitaine", freeKick: "Tireur de coup franc", penalty: "Tireur de penalty" };
 const ROLE_BADGES = { captain: ["C", "Capitaine"], freeKick: ["CF", "Tireur de coup franc"], penalty: ["P", "Tireur de penalty"] };
 
-export function createTeamView({ requestJson, setToast, getCards, escapeHtml, isTeamsEnabled = () => false }) {
+export function createTeamView({ requestJson, setToast, getCards, escapeHtml, isTeamsEnabled = () => false, onOpenCard = () => {} }) {
   const root = document.querySelector("#teamView");
   const formationSelect = root.querySelector("#teamFormation");
   const pitch = root.querySelector("#teamPitch");
@@ -476,10 +476,15 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   document.body.append(hoverCard);
   let hoverTimer = null;
   let hoverSlot = null;
+  let hoverCardId = null;
+  let leaveTimer = null;
 
   function hideHoverCard() {
     clearTimeout(hoverTimer);
+    clearTimeout(leaveTimer);
     hoverTimer = null;
+    leaveTimer = null;
+    hoverCardId = null;
     hoverSlot = null;
     hoverCard.hidden = true;
   }
@@ -495,14 +500,17 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
       <h4>${escapeHtml(card.name)} <b>${card.rating}</b></h4>
       <p class="team-hovercard-meta">${escapeHtml(card.club)} · ${escapeHtml(card.league)} · ${escapeHtml(card.nationality)}</p>
       ${played.length > 1 ? `<p class="team-hovercard-played"><span>Postes joués</span>${played.map((code, index) => `<i class="${index === 0 ? "is-main" : ""}" title="${escapeHtml(positionName(code))}">${escapeHtml(positionLabel(code))}</i>`).join("")}</p>` : ""}
-      <dl class="team-hovercard-stats">${stats}</dl>`;
+      <dl class="team-hovercard-stats">${stats}</dl>
+      <button type="button" class="team-hovercard-sheet" data-hover-sheet>Voir Fiche <span aria-hidden="true">↗</span></button>`;
+    hoverCardId = card.id;
     hoverCard.hidden = false;
     // Next to the card, flipped to the other side when it would leave the window.
     const rect = slot.getBoundingClientRect();
     const box = hoverCard.getBoundingClientRect();
     const margin = 10;
-    let left = rect.right + margin;
-    if (left + box.width > window.innerWidth - margin) left = rect.left - margin - box.width;
+    const gap = 2; // almost touching the slot, so the mouse can reach the button
+    let left = rect.right + gap;
+    if (left + box.width > window.innerWidth - margin) left = rect.left - gap - box.width;
     left = Math.max(margin, Math.min(left, window.innerWidth - box.width - margin));
     const top = Math.max(margin, Math.min(rect.top + rect.height / 2 - box.height / 2, window.innerHeight - box.height - margin));
     hoverCard.style.left = `${left}px`;
@@ -513,6 +521,7 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   root.addEventListener("pointerover", (event) => {
     if (event.pointerType !== "mouse") return;
     const slot = event.target.closest(".team-slot");
+    if (slot && slot === hoverSlot) clearTimeout(leaveTimer);
     if (!slot || slot === hoverSlot || dialog.open) return;
     hideHoverCard();
     if (slot.classList.contains("is-empty")) return;
@@ -520,7 +529,22 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
   });
   root.addEventListener("pointerout", (event) => {
     const slot = event.target.closest(".team-slot");
-    if (slot && !slot.contains(event.relatedTarget)) hideHoverCard();
+    if (!slot || slot.contains(event.relatedTarget) || hoverCard.contains(event.relatedTarget)) return;
+    // A short grace period lets the mouse travel to the "Voir Fiche" button.
+    clearTimeout(hoverTimer);
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(hideHoverCard, 250);
+  });
+  hoverCard.addEventListener("pointerenter", () => clearTimeout(leaveTimer));
+  hoverCard.addEventListener("pointerleave", (event) => {
+    if (hoverSlot && hoverSlot.contains(event.relatedTarget)) return;
+    hideHoverCard();
+  });
+  hoverCard.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-hover-sheet]")) return;
+    const id = hoverCardId;
+    hideHoverCard();
+    if (id) onOpenCard(id);
   });
   root.addEventListener("pointerdown", hideHoverCard);
   document.addEventListener("scroll", hideHoverCard, true);

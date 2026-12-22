@@ -10,7 +10,7 @@ const BACKGROUND_MS = 20000;
 const RARITY_LABELS = { COMMON: "Commune", RARE: "Rare", ELITE: "Élite", ICONIC: "Iconique" };
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, getCredits }) {
+export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, getCredits, onOpenCard = () => {} }) {
   const root = document.querySelector("#marketView");
   const list = root.querySelector("#marketList");
   const mine = root.querySelector("#marketMine");
@@ -96,7 +96,7 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
     const action = item.isMine
       ? `<button type="button" class="secondary-button" data-cancel="${esc(item.listingId)}">Retirer</button>`
       : `<button type="button" class="primary-button" data-buy="${esc(item.listingId)}"${affordable ? "" : " disabled"}>${affordable ? "Acheter" : "Crédits insuffisants"}</button>`;
-    return `<li class="market-row${freshIds.has(item.listingId) ? " is-new" : ""}" data-rarity="${esc(card.rarity)}">
+    return `<li class="market-row${freshIds.has(item.listingId) ? " is-new" : ""}" data-listing="${esc(item.listingId)}" data-rarity="${esc(card.rarity)}">
       <span class="market-face">${kitMarkup(card, { crop: "bust" })}</span>
       <span class="market-rating">${card.rating}</span>
       <span class="market-info">
@@ -264,7 +264,13 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
 
   root.addEventListener("click", (event) => {
     const button = event.target.closest("button");
-    if (!button) return;
+    if (!button) {
+      // Clicking the card of a listing opens its sheet.
+      const row = event.target.closest(".market-row[data-listing]");
+      const item = row && items.find((entry) => entry.listingId === row.dataset.listing);
+      if (item && !event.target.closest("a, input, select")) onOpenCard({ ...item.card, ownedCount: item.owned || 0 });
+      return;
+    }
     if (button.dataset.marketTab) setTab(button.dataset.marketTab);
     else if (button === more) loadBuy(false);
     else if (button.dataset.buy || button.dataset.cancel) act(button);
