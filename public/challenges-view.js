@@ -2,7 +2,7 @@ import { kitMarkup } from "./kit.js";
 import { positionLabel } from "./positions.js";
 import { CHALLENGES } from "./challenges.js";
 // "Défis" tab: pick the cards a challenge asks for, hand them in and get a reward pack.
-// The database checks everything again (ownership, rarity, last copy of a player in the team).
+// The database checks everything again (ownership, rarity, player in one of my teams).
 const RARITY_LABELS = { COMMON: "Fondation", RARE: "Rare", ELITE: "Projecteur", ICONIC: "Iconique" };
 const PAGE = 30;
 
@@ -17,30 +17,30 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
   let query = "";
   let busy = false;
   let times = 1; // how many times the challenge is validated in one go (one pack, all the rewards)
-  let roles = new Map(); // card id -> "starter" | "bench", from the team played in the league
+  let roles = new Map(); // card id -> "starter" | "bench", for every card that is in one of my teams
 
-  // Which of my cards are in the team I play with, so a starter is not handed in by mistake.
+  // The cards of ALL my teams: a player who is in a team can never be handed in (the database refuses it too).
   async function loadRoles() {
     try {
-      let lineup;
+      let lineups;
       try {
-        const teams = (await requestJson("/api/teams")).teams;
-        lineup = teams.find((team) => team.isLeague) || teams[0];
+        lineups = (await requestJson("/api/teams")).teams;
       } catch {
-        lineup = await requestJson("/api/lineup");
+        lineups = [await requestJson("/api/lineup")];
       }
       roles = new Map();
-      for (const id of lineup?.bench || []) if (id) roles.set(id, "bench");
-      for (const id of lineup?.starters || []) if (id) roles.set(id, "starter");
+      for (const lineup of lineups) for (const id of lineup?.bench || []) if (id) roles.set(id, "bench");
+      for (const lineup of lineups) for (const id of lineup?.starters || []) if (id) roles.set(id, "starter");
     } catch {
       roles = new Map();
     }
   }
+  const inTeam = (card) => roles.has(card.id);
 
   const total = () => [...picked.values()].reduce((sum, n) => sum + n, 0);
   const pool = (challenge) => getCollection().filter((card) => card.rarity === challenge.from && card.rating >= (challenge.giveMin || 0));
   const wanted = (challenge) => `${RARITY_LABELS[challenge.from]}${challenge.giveMin ? ` de ${challenge.giveMin} ou plus` : ""}`;
-  const available = (challenge) => pool(challenge).reduce((sum, card) => sum + card.ownedCount, 0);
+  const available = (challenge) => pool(challenge).filter((card) => !inTeam(card)).reduce((sum, card) => sum + card.ownedCount, 0);
   const MAX_TIMES = 10;
   const maxTimes = (challenge) => Math.max(1, Math.min(MAX_TIMES, Math.floor(available(challenge) / challenge.need)));
   const target = () => active.need * times;
@@ -66,11 +66,11 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
       <span class="market-face">${kitMarkup(card, { crop: "bust" })}</span>
       <span class="market-rating">${card.rating}</span>
       <span class="market-info"><strong>${esc(card.name)}</strong><span>${esc(positionLabel(card.position))} · ${esc(card.club)} · ${esc(card.edition)}</span></span>
-      ${roles.get(card.id) ? `<em class="challenge-role is-${roles.get(card.id)}">${roles.get(card.id) === "starter" ? "Titulaire" : "Remplaçant"}</em>` : ""}
+      ${roles.get(card.id) ? `<em class="challenge-role is-${roles.get(card.id)}">${roles.get(card.id) === "starter" ? "Titulaire" : "Remplaçant"} · dans une équipe</em>` : ""}
       <span class="challenge-step">
         <button type="button" data-less="${esc(card.id)}" aria-label="Retirer un exemplaire"${n ? "" : " disabled"}>−</button>
         <output>${n}/${card.ownedCount}</output>
-        <button type="button" data-more="${esc(card.id)}" aria-label="Ajouter un exemplaire"${n < card.ownedCount && !full ? "" : " disabled"}>+</button>
+        <button type="button" data-more="${esc(card.id)}" aria-label="Ajouter un exemplaire"${n < card.ownedCount && !full && !inTeam(card) ? "" : " disabled"}>+</button>
       </span>
     </li>`;
   }
@@ -119,13 +119,13 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
     renderList();
     renderPanel();
     panel.scrollIntoView({ behavior: "smooth", block: "start" });
-    loadRoles().then(() => active && renderPanel());
+    loadRoles().then(() => { renderList(); if (active) renderPanel(); });
   }
 
   function autoFill() {
     picked = new Map();
     let left = target();
-    for (const card of pool(active).sort((a, b) => a.rating - b.rating || a.id.localeCompare(b.id))) {
+    for (const card of pool(active).filter((entry) => !inTeam(entry)).sort((a, b) => a.rating - b.rating || a.id.localeCompare(b.id))) {
       const take = Math.min(card.ownedCount, left);
       if (take) picked.set(card.id, take);
       left -= take;
@@ -189,5 +189,5 @@ export function createChallengesView({ requestJson, setToast, escapeHtml, getCol
     input.setSelectionRange(query.length, query.length);
   });
 
-  return { show() { renderList(); renderPanel(); if (active) loadRoles().then(() => active && renderPanel()); }, hide() {} };
+  return { show() { renderList(); renderPanel(); loadRoles().then(() => { renderList(); if (active) renderPanel(); }); }, hide() {} };
 }
