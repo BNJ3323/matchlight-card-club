@@ -1,5 +1,6 @@
 // Draws the actions of a live match on a small canvas (dots on a full pitch). The pitch only shows while
 // something happens (an attack, a tackle, a card): it opens just before the action and folds away after it.
+import { translate } from "./i18n.js";
 import { tacticsOf } from "./tactics.js";
 import { ACTION_SECONDS, GOAL_LAND, INCIDENT_LABELS, OUTCOME_LABELS, liveState, scene } from "./chances.js";
 
@@ -78,6 +79,7 @@ function ball(ctx, point, alpha = 1, radius = 6.5, lift = 0) {
 }
 
 function text(ctx, value, x, y, size, color = "#fff", align = "center") {
+  value = translate(String(value ?? "")); // the pitch is drawn on a canvas: the page translator cannot reach it
   ctx.font = `800 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
   ctx.textAlign = align;
   ctx.lineWidth = 5;

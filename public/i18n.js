@@ -1,5 +1,7 @@
 // Language of the site: French (default) or English. The texts of the pages are written in French; in
 // English they are swapped from this dictionary, also for what the pages draw later on.
+import { MORE, PATTERNS_MORE, FRAGMENTS } from "./i18n-more.js";
+
 const EN = {
   "Matchlight — Club de cartes": "Matchlight — Card club",
   "CUE EN COURS": "NOW SHOWING",
@@ -188,7 +190,16 @@ const PATTERNS = [
   [/^Remplacé par (.+)$/, (m) => `Replaced by ${m[1]}`],
   [/^(.+) \(remplacé par (.+)\)$/, (m) => `${m[1]} (replaced by ${m[2]})`]
 ];
-const EN_KEYS = new Map(Object.entries(EN));
+// Apostrophes are compared as ’ (the pages and the server mix ' and ’).
+const normalize = (value) => value.replace(/\s+/g, " ").replace(/'/g, "’");
+const EN_KEYS = new Map(Object.entries({ ...MORE, ...EN }).map(([fr, en]) => [normalize(fr), en]));
+PATTERNS.push(...PATTERNS_MORE);
+// Pieces of sentences, longest first, found inside a text built around a name or a number.
+const FRAGMENT_MAP = new Map(FRAGMENTS.map(([fr, en]) => [normalize(fr), en]));
+const FRAGMENT_RE = new RegExp([...FRAGMENT_MAP.keys()].sort((a, b) => b.length - a.length).map((key) => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
+// The same text is translated again and again (every redraw): remember the answers.
+const CACHE_LIMIT = 4000;
+const cache = new Map();
 
 let lang = "fr";
 const originals = new WeakMap(); // text node -> { fr, en }
@@ -198,8 +209,18 @@ export function translate(text) {
   if (lang === "fr" || typeof text !== "string") return text;
   const trimmed = text.trim();
   if (!trimmed) return text;
-  const hit = EN_KEYS.get(trimmed.replace(/\s+/g, " "));
-  const out = hit ?? (() => { for (const [re, fn] of PATTERNS) { const m = trimmed.match(re); if (m) return fn(m); } return null; })();
+  let out = cache.get(trimmed);
+  if (out === undefined) {
+    const clean = normalize(trimmed);
+    out = EN_KEYS.get(clean) ?? null;
+    if (out == null) for (const [re, fn] of PATTERNS) { const m = clean.match(re); if (m) { out = fn(m); break; } }
+    if (out == null && clean.length < 400) {
+      const pieced = clean.replace(FRAGMENT_RE, (piece) => FRAGMENT_MAP.get(piece));
+      if (pieced !== clean) out = pieced;
+    }
+    if (cache.size >= CACHE_LIMIT) cache.clear();
+    cache.set(trimmed, out);
+  }
   return out == null ? text : text.replace(trimmed, out);
 }
 export const t = translate;
