@@ -1765,7 +1765,7 @@ img, svg, canvas, video { max-width: 100%; }
 
 /* Équipe : petite fiche du joueur affichée quand la souris reste sur une carte. */
 .team-hovercard {
-  position: fixed; z-index: 1500; width: 250px; padding: 12px 14px; pointer-events: none;
+  position: fixed; z-index: 1500; width: 250px; padding: 12px 14px;
   border: 1px solid var(--line-strong); background: rgba(8, 12, 24, .96); box-shadow: 0 14px 40px rgba(0, 0, 0, .6);
   font-size: 11px; line-height: 1.4; color: var(--white);
 }
@@ -1783,6 +1783,8 @@ img, svg, canvas, video { max-width: 100%; }
 .team-hovercard-stats div { display: flex; justify-content: space-between; gap: 4px; padding: 4px 0; color: var(--muted); font-size: 10px; }
 .team-hovercard-stats dt { letter-spacing: .04em; }
 .team-hovercard-stats dd { margin: 0; color: var(--white); font-variant-numeric: tabular-nums; font-weight: 700; }
+.team-hovercard-sheet { width: 100%; margin-top: 10px; min-height: 36px; border: 1px solid var(--dawn); background: transparent; color: var(--dawn); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.team-hovercard-sheet:hover { background: var(--dawn); color: #07101f; }
 @media (hover: none) { .team-hovercard { display: none !important; } }
 
 /* Thème personnalisé : palette de couleurs pour la couleur principale et la secondaire. */
@@ -1921,3 +1923,6 @@ img, svg, canvas, video { max-width: 100%; }
 .league-player:hover { text-decoration: underline; text-underline-offset: 3px; }
 .league-player:focus-visible { outline: 2px solid #ffc94d; outline-offset: 2px; }
 .league-assist { font-style: normal; font-size: .85em; opacity: .75; }
+
+/* Cartes cliquables : un clic ouvre la fiche du joueur. */
+#collectionGrid .player-card, #catalogueList .catalogue-row, .market-row[data-listing] { cursor: pointer; }
