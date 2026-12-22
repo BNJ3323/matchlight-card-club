@@ -6458,3 +6458,23 @@ BEGIN
   EXECUTE v_def;
 END
 $patch$;
+
+-- A card that is in any of the player's teams can never be handed in to a challenge, whatever the
+-- number of copies owned (before, only the last copy was protected, and only in the league team).
+DO $patch$
+DECLARE
+  v_def text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_challenge_submit(text,text[],integer)'::regprocedure);
+  v_def := replace(v_def,
+$a$    AND want.n >= (SELECT count(*) FROM public.collection_cards AS cc WHERE cc.account_id = v_user_id AND cc.card_id = want.card_id);$a$,
+$b$     OR EXISTS (SELECT 1 FROM public.lineup_teams AS t WHERE t.account_id = v_user_id AND want.card_id = ANY (t.starters || t.bench));$b$);
+  v_def := replace(v_def,
+    'Une de ces cartes est dans ton équipe. Remplace-la avant de la donner.',
+    'Un de ces joueurs est dans une de tes équipes. Retire-le de ton équipe avant de le donner.');
+  IF position('public.lineup_teams AS t' in v_def) = 0 OR position('dans une de tes équipes' in v_def) = 0 THEN
+    RAISE EXCEPTION 'challenge lock patch anchor not found';
+  END IF;
+  EXECUTE v_def;
+END
+$patch$;
