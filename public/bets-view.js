@@ -1,45 +1,67 @@
 import { setVisibleInterval } from "/ticker.js";
-// "Paris" tab: bet game credits on the real matches of Ligue 1, Liga and the Premier League.
-// One bet per match, 1 to 1000 credits, closed at kick-off. The server prices the odds, takes the
-// stake and pays the winners once the match is finished.
-const REFRESH_MS = 120_000;
+// "Paris" tab: bet game credits on league matches (odds follow the clubs' team ratings) and on the real
+// matches of Ligue 1, Liga and the Premier League. One bet per match, 1 to 1000 credits, closed at
+// kick-off. The server prices the odds, takes the stake and pays the winners once the match is over.
+// Sections: "Matchs de ligue", "Vrais matchs" (only when real fixtures are available) and "Mes paris".
+const REFRESH_MS = 60_000;
 const PICKS = { H: "Victoire domicile", D: "Match nul", A: "Victoire extérieur" };
 const STATUS = { open: "En cours", won: "Gagné", lost: "Perdu", refunded: "Remboursé" };
+const KINDS = {
+  league: { label: "Matchs de ligue", tag: "Ligue", path: "/api/league-bets" },
+  real: { label: "Vrais matchs", tag: "Réel", path: "/api/bets" }
+};
 const when = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const day = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 const odd = (value) => Number(value).toFixed(2).replace(".", ",");
+const empty = () => ({ matches: [], bets: [] });
 
 export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
   const root = document.querySelector("#betsView");
   const body = root.querySelector("#betsBody");
   const esc = escapeHtml;
-  let data = { matches: [], bets: [], maxStake: 1000, credits: 0 };
+  let data = { league: empty(), real: empty() };
+  let maxStake = 1000;
+  let realEnabled = false;
+  let section = "league"; // "league" | "real" | "mine"
   let competition = "";
-  let slip = null; // { matchId, pick, stake }
+  let history = "open"; // "open" | "done"
+  let slip = null; // { kind, matchId, pick, stake }
+  let previous = {}; // odds seen at the last refresh, to show how they moved
+  let moves = {}; // key -> -1 | 1
   let busy = false;
   let active = false;
   let timer = null;
   let loaded = false;
 
-  const myBet = (matchId) => data.bets.find((bet) => bet.matchId === matchId);
-  const tab = (code, label) => `<button type="button" role="tab" aria-selected="${competition === code}" data-competition="${code}">${label}</button>`;
+  const key = (kind, id) => `${kind}:${id}`;
+  const myBet = (kind, matchId) => data[kind].bets.find((bet) => bet.matchId === matchId);
+  const oddsOf = (match, pick) => ({ H: match.oddsHome, D: match.oddsDraw, A: match.oddsAway }[pick]);
+  const openCount = () => ["league", "real"].reduce((sum, kind) => sum + data[kind].bets.filter((bet) => bet.status === "open").length, 0);
 
-  function oddsButton(match, pick, label, value) {
-    const chosen = slip?.matchId === match.id && slip.pick === pick;
-    return `<button type="button" class="bet-odd" aria-pressed="${chosen}" data-match="${match.id}" data-pick="${pick}">
-      <span>${label}</span><b>${odd(value)}</b></button>`;
+  function sectionTabs() {
+    const items = [["league", KINDS.league.label], ...(realEnabled ? [["real", KINDS.real.label]] : []), ["mine", `Mes paris${openCount() ? ` (${openCount()})` : ""}`]];
+    return `<div class="bet-sections" role="tablist" aria-label="Type de paris">${items.map(([code, label]) =>
+      `<button type="button" role="tab" aria-selected="${section === code}" data-section="${code}">${esc(label)}</button>`).join("")}</div>`;
   }
 
-  function slipMarkup(match) {
-    const odds = { H: match.oddsHome, D: match.oddsDraw, A: match.oddsAway }[slip.pick];
+  function oddsButton(kind, match, pick, label, value) {
+    const chosen = slip?.kind === kind && slip.matchId === match.id && slip.pick === pick;
+    const move = kind === "league" ? moves[`${key(kind, match.id)}:${pick}`] : 0;
+    const arrow = move > 0 ? `<i class="bet-move" data-dir="up" title="La cote a monté">▲</i>` : move < 0 ? `<i class="bet-move" data-dir="down" title="La cote a baissé">▼</i>` : "";
+    return `<button type="button" class="bet-odd" aria-pressed="${chosen}" data-kind="${kind}" data-match="${match.id}" data-pick="${pick}">
+      <span>${label}</span><b>${odd(value)}${arrow}</b></button>`;
+  }
+
+  function slipMarkup(kind, match) {
+    const odds = oddsOf(match, slip.pick);
     const gain = Math.floor(slip.stake * odds);
-    const chips = [50, 100, 250, 500, data.maxStake].filter((value, index, list) => list.indexOf(value) === index && value <= data.maxStake);
-    return `<form class="bet-slip" data-slip="${match.id}">
+    const chips = [50, 100, 250, 500, maxStake].filter((value, index, list) => list.indexOf(value) === index && value <= maxStake);
+    return `<form class="bet-slip" data-slip="${match.id}" data-kind="${kind}">
       <p class="bet-slip-line">${esc(PICKS[slip.pick])} · cote <b>${odd(odds)}</b></p>
       <label class="bet-stake"><span>Mise</span>
-        <input type="number" inputmode="numeric" min="1" max="${data.maxStake}" step="1" value="${slip.stake}" data-stake aria-label="Mise en crédits">
+        <input type="number" inputmode="numeric" min="1" max="${maxStake}" step="1" value="${slip.stake}" data-stake aria-label="Mise en crédits">
         <span>crédits</span></label>
-      <div class="bet-chips">${chips.map((value) => `<button type="button" class="team-clear" data-chip="${value}">${value === data.maxStake ? "Max" : value}</button>`).join("")}</div>
+      <div class="bet-chips">${chips.map((value) => `<button type="button" class="team-clear" data-chip="${value}">${value === maxStake ? "Max" : value}</button>`).join("")}</div>
       <p class="bet-gain">Gain possible : <b data-gain>${gain.toLocaleString("fr-FR")}</b> crédits</p>
       <div class="bet-actions">
         <button type="submit" class="primary-button" ${busy ? "disabled" : ""}>Parier</button>
@@ -48,57 +70,101 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
     </form>`;
   }
 
-  function matchCard(match) {
-    const bet = myBet(match.id);
+  function matchCard(kind, match) {
+    const bet = myBet(kind, match.id);
     const placed = bet
       ? `<p class="bet-placed">Ton pari : <b>${esc(PICKS[bet.pick])}</b> · ${bet.stake.toLocaleString("fr-FR")} crédits à ${odd(bet.odds)}</p>`
       : `<div class="bet-odds">
-          ${oddsButton(match, "H", esc(match.home), match.oddsHome)}
-          ${oddsButton(match, "D", "Nul", match.oddsDraw)}
-          ${oddsButton(match, "A", esc(match.away), match.oddsAway)}
-        </div>${slip?.matchId === match.id ? slipMarkup(match) : ""}`;
-    return `<li class="bet-match"><p class="bet-teams"><strong>${esc(match.home)}</strong> <span>contre</span> <strong>${esc(match.away)}</strong></p>
-      <p class="bet-when">${esc(match.competitionName)} · ${esc(when.format(Date.parse(match.kickoff)))}</p>${placed}</li>`;
+          ${oddsButton(kind, match, "H", esc(match.home), match.oddsHome)}
+          ${oddsButton(kind, match, "D", "Nul", match.oddsDraw)}
+          ${oddsButton(kind, match, "A", esc(match.away), match.oddsAway)}
+        </div>${slip?.kind === kind && slip.matchId === match.id ? slipMarkup(kind, match) : ""}`;
+    const detail = kind === "league"
+      ? `Journée ${match.round} · ${esc(when.format(Date.parse(match.kickoff)))}`
+      : `${esc(match.competitionName)} · ${esc(when.format(Date.parse(match.kickoff)))}`;
+    const ratings = kind === "league"
+      ? `<p class="bet-rating"><span>Note générale <b>${Number(match.strengthHome).toFixed(1).replace(".", ",")}</b> – <b>${Number(match.strengthAway).toFixed(1).replace(".", ",")}</b></span>
+          <span>${match.locked ? "Équipes verrouillées : cotes définitives" : "Les cotes bougent si une équipe change"}</span></p>`
+      : "";
+    return `<li class="bet-match" data-kind="${kind}"><p class="bet-teams"><strong>${esc(match.home)}</strong> <span>contre</span> <strong>${esc(match.away)}</strong></p>
+      <p class="bet-when">${detail}</p>${ratings}${placed}</li>`;
   }
 
-  function myBets() {
-    if (!data.bets.length) return `<p class="bet-empty">Tu n’as pas encore parié. Choisis un résultat sur un match ci-dessus.</p>`;
-    return `<ul class="bet-history">${data.bets.map((bet) => {
+  function dayList(kind, list) {
+    let lastDay = "";
+    return `<ul class="bet-list">${list.map((match) => {
+      const label = day.format(Date.parse(match.kickoff));
+      const head = label === lastDay ? "" : `<li class="bet-day" aria-hidden="true">${esc(label)}</li>`;
+      lastDay = label;
+      return head + matchCard(kind, match);
+    }).join("")}</ul>`;
+  }
+
+  function leagueSection() {
+    const list = data.league.matches;
+    return `<p class="bet-intro">Parie sur les matchs des autres joueurs. La cote dépend de la note générale des deux équipes et se met à jour quand elle monte ou baisse ; elle est figée quand tu paries. Tu ne peux pas parier sur ton propre match.</p>
+      ${loaded && !list.length ? `<p class="bet-empty">Aucun match de ligue à parier pour le moment (équipes incomplètes ou matchs trop lointains).</p>` : dayList("league", list)}`;
+  }
+
+  function realSection() {
+    const competitions = [...new Map(data.real.matches.map((m) => [m.competition, m.competitionName]))];
+    const list = data.real.matches.filter((match) => !competition || match.competition === competition);
+    const tab = (code, label) => `<button type="button" role="tab" aria-selected="${competition === code}" data-competition="${code}">${label}</button>`;
+    return `<p class="bet-intro">Ligue 1, Liga et Premier League : les vrais matchs, avec tes crédits de jeu uniquement.</p>
+      <div class="bet-tabs" role="tablist" aria-label="Championnat">${tab("", "Tous")}${competitions.map(([code, name]) => tab(code, esc(name))).join("")}</div>
+      ${loaded && !list.length ? `<p class="bet-empty">Aucun match à parier pour le moment. Reviens un peu plus tard.</p>` : dayList("real", list)}`;
+  }
+
+  function mineSection() {
+    const all = ["league", "real"].flatMap((kind) => data[kind].bets.map((bet) => ({ ...bet, kind }))).sort((a, b) => Date.parse(b.placedAt) - Date.parse(a.placedAt));
+    const open = all.filter((bet) => bet.status === "open");
+    const list = history === "open" ? open : all.filter((bet) => bet.status !== "open");
+    const tab = (code, label) => `<button type="button" role="tab" aria-selected="${history === code}" data-history="${code}">${label}</button>`;
+    const rows = list.map((bet) => {
       const score = bet.homeGoals === null || bet.awayGoals === null ? "" : ` · score ${bet.homeGoals}-${bet.awayGoals}`;
       const result = bet.status === "won" ? `+${bet.payout.toLocaleString("fr-FR")} crédits`
         : bet.status === "refunded" ? `${bet.payout.toLocaleString("fr-FR")} rendus`
-        : bet.status === "lost" ? `−${bet.stake.toLocaleString("fr-FR")} crédits` : "";
+        : bet.status === "lost" ? `−${bet.stake.toLocaleString("fr-FR")} crédits`
+        : `gain possible ${Math.floor(bet.stake * bet.odds).toLocaleString("fr-FR")}`;
       return `<li class="bet-row" data-status="${bet.status}">
-        <span class="bet-row-main"><strong>${esc(bet.home)} – ${esc(bet.away)}</strong>
+        <span class="bet-row-main"><strong><em class="bet-tag" data-kind="${bet.kind}">${KINDS[bet.kind].tag}</em> ${esc(bet.home)} – ${esc(bet.away)}</strong>
           <small>${esc(PICKS[bet.pick])} · ${bet.stake.toLocaleString("fr-FR")} à ${odd(bet.odds)}${esc(score)}</small></span>
         <span class="bet-row-state"><b>${STATUS[bet.status]}</b><small>${esc(result)}</small></span></li>`;
-    }).join("")}</ul>`;
+    }).join("");
+    const none = history === "open" ? "Aucun pari en cours. Choisis un résultat dans Matchs de ligue ou Vrais matchs." : "Aucun pari terminé pour le moment.";
+    return `<div class="bet-tabs" role="tablist" aria-label="Historique">${tab("open", `En cours (${open.length})`)}${tab("done", `Terminés (${all.length - open.length})`)}</div>
+      ${list.length ? `<ul class="bet-history">${rows}</ul>` : `<p class="bet-empty">${none}</p>`}`;
   }
 
   function render() {
     if (!active) return;
-    const competitions = [...new Map(data.matches.map((m) => [m.competition, m.competitionName]))];
-    const list = data.matches.filter((match) => !competition || match.competition === competition);
-    let lastDay = "";
-    const matches = list.map((match) => {
-      const label = day.format(Date.parse(match.kickoff));
-      const head = label === lastDay ? "" : `<li class="bet-day" aria-hidden="true">${esc(label)}</li>`;
-      lastDay = label;
-      return head + matchCard(match);
-    }).join("");
-    body.innerHTML = `
-      <div class="bet-tabs" role="tablist" aria-label="Championnat">${tab("", "Tous")}${competitions.map(([code, name]) => tab(code, esc(name))).join("")}</div>
-      ${loaded && !list.length ? `<p class="bet-empty">Aucun match à parier pour le moment. Reviens un peu plus tard.</p>` : `<ul class="bet-list">${matches}</ul>`}
-      <h2 class="bet-subtitle">Mes paris</h2>${myBets()}`;
+    const content = section === "mine" ? mineSection() : section === "real" && realEnabled ? realSection() : leagueSection();
+    body.innerHTML = sectionTabs() + content;
+  }
+
+  function trackMoves() {
+    const next = {};
+    moves = {};
+    for (const match of data.league.matches) {
+      for (const pick of ["H", "D", "A"]) {
+        const id = `${key("league", match.id)}:${pick}`;
+        const value = Number(oddsOf(match, pick));
+        next[id] = value;
+        if (id in previous && previous[id] !== value) moves[id] = value > previous[id] ? 1 : -1;
+      }
+    }
+    previous = next;
   }
 
   async function load() {
     if (!active) return;
     try {
-      const next = await requestJson("/api/bets");
-      data = next;
+      const jobs = [requestJson(KINDS.league.path).then((next) => { data.league = next; maxStake = next.maxStake || maxStake; })];
+      if (realEnabled) jobs.push(requestJson(KINDS.real.path).then((next) => { data.real = next; }));
+      await Promise.all(jobs);
       loaded = true;
-      if (slip && !data.matches.some((m) => m.id === slip.matchId && !myBet(m.id))) slip = null;
+      trackMoves();
+      if (slip && !data[slip.kind].matches.some((m) => m.id === slip.matchId && !myBet(slip.kind, m.id))) slip = null;
       if (!root.contains(document.activeElement) || document.activeElement.tagName === "BODY") render();
     } catch (error) {
       loaded = true;
@@ -109,13 +175,16 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
   async function place(form) {
     if (busy || !slip) return;
     const stake = Number(form.querySelector("[data-stake]").value);
-    if (!Number.isInteger(stake) || stake < 1 || stake > data.maxStake) {
-      setToast(`La mise doit être entre 1 et ${data.maxStake} crédits.`, true);
+    if (!Number.isInteger(stake) || stake < 1 || stake > maxStake) {
+      setToast(`La mise doit être entre 1 et ${maxStake} crédits.`, true);
       return;
     }
+    const match = data[slip.kind].matches.find((m) => m.id === slip.matchId);
     busy = true;
     try {
-      const result = await requestJson("/api/bets", { method: "POST", body: JSON.stringify({ matchId: slip.matchId, pick: slip.pick, stake }) });
+      const payload = { matchId: slip.matchId, pick: slip.pick, stake };
+      if (slip.kind === "league" && match) payload.odds = oddsOf(match, slip.pick);
+      const result = await requestJson(KINDS[slip.kind].path, { method: "POST", body: JSON.stringify(payload) });
       setToast(`Pari enregistré : ${stake.toLocaleString("fr-FR")} crédits à ${odd(result.odds)}.`);
       slip = null;
       onBet?.(result.credits);
@@ -133,13 +202,21 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
   root.addEventListener("click", (event) => {
     const target = event.target.closest("button");
     if (!target) return;
-    if (target.dataset.competition !== undefined) {
+    if (target.dataset.section) {
+      section = target.dataset.section;
+      slip = null;
+      render();
+    } else if (target.dataset.competition !== undefined) {
       competition = target.dataset.competition;
       render();
+    } else if (target.dataset.history) {
+      history = target.dataset.history;
+      render();
     } else if (target.dataset.pick) {
+      const { kind } = target.dataset;
       const matchId = Number(target.dataset.match);
-      const same = slip?.matchId === matchId && slip.pick === target.dataset.pick;
-      slip = same ? null : { matchId, pick: target.dataset.pick, stake: slip?.stake || 100 };
+      const same = slip?.kind === kind && slip.matchId === matchId && slip.pick === target.dataset.pick;
+      slip = same ? null : { kind, matchId, pick: target.dataset.pick, stake: slip?.stake || 100 };
       render();
     } else if (target.dataset.chip) {
       slip.stake = Number(target.dataset.chip);
@@ -152,10 +229,9 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
   root.addEventListener("input", (event) => {
     const input = event.target.closest("[data-stake]");
     if (!input || !slip) return;
-    slip.stake = Math.min(data.maxStake, Math.max(0, Math.floor(Number(input.value) || 0)));
-    const match = data.matches.find((m) => m.id === slip.matchId);
-    const odds = { H: match.oddsHome, D: match.oddsDraw, A: match.oddsAway }[slip.pick];
-    input.closest("form").querySelector("[data-gain]").textContent = Math.floor(slip.stake * odds).toLocaleString("fr-FR");
+    slip.stake = Math.min(maxStake, Math.max(0, Math.floor(Number(input.value) || 0)));
+    const match = data[slip.kind].matches.find((m) => m.id === slip.matchId);
+    input.closest("form").querySelector("[data-gain]").textContent = Math.floor(slip.stake * oddsOf(match, slip.pick)).toLocaleString("fr-FR");
   });
   root.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -163,15 +239,19 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
   });
 
   return {
-    enable() {
+    enable({ real = false } = {}) {
       active = true;
+      realEnabled = real;
     },
     disable() {
       active = false;
       clearInterval(timer);
       timer = null;
-      data = { matches: [], bets: [], maxStake: 1000, credits: 0 };
+      data = { league: empty(), real: empty() };
       slip = null;
+      previous = {};
+      moves = {};
+      section = "league";
       loaded = false;
       body.innerHTML = "";
     },

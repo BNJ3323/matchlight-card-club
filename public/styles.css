@@ -1926,3 +1926,17 @@ img, svg, canvas, video { max-width: 100%; }
 
 /* Cartes cliquables : un clic ouvre la fiche du joueur. */
 #collectionGrid .player-card, #catalogueList .catalogue-row, .market-row[data-listing] { cursor: pointer; }
+
+/* Paris: sections, league ratings, odds moves, bet kind tags */
+.bet-sections { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--line-strong); }
+.bet-sections button { padding: 12px 18px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--white); font: inherit; font-size: 15px; cursor: pointer; opacity: .7; }
+.bet-sections button[aria-selected="true"] { opacity: 1; border-bottom-color: var(--c1); }
+.bet-intro { margin: 0; font-size: 14px; opacity: .75; max-width: 70ch; }
+.bet-rating { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0; font-size: 13px; opacity: .8; }
+.bet-move { font-style: normal; font-size: 11px; margin-left: 5px; vertical-align: 2px; }
+.bet-move[data-dir="up"] { color: #2fd07a; }
+.bet-move[data-dir="down"] { color: #e5484d; }
+.bet-odd[aria-pressed="true"] .bet-move { color: inherit; }
+.bet-tag { font-style: normal; font-size: 11px; padding: 2px 6px; margin-right: 6px; border: 1px solid var(--line-strong); }
+.bet-tag[data-kind="league"] { border-color: var(--c1); }
+@media (max-width: 520px) { .bet-sections button { flex: 1 1 auto; padding: 10px 8px; font-size: 14px; } }
