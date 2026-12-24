@@ -209,3 +209,13 @@ test("a goal from a corner looks like one, and no other open-play goal does", ()
     assert.notEqual(goalChance("s", { minute, side: "away", name: "Scorer", kind: "open" }).style, "corner", `minute ${minute}`);
   }
 });
+
+test("no defender follows the ball once the shot is taken", async () => {
+  for (const kind of ["open", "freekick", "penalty"]) for (const minute of [7, 33, 58, 81]) {
+    const chance = goalChance("seed", { minute, side: "home", name: "H", kind });
+    const at = (progress) => scene(chance, progress).defenders.slice(1);
+    const early = at(0.8), late = at(0.99);
+    const moved = early.map((p, i) => Math.hypot(p.x - late[i].x, p.y - late[i].y));
+    assert.ok(Math.max(...moved) < 0.05, `${kind} ${minute}: a defender moved ${Math.max(...moved)} after the strike`);
+  }
+});
