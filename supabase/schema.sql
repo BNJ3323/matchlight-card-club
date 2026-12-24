@@ -7402,3 +7402,105 @@ GRANT EXECUTE ON FUNCTION public.matchlight_gallery_overview() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_gallery_claim() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_gallery_buy(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_gallery_cards(text, text) TO authenticated;
+
+-- Gifts ----------------------------------------------------------------------------------------
+-- A one-time pack offered to every club from a given moment, collected at the next login.
+-- "noel-2026": the Pack de Noël, one random Projecteur (any rating), available from 25 December 2026, 00:00 Paris time.
+-- The pack is marked as already announced: no "gros tirage" message goes to Discord for it.
+ALTER TABLE public.packs DROP CONSTRAINT IF EXISTS packs_source_check;
+ALTER TABLE public.packs ADD CONSTRAINT packs_source_check CHECK (source IN ('daily', 'paid', 'challenge', 'chat', 'gift'));
+
+CREATE TABLE IF NOT EXISTS public.gift_claims (
+  account_id uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
+  gift_id text NOT NULL,
+  pack_id uuid REFERENCES public.packs(id) ON DELETE SET NULL,
+  claimed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, gift_id)
+);
+ALTER TABLE public.gift_claims ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.gift_claims FROM anon, authenticated;
+
+-- The gift waiting for this player, if any.
+CREATE OR REPLACE FUNCTION public.matchlight_gift_status()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user uuid := auth.uid();
+BEGIN
+  IF v_user IS NULL THEN
+    RETURN jsonb_build_object('gift', NULL);
+  END IF;
+  IF now() >= timestamptz '2026-12-25 00:00:00 Europe/Paris'
+     AND NOT EXISTS (SELECT 1 FROM public.gift_claims AS g WHERE g.account_id = v_user AND g.gift_id = 'noel-2026')
+     AND EXISTS (SELECT 1 FROM auth.users AS u WHERE u.id = v_user AND u.created_at < timestamptz '2027-01-01 00:00:00 Europe/Paris') THEN
+    RETURN jsonb_build_object('gift', jsonb_build_object('id', 'noel-2026', 'name', 'Pack de Noël'));
+  END IF;
+  RETURN jsonb_build_object('gift', NULL);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_gift_claim(p_gift text)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user uuid := public.matchlight_ensure_account();
+  v_pack_id uuid := gen_random_uuid();
+  v_reward text;
+  v_card jsonb;
+BEGIN
+  IF p_gift IS DISTINCT FROM 'noel-2026'
+     OR (public.matchlight_gift_status() -> 'gift') IS NULL
+     OR (public.matchlight_gift_status() -> 'gift') = 'null'::jsonb THEN
+    IF EXISTS (SELECT 1 FROM public.gift_claims AS g WHERE g.account_id = v_user AND g.gift_id = p_gift) THEN
+      RAISE EXCEPTION 'Tu as déjà récupéré ce cadeau.' USING ERRCODE = 'P0001';
+    END IF;
+    RAISE EXCEPTION 'Ce cadeau n’est pas disponible.' USING ERRCODE = 'P0001';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('gift:' || v_user::text, 0));
+  IF EXISTS (SELECT 1 FROM public.gift_claims AS g WHERE g.account_id = v_user AND g.gift_id = p_gift) THEN
+    RAISE EXCEPTION 'Tu as déjà récupéré ce cadeau.' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT c.id INTO v_reward
+  FROM public.cards AS c
+  WHERE c.rarity = 'ELITE' AND c.id NOT LIKE 'ic-%'
+  ORDER BY random()
+  LIMIT 1;
+
+  INSERT INTO public.packs (id, account_id, cost, source, pack_type) VALUES (v_pack_id, v_user, 0, 'gift', 'noel');
+  INSERT INTO public.pack_cards (pack_id, card_id, slot, announced_at) VALUES (v_pack_id, v_reward, 1, now());
+  INSERT INTO public.collection_cards (account_id, card_id, pack_id) VALUES (v_user, v_reward, v_pack_id);
+  INSERT INTO public.gift_claims (account_id, gift_id, pack_id) VALUES (v_user, p_gift, v_pack_id);
+
+  SELECT jsonb_strip_nulls(jsonb_build_object(
+    'id', c.id, 'playerId', p.id, 'name', p.name, 'nationality', p.nationality,
+    'position', c.position, 'rating', c.rating, 'rarity', c.rarity,
+    'clubId', cl.id, 'club', cl.name, 'league', cl.league, 'edition', c.edition,
+    'stats', CASE WHEN c.position = 'GK'
+      THEN jsonb_build_object('diving', c.dribbling, 'handling', c.passing, 'kicking', c.shooting,
+                              'reflexes', c.defending, 'speed', c.pace, 'positioning', c.physical)
+      ELSE jsonb_build_object('pace', c.pace, 'shooting', c.shooting, 'passing', c.passing,
+                              'dribbling', c.dribbling, 'defending', c.defending, 'physical', c.physical)
+    END))
+  INTO v_card
+  FROM public.cards AS c
+  JOIN public.players AS p ON p.id = c.player_id
+  JOIN public.clubs AS cl ON cl.id = c.club_id
+  WHERE c.id = v_reward;
+
+  RETURN jsonb_build_object('packId', v_pack_id, 'gift', p_gift, 'cards', jsonb_build_array(v_card));
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_gift_status() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_gift_claim(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_gift_status() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_gift_claim(text) TO authenticated;
