@@ -939,6 +939,7 @@ const galleryView = createGalleryView({
   requestJson,
   setToast,
   escapeHtml,
+  renderCard: (card) => cardMarkup(card, 0).replace(/<button class="inspect-card".*?<\/button>/s, ""),
   onReward: async (result) => {
     const reward = result.cards;
     const pack = { ...findPackType("ultimate"), name: "Récompense de Galerie", size: reward.length };

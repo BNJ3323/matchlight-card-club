@@ -7723,3 +7723,26 @@ REVOKE ALL ON FUNCTION public.matchlight_gallery_overview() FROM PUBLIC, anon, a
 REVOKE ALL ON FUNCTION public.matchlight_gallery_buy(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_gallery_overview() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_gallery_buy(text) TO authenticated;
+
+DO $patch$
+DECLARE
+  v_def text;
+  v_new text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_gallery_overview()'::regprocedure);
+  IF position($a$'kind', 'card', 'card',$a$ IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$'kind', 'card', 'cost'$o$, $n$'kind', 'card', 'card', jsonb_strip_nulls(jsonb_build_object(
+      'id', c.id, 'playerId', p.id, 'name', p.name, 'nationality', p.nationality,
+      'position', c.position, 'rating', c.rating, 'rarity', c.rarity,
+      'clubId', cl.id, 'club', cl.name, 'league', cl.league, 'edition', c.edition,
+      'stats', CASE WHEN c.position = 'GK'
+        THEN jsonb_build_object('diving', c.dribbling, 'handling', c.passing, 'kicking', c.shooting,
+                                'reflexes', c.defending, 'speed', c.pace, 'positioning', c.physical)
+        ELSE jsonb_build_object('pace', c.pace, 'shooting', c.shooting, 'passing', c.passing,
+                                'dribbling', c.dribbling, 'defending', c.defending, 'physical', c.physical)
+      END)), 'cost'$n$);
+    IF v_new = v_def THEN RAISE EXCEPTION 'gallery_overview body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+END
+$patch$;
