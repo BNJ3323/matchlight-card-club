@@ -3,8 +3,6 @@
 // 75 and 100 % of a set). Each grade reached pays Gallery tokens once; tokens are spent in the store.
 // The server counts everything; this file only shows it. A set row from the server is the array
 // [key, scope, league, clubId, club, season, total, owned, claimedGrade, reachedGrade].
-import { cardThemeStyle } from "/kit.js";
-
 const GRADES = ["", "Bronze", "Argent", "Or", "Platine"];
 const STEPS = [25, 50, 75, 100];
 const SCOPE_LABEL = { lg: "Championnat", ls: "Saison du championnat", club: "Club", cs: "Club et saison" };
@@ -15,7 +13,7 @@ function toSet(row) {
   return { key, scope, league, clubId, club, season, total, owned, claimed, reached };
 }
 
-export function createGalleryView({ requestJson, setToast, escapeHtml, onCredits, onTokens, onReward }) {
+export function createGalleryView({ requestJson, setToast, escapeHtml, onCredits, onTokens, onReward, renderCard }) {
   const root = document.querySelector("#galleryView");
   const body = root.querySelector("#galleryBody");
   const esc = escapeHtml;
@@ -150,11 +148,8 @@ export function createGalleryView({ requestJson, setToast, escapeHtml, onCredits
     if (!list.length) return "";
     return `<h3 class="gal-reward-title">Cartes exclusives</h3>
       <p class="gal-store-copy">Des cartes Galerie introuvables ailleurs : une seule par club, ni vendables ni échangeables.</p>
-      <ul class="gal-rewards">${list.map((card) => `<li class="gal-reward ${card.owned ? "is-owned" : ""}" data-rarity="GALLERY" style="${cardThemeStyle(card.clubId)}">
-        <div class="gal-reward-top"><span class="gal-reward-rating">${card.rating}</span><span class="gal-reward-pos">${esc(card.position)}</span></div>
-        <b class="gal-reward-name">${esc(card.name)}</b>
-        <span class="gal-reward-club">${esc(card.club)} · ${esc(card.edition.replace(/^.*- /, ""))}</span>
-        <span class="gal-reward-tag">GALERIE</span>
+      <ul class="gal-rewards">${list.map((card) => `<li class="gal-reward ${card.owned ? "is-owned" : ""}">
+        ${renderCard(card.card)}
         <button type="button" class="secondary-button" data-buy="${esc(card.id)}" ${card.owned ? "disabled" : busy || data.tokens < card.cost ? "disabled" : ""}>${card.owned ? "Déjà obtenue" : `${card.cost} jetons`}</button></li>`).join("")}</ul>`;
   }
 
