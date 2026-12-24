@@ -7422,6 +7422,105 @@ REVOKE ALL ON TABLE public.gift_claims FROM anon, authenticated;
 
 -- The gift waiting for this player, if any.
 CREATE OR REPLACE FUNCTION public.matchlight_gift_status()
+-- Gallery cards ------------------------------------------------------------------------------------
+-- A rarity that only exists in the Gallery: GALLERY ("Galerie"). The three cards are rewards of the token store
+-- (one copy per club). They are in no pack, no challenge and no market stock, cannot be sold or traded,
+-- and are not counted in the sets of the Gallery. The older versions of these players are left as they are.
+ALTER TABLE public.cards DROP CONSTRAINT IF EXISTS cards_rarity_check;
+ALTER TABLE public.cards ADD CONSTRAINT cards_rarity_check CHECK (rarity IN ('COMMON', 'RARE', 'ELITE', 'ICONIC', 'GALLERY'));
+
+-- Same player, club and season as the card they are based on, with a rating of 86 and a matching profile.
+INSERT INTO public.cards (id, player_id, club_id, edition, position, rating, rarity, pace, shooting, passing, dribbling, defending, physical,
+                          source_title, source_revision, source_url, source_language, source_confidence)
+SELECT x.new_id, c.player_id, c.club_id, c.edition, c.position, 86, 'GALLERY', x.pace, x.shooting, x.passing, x.dribbling, x.defending, x.physical,
+       c.source_title, c.source_revision, c.source_url, c.source_language, c.source_confidence
+FROM (VALUES
+  ('ga-iker-muniain-2021-22', 'es-2021-22-iker-muniain-30636a525d6029', 88, 84, 88, 92, 62, 76),
+  ('ga-steve-mandanda-2019-20', 'l1-2019-20-steve-mandanda-504b15c48ff09061', 74, 77, 91, 94, 94, 92),
+  ('ga-raphael-varane-2022-23', 'pl-2022-23-rapha-l-varane-04e1bad8776151ab', 84, 60, 79, 80, 88, 84)
+) AS x(new_id, base_id, pace, shooting, passing, dribbling, defending, physical)
+JOIN public.cards AS c ON c.id = x.base_id
+ON CONFLICT (id) DO NOTHING;
+
+-- Token store rewards: the id of the reward, its price in tokens, the card it gives.
+CREATE OR REPLACE FUNCTION public.matchlight_gallery_card_rewards()
+RETURNS TABLE (id text, cost integer, card_id text)
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT * FROM (VALUES
+    ('card-muniain', 60, 'ga-iker-muniain-2021-22'),
+    ('card-mandanda', 60, 'ga-steve-mandanda-2019-20'),
+    ('card-varane', 60, 'ga-raphael-varane-2022-23')
+  ) AS r(id, cost, card_id);
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_gallery_card_rewards() FROM PUBLIC, anon, authenticated;
+
+-- The sets of the Gallery do not count the Gallery cards.
+DO $patch$
+DECLARE
+  v_def text;
+  v_new text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_gallery_progress(uuid)'::regprocedure);
+  IF position($a$c.rarity <> 'GALLERY'$a$ IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$AND a.account_id = p_account
+  )$o$, $n$AND a.account_id = p_account
+    WHERE c.rarity <> 'GALLERY'
+  )$n$);
+    IF v_new = v_def THEN RAISE EXCEPTION 'gallery_progress body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+
+  v_def := pg_get_functiondef('public.matchlight_gallery_cards(text,text)'::regprocedure);
+  IF position($a$c.rarity <> 'GALLERY'$a$ IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$AND c.club_id = p_club$o$, $n$AND c.club_id = p_club
+    AND c.rarity <> 'GALLERY'$n$);
+    IF v_new = v_def THEN RAISE EXCEPTION 'gallery_cards body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+
+  -- Never handed out by the chat commands (when that function exists).
+  IF to_regprocedure('public.matchlight_chat_give_card(uuid,text,integer)') IS NOT NULL THEN
+    v_def := pg_get_functiondef('public.matchlight_chat_give_card(uuid,text,integer)'::regprocedure);
+    IF position($a$c.rarity <> 'GALLERY'$a$ IN v_def) = 0 THEN
+      v_new := replace(v_def, $o$c.rating >= p_min_rating AND c.id NOT LIKE 'ic-%'$o$, $n$c.rating >= p_min_rating AND c.id NOT LIKE 'ic-%' AND c.rarity <> 'GALLERY'$n$);
+      IF v_new = v_def THEN RAISE EXCEPTION 'chat_give_card body changed'; END IF;
+      EXECUTE v_new;
+    END IF;
+  END IF;
+
+  -- Not sold on the market, not traded between friends.
+  v_def := pg_get_functiondef('public.matchlight_market_list(text,integer)'::regprocedure);
+  IF position($a$Galerie ne se vendent$a$ IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$  SELECT count(*) INTO v_copies FROM public.collection_cards WHERE account_id = v_user_id AND card_id = p_card_id;$o$,
+$n$  IF EXISTS (SELECT 1 FROM public.cards AS gc WHERE gc.id = p_card_id AND gc.rarity = 'GALLERY') THEN
+    RAISE EXCEPTION 'Les cartes Galerie ne se vendent pas et ne s’échangent pas.' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT count(*) INTO v_copies FROM public.collection_cards WHERE account_id = v_user_id AND card_id = p_card_id;$n$);
+    IF v_new = v_def THEN RAISE EXCEPTION 'market_list body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+
+  v_def := pg_get_functiondef('public.matchlight_trade_normalize(jsonb)'::regprocedure);
+  IF position($a$Galerie ne se vendent$a$ IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$  RETURN QUERY
+    SELECT e ->> 'cardId', sum($o$, $n$  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_items) AS e JOIN public.cards AS gc ON gc.id = e ->> 'cardId' WHERE gc.rarity = 'GALLERY'
+  ) THEN
+    RAISE EXCEPTION 'Les cartes Galerie ne se vendent pas et ne s’échangent pas.' USING ERRCODE = '22023';
+  END IF;
+  RETURN QUERY
+    SELECT e ->> 'cardId', sum($n$);
+    IF v_new = v_def THEN RAISE EXCEPTION 'trade_normalize body changed'; END IF;
+    EXECUTE v_new;
+  END IF;
+END
+$patch$;
+
+-- The overview now lists the card rewards in the store; buying one gives the card (one per club).
+CREATE OR REPLACE FUNCTION public.matchlight_gallery_overview()
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -7444,6 +7543,64 @@ END;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.matchlight_gift_claim(p_gift text)
+  v_earned integer;
+  v_spent integer;
+  v_pending integer;
+  v_credits integer;
+  v_sets jsonb;
+  v_cards jsonb;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'Reconnecte-toi pour ouvrir la Galerie.' USING ERRCODE = '28000';
+  END IF;
+  SELECT coalesce(sum(tokens), 0)::integer INTO v_earned FROM public.gallery_claims WHERE account_id = v_user;
+  SELECT coalesce(sum(cost), 0)::integer INTO v_spent FROM public.gallery_purchases WHERE account_id = v_user;
+  SELECT w.credits INTO v_credits FROM public.wallets AS w WHERE w.account_id = v_user;
+
+  WITH p AS (SELECT * FROM public.matchlight_gallery_progress(v_user)),
+  done AS (SELECT c.set_key, max(c.grade) AS grade FROM public.gallery_claims AS c WHERE c.account_id = v_user GROUP BY c.set_key),
+  rows AS (
+    SELECT p.*, coalesce(d.grade, 0) AS claimed,
+           (SELECT coalesce(max(g), 0) FROM generate_series(1, 4) AS g
+            WHERE p.total > 0 AND p.owned * 100 >= p.total * (ARRAY[25, 50, 75, 100])[g]) AS reached
+    FROM p LEFT JOIN done AS d ON d.set_key = p.set_key
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_array(r.set_key, r.scope, r.league, r.club_id, r.club, r.season, r.total, r.owned, r.claimed, r.reached)
+                            ORDER BY r.league, r.club, r.season DESC), '[]'::jsonb),
+         coalesce(sum((SELECT coalesce(sum(public.matchlight_gallery_grade_tokens(g, r.weight)), 0)
+                       FROM generate_series(r.claimed + 1, r.reached) AS g)), 0)::integer
+  INTO v_sets, v_pending
+  FROM rows AS r;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id', w.id, 'kind', 'card', 'cost', w.cost, 'cardId', c.id, 'name', p.name, 'rating', c.rating, 'rarity', c.rarity,
+    'position', c.position, 'clubId', cl.id, 'club', cl.name, 'edition', c.edition,
+    'owned', EXISTS (SELECT 1 FROM public.gallery_purchases AS gp WHERE gp.account_id = v_user AND gp.item = w.id)
+  ) ORDER BY w.id), '[]'::jsonb)
+  INTO v_cards
+  FROM public.matchlight_gallery_card_rewards() AS w
+  JOIN public.cards AS c ON c.id = w.card_id
+  JOIN public.players AS p ON p.id = c.player_id
+  JOIN public.clubs AS cl ON cl.id = c.club_id;
+
+  RETURN jsonb_build_object(
+    'tokens', v_earned - v_spent,
+    'earned', v_earned,
+    'level', 1 + v_earned / 20,
+    'levelFloor', (v_earned / 20) * 20,
+    'nextLevelAt', (1 + v_earned / 20) * 20,
+    'pending', v_pending,
+    'credits', v_credits,
+    'sets', v_sets,
+    'store', jsonb_build_array(
+      jsonb_build_object('id', 'credits-100', 'cost', 5, 'credits', 100),
+      jsonb_build_object('id', 'credits-400', 'cost', 15, 'credits', 400),
+      jsonb_build_object('id', 'credits-1200', 'cost', 40, 'credits', 1200)),
+    'cards', v_cards);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_gallery_buy(p_item text)
 RETURNS jsonb
 LANGUAGE plpgsql
 VOLATILE
@@ -7504,3 +7661,65 @@ REVOKE ALL ON FUNCTION public.matchlight_gift_status() FROM PUBLIC, anon, authen
 REVOKE ALL ON FUNCTION public.matchlight_gift_claim(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_gift_status() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_gift_claim(text) TO authenticated;
+  v_user uuid := auth.uid();
+  v_cost integer;
+  v_credits integer;
+  v_card_id text;
+  v_balance integer;
+  v_new_credits integer;
+  v_card jsonb;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'Reconnecte-toi pour ouvrir la Galerie.' USING ERRCODE = '28000';
+  END IF;
+  SELECT x.cost, x.credits INTO v_cost, v_credits
+  FROM (VALUES ('credits-100', 5, 100), ('credits-400', 15, 400), ('credits-1200', 40, 1200)) AS x(id, cost, credits)
+  WHERE x.id = p_item;
+  IF v_cost IS NULL THEN
+    SELECT r.cost, r.card_id INTO v_cost, v_card_id FROM public.matchlight_gallery_card_rewards() AS r WHERE r.id = p_item;
+  END IF;
+  IF v_cost IS NULL THEN
+    RAISE EXCEPTION 'Cette récompense n’existe pas.' USING ERRCODE = 'P0001';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('gallery:' || v_user::text, 0));
+  IF v_card_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.gallery_purchases AS gp WHERE gp.account_id = v_user AND gp.item = p_item) THEN
+    RAISE EXCEPTION 'Tu as déjà cette carte Galerie.' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT coalesce((SELECT sum(tokens) FROM public.gallery_claims WHERE account_id = v_user), 0)
+       - coalesce((SELECT sum(cost) FROM public.gallery_purchases WHERE account_id = v_user), 0)
+  INTO v_balance;
+  IF v_balance < v_cost THEN
+    RAISE EXCEPTION 'Pas assez de jetons de Galerie.' USING ERRCODE = 'P0001';
+  END IF;
+  INSERT INTO public.gallery_purchases (account_id, item, cost) VALUES (v_user, p_item, v_cost);
+
+  IF v_card_id IS NOT NULL THEN
+    INSERT INTO public.collection_cards (account_id, card_id) VALUES (v_user, v_card_id);
+    SELECT jsonb_strip_nulls(jsonb_build_object(
+      'id', c.id, 'playerId', p.id, 'name', p.name, 'nationality', p.nationality,
+      'position', c.position, 'rating', c.rating, 'rarity', c.rarity,
+      'clubId', cl.id, 'club', cl.name, 'league', cl.league, 'edition', c.edition,
+      'stats', CASE WHEN c.position = 'GK'
+        THEN jsonb_build_object('diving', c.dribbling, 'handling', c.passing, 'kicking', c.shooting,
+                                'reflexes', c.defending, 'speed', c.pace, 'positioning', c.physical)
+        ELSE jsonb_build_object('pace', c.pace, 'shooting', c.shooting, 'passing', c.passing,
+                                'dribbling', c.dribbling, 'defending', c.defending, 'physical', c.physical)
+      END))
+    INTO v_card
+    FROM public.cards AS c
+    JOIN public.players AS p ON p.id = c.player_id
+    JOIN public.clubs AS cl ON cl.id = c.club_id
+    WHERE c.id = v_card_id;
+    RETURN jsonb_build_object('tokens', v_balance - v_cost, 'cards', jsonb_build_array(v_card));
+  END IF;
+
+  UPDATE public.wallets AS w SET credits = w.credits + v_credits WHERE w.account_id = v_user
+  RETURNING w.credits INTO v_new_credits;
+  RETURN jsonb_build_object('tokens', v_balance - v_cost, 'credits', v_new_credits, 'gained', v_credits);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_gallery_overview() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_gallery_buy(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_gallery_overview() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_gallery_buy(text) TO authenticated;

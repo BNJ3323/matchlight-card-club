@@ -49,8 +49,8 @@ const GOALKEEPER_STATS = [
   { key: "speed", compact: "VIT", label: "Vitesse" },
   { key: "positioning", compact: "POS", label: "Placement" }
 ];
-const RARITY_LABELS = { COMMON: "FONDATION", RARE: "RARE", ELITE: "PROJECTEUR", ICONIC: "ICONIQUE" };
-const RARITY_ORDER = { COMMON: 0, RARE: 1, ELITE: 2, ICONIC: 3 };
+const RARITY_LABELS = { COMMON: "FONDATION", RARE: "RARE", ELITE: "PROJECTEUR", ICONIC: "ICONIQUE", GALLERY: "GALERIE" };
+const RARITY_ORDER = { COMMON: 0, RARE: 1, ELITE: 2, ICONIC: 3, GALLERY: 2.5 };
 
 const elements = {
   bootScreen: document.querySelector("#bootScreen"),
@@ -939,6 +939,13 @@ const galleryView = createGalleryView({
   requestJson,
   setToast,
   escapeHtml,
+  onReward: async (result) => {
+    const reward = result.cards;
+    const pack = { ...findPackType("ultimate"), name: "Récompense de Galerie", size: reward.length };
+    await packRitual.play({ pack, open: async () => result });
+    await refreshClub({ includeCatalog: false }).catch(() => {});
+    setToast(`${reward[0].name} rejoint ta collection.`);
+  },
   onCredits: (credits) => {
     clubState.credits = credits;
     elements.creditCount.textContent = credits.toLocaleString("fr-FR");

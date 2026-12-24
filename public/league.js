@@ -62,7 +62,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     return parts.length > 1 ? parts.slice(1).join(" ") : name;
   }
 
-  const RARITY_LABELS = { COMMON: "FONDATION", RARE: "RARE", ELITE: "PROJECTEUR", ICONIC: "ICONIQUE" };
+  const RARITY_LABELS = { COMMON: "FONDATION", RARE: "RARE", ELITE: "PROJECTEUR", ICONIC: "ICONIQUE", GALLERY: "GALERIE" };
   const OUTFIELD_STATS = [["pace", "Vitesse"], ["shooting", "Tir"], ["passing", "Passe"], ["dribbling", "Dribble"], ["defending", "Défense"], ["physical", "Physique"]];
   const GOALKEEPER_STATS = [["diving", "Plongeon"], ["handling", "Jeu à la main"], ["kicking", "Jeu au pied"], ["reflexes", "Réflexes"], ["speed", "Vitesse"], ["positioning", "Placement"]];
 

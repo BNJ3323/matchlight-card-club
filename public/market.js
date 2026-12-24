@@ -7,7 +7,7 @@ import { flagCode } from "./flags.js";
 const PAGE = 20;
 const LIVE_MS = 4000;
 const BACKGROUND_MS = 20000;
-const RARITY_LABELS = { COMMON: "Commune", RARE: "Rare", ELITE: "Élite", ICONIC: "Iconique" };
+const RARITY_LABELS = { COMMON: "Commune", RARE: "Rare", ELITE: "Élite", ICONIC: "Iconique", GALLERY: "Galerie" };
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, getCredits, onOpenCard = () => {} }) {

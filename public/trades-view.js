@@ -7,7 +7,7 @@ import { positionLabel } from "./positions.js";
 const MAX = 5;
 const PAGE = 24;
 const REFRESH_MS = 60_000;
-const RARITY_LABELS = { COMMON: "Fondation", RARE: "Rare", ELITE: "Projecteur", ICONIC: "Iconique" };
+const RARITY_LABELS = { COMMON: "Fondation", RARE: "Rare", ELITE: "Projecteur", ICONIC: "Iconique", GALLERY: "Galerie" };
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function createTradesView({ requestJson, setToast, escapeHtml, getCollection, onTraded }) {

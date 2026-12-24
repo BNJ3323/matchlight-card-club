@@ -6,7 +6,7 @@ const POSITION_GROUP = {
   FW: "FW", LW: "FW", RW: "FW", ST: "FW"
 };
 export const positionGroup = (position) => POSITION_GROUP[position] || null;
-export const RARITIES = new Set(["COMMON", "RARE", "ELITE", "ICONIC"]);
+export const RARITIES = new Set(["COMMON", "RARE", "ELITE", "ICONIC", "GALLERY"]);
 export const STAT_KEYS = ["pace", "shooting", "passing", "dribbling", "defending", "physical"];
 const GOALKEEPER_STAT_KEYS = ["diving", "handling", "kicking", "reflexes", "speed", "positioning"];
 const GOALKEEPER_STORAGE_KEYS = {

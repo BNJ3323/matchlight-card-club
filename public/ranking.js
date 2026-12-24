@@ -5,7 +5,7 @@ const REFRESH_MS = 120_000;
 const FRESH_MS = 20_000; // a board younger than this is shown as is, no new request
 const RETRY_MS = [3000, 8000, 20000]; // wait before each new try after a failure, then wait for the next refresh
 const STORE_KEY = "matchlight-ranking";
-const RARITY_LABELS = { COMMON: "Fondation", RARE: "Rare", ELITE: "Projecteur", ICONIC: "Iconique" };
+const RARITY_LABELS = { COMMON: "Fondation", RARE: "Rare", ELITE: "Projecteur", ICONIC: "Iconique", GALLERY: "Galerie" };
 const number = new Intl.NumberFormat("fr-FR");
 
 export function createRankingView({ requestJson, escapeHtml }) {
@@ -50,7 +50,7 @@ export function createRankingView({ requestJson, escapeHtml }) {
   function render(data) {
     const { stats, me } = data;
     const percent = stats.catalogue ? Math.round((stats.unique / stats.catalogue) * 100) : 0;
-    const rarities = ["ICONIC", "ELITE", "RARE", "COMMON"].filter((key) => stats.byRarity?.[key])
+    const rarities = ["GALLERY", "ICONIC", "ELITE", "RARE", "COMMON"].filter((key) => stats.byRarity?.[key])
       .map((key) => `${stats.byRarity[key]} ${RARITY_LABELS[key].toLowerCase()}`).join(" · ");
     tiles.innerHTML = [
       tile("Rang", me ? `${me.rank}<sup>${me.rank === 1 ? "er" : "e"}</sup>` : "—", me ? `sur ${me.of} club${me.of > 1 ? "s" : ""} · note ${number.format(me.score)}` : ""),

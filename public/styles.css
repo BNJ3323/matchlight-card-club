@@ -2030,3 +2030,58 @@ img, svg, canvas, video { max-width: 100%; }
   .gal-store { grid-template-columns: 1fr; }
   .gal-cards { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 }
+/* Rareté « Galerie » : carte à haut arrondi (arche), cadre violet façon vitrine, couleurs du club conservées
+   dans le panneau intérieur ; pas de bande diagonale, un projecteur central à la place. */
+.player-card[data-rarity="GALLERY"], .detail-card[data-rarity="GALLERY"], .team-slot[data-club][data-rarity="GALLERY"] {
+  --rarity-glow: rgba(185, 140, 255, .42); --rarity-edge: #d9c2ff; --rarity-ink: #d9c2ff;
+  background: linear-gradient(160deg, #e6d6ff 0%, #b98cff 28%, #5d3aa8 58%, #d9c2ff 100%);
+}
+.player-card[data-rarity="GALLERY"] { clip-path: inset(0 round 54px 54px 12px 12px); box-shadow: 0 0 26px rgba(185, 140, 255, .32); }
+.player-card[data-rarity="GALLERY"]::before, .detail-card[data-rarity="GALLERY"]::before, .team-slot[data-club][data-rarity="GALLERY"]::before {
+  clip-path: inset(0 round 50px 50px 9px 9px);
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 30%, rgba(255, 255, 255, .26), transparent 70%),
+    radial-gradient(ellipse at 50% 0, var(--rarity-glow), transparent 64%),
+    repeating-radial-gradient(circle at 50% 120%, rgba(255, 255, 255, .05) 0 2px, transparent 2px 10px),
+    linear-gradient(180deg, color-mix(in srgb, var(--c1) calc(var(--m1) + 8%), var(--club-dark)), color-mix(in srgb, var(--c1) 22%, var(--club-dark)) 60%, var(--club-dark));
+}
+.player-card[data-rarity="GALLERY"]::after, .detail-card[data-rarity="GALLERY"]::after, .team-slot[data-club][data-rarity="GALLERY"]::after {
+  border-color: var(--c2); box-shadow: 0 0 0 1px rgba(217, 194, 255, .5) inset;
+  clip-path: inset(0 round 46px 46px 6px 6px);
+}
+.player-card[data-rarity="GALLERY"] .card-rating { color: #f1e6ff; }
+.player-card[data-rarity="GALLERY"] .card-head { padding-inline: 8px; }
+.player-card[data-rarity="GALLERY"] h3 { text-align: center; color: #f6efff; }
+.player-card[data-rarity="GALLERY"] .player-card-main { border-top-color: #d9c2ff; }
+.player-card.is-pack-pull[data-rarity="GALLERY"] { animation-name: pull-elite; animation-duration: 1100ms; }
+.detail-card[data-rarity="GALLERY"] { clip-path: inset(0 round 90px 90px 18px 18px); }
+.detail-card[data-rarity="GALLERY"]::before { clip-path: inset(0 round 84px 84px 13px 13px); }
+.detail-card[data-rarity="GALLERY"]::after { clip-path: inset(0 round 78px 78px 9px 9px); }
+.team-slot[data-club][data-rarity="GALLERY"] { clip-path: inset(0 round 26px 26px 6px 6px); }
+.team-slot[data-club][data-rarity="GALLERY"]::before { clip-path: inset(0 round 23px 23px 4px 4px); }
+.team-slot[data-club][data-rarity="GALLERY"]::after { clip-path: inset(0 round 20px 20px 3px 3px); }
+.team-slot[data-rarity="GALLERY"] .team-slot-face { border-color: #d9c2ff; box-shadow: 0 0 14px rgba(185, 140, 255, .5); }
+.team-pick[data-rarity="GALLERY"] b, .catalogue-row[data-rarity="GALLERY"] .catalogue-rating, .catalogue-row[data-rarity="GALLERY"] .catalogue-rarity { color: #d9c2ff; }
+.market-row[data-rarity="GALLERY"], .trade-chip[data-rarity="GALLERY"] { border-left-color: #b98cff; }
+.league-card-panel[data-rarity="GALLERY"] { border-color: #d9c2ff; }
+
+/* Récompenses de carte dans la boutique de la Galerie */
+.gal-reward-title { margin: 8px 0 0; }
+.gal-rewards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.gal-reward {
+  --c1: #3a4258; --c2: #8f96ad; --m1: 40%; --m2: 30%; --club-dark: #0a0e1a;
+  position: relative; display: grid; gap: 6px; justify-items: center; text-align: center; padding: 22px 14px 14px;
+  border: 2px solid #d9c2ff; border-radius: 80px 80px 14px 14px; color: #f6efff;
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 22%, rgba(255, 255, 255, .22), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--c1) 55%, var(--club-dark)), var(--club-dark));
+  box-shadow: 0 0 22px rgba(185, 140, 255, .28), inset 0 0 0 3px color-mix(in srgb, var(--c2) 55%, transparent);
+}
+.gal-reward-top { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; }
+.gal-reward-rating { font: 400 40px/1 Impact, "Arial Narrow", sans-serif; }
+.gal-reward-pos { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #d9c2ff; }
+.gal-reward-name { font-size: 18px; }
+.gal-reward-club { font-size: 12px; opacity: .8; }
+.gal-reward-tag { font-size: 10px; font-weight: 800; letter-spacing: .2em; color: #d9c2ff; }
+.gal-reward button { margin-top: 6px; width: 100%; }
+.gal-reward.is-owned { opacity: .75; }
