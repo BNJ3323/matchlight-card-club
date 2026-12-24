@@ -127,6 +127,15 @@ export function createChanceStage() {
     const pool = forwards.length ? forwards : squad.filter((player) => player.position !== "GK");
     return pool.length ? pool[(chance.minute * 7 + chance.runner) % pool.length].name : null;
   };
+  // The name of the defender (or goalkeeper) who makes the play, taken among the right positions of the defending side.
+  const defenderNameOf = (chance, index) => {
+    const squad = info?.lineups?.()?.[chance.side === "home" ? "away" : "home"];
+    if (!squad?.length) return null;
+    const lines = index === 0 ? /^GK$/ : index <= 4 ? /^(CB|LB|RB|LWB|RWB|SW|DF|D)$/ : /^(CM|CDM|CAM|LM|RM|MF|M|AM|DM)$/;
+    const pool = squad.filter((player) => lines.test(player.position));
+    const any = pool.length ? pool : squad.filter((player) => player.position !== "GK");
+    return any.length ? any[(chance.minute * 7 + index * 3) % any.length].name : null;
+  };
   let raf = 0;
   let last = 0;
   let presence = 0;
@@ -186,6 +195,10 @@ export function createChanceStage() {
       const target = view.highlight.team === "def" ? view.defenders[view.highlight.index] : view.attackers[view.highlight.index];
       halo(ctx, target, time, "#7ee0ff");
       text(ctx, view.highlight.label, px(target.x), py(target.y) - 28, 15, "#7ee0ff");
+      if (view.highlight.team === "def") {
+        const defenderName = defenderNameOf(chance, view.highlight.index);
+        if (defenderName) text(ctx, defenderName, px(target.x), py(target.y) + 32, 15, "#7ee0ff");
+      }
     }
     for (let i = 3; i >= 1; i -= 1) {
       const earlier = scene(chance, Math.max(0, progress - i * 0.025));
