@@ -6514,3 +6514,123 @@ BEGIN$n$);
   END IF;
 END
 $patch$;
+
+-- Discord notifications for the cups (channel "coupe"): a cup is created, somebody joins, and a reminder
+-- with a ping 5 minutes before each cup match. The webhook is the vault secret `discord_webhook_coupe`
+-- (never written in the code); without it nothing is sent.
+ALTER TABLE public.cup_matches ADD COLUMN IF NOT EXISTS discord_reminded_at timestamptz;
+
+CREATE OR REPLACE FUNCTION public.matchlight_cup_discord_post(p_body jsonb)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_url text;
+BEGIN
+  SELECT decrypted_secret INTO v_url FROM vault.decrypted_secrets WHERE name = 'discord_webhook_coupe' LIMIT 1;
+  IF v_url IS NULL THEN RETURN; END IF;
+  PERFORM net.http_post(url := v_url, body := p_body || jsonb_build_object('username', 'Coupe'));
+EXCEPTION WHEN OTHERS THEN
+  NULL; -- a Discord problem must never block a player
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_cup_discord_created()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_owner text;
+BEGIN
+  SELECT regexp_replace(coalesce(name, 'Un joueur'), '([\\*_~`|>#\[\]])', '\\\1', 'g') INTO v_owner FROM public.accounts WHERE id = NEW.owner_id;
+  PERFORM public.matchlight_cup_discord_post(jsonb_build_object(
+    'allowed_mentions', jsonb_build_object('parse', '[]'::jsonb),
+    'embeds', jsonb_build_array(jsonb_build_object(
+      'title', format('🏆 Nouvelle coupe : %s', NEW.name),
+      'description', format('**%s** vient de créer une coupe. Rejoins-la depuis l''onglet Coupe ! (1/8)', coalesce(v_owner, 'Un joueur')),
+      'color', 15844367))));
+  RETURN NULL;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_cup_discord_joined()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_cup public.cups%ROWTYPE;
+  v_name text;
+  v_count integer;
+BEGIN
+  SELECT * INTO v_cup FROM public.cups WHERE id = NEW.cup_id;
+  IF NOT FOUND OR v_cup.owner_id = NEW.account_id THEN RETURN NULL; END IF; -- the owner is announced by the creation
+  SELECT regexp_replace(coalesce(name, 'Un joueur'), '([\\*_~`|>#\[\]])', '\\\1', 'g') INTO v_name FROM public.accounts WHERE id = NEW.account_id;
+  SELECT count(*) INTO v_count FROM public.cup_members WHERE cup_id = NEW.cup_id;
+  PERFORM public.matchlight_cup_discord_post(jsonb_build_object(
+    'allowed_mentions', jsonb_build_object('parse', '[]'::jsonb),
+    'embeds', jsonb_build_array(jsonb_build_object(
+      'title', format('➕ %s a rejoint %s', coalesce(v_name, 'Un joueur'), v_cup.name),
+      'description', CASE WHEN v_count >= 8 THEN 'La coupe est complète : le tirage au sort est fait, les quarts de finale arrivent !'
+        ELSE format('%s/8 joueurs inscrits.', v_count) END,
+      'color', CASE WHEN v_count >= 8 THEN 5763719 ELSE 3447003 END))));
+  RETURN NULL;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS matchlight_cup_discord_created ON public.cups;
+CREATE TRIGGER matchlight_cup_discord_created AFTER INSERT ON public.cups
+  FOR EACH ROW EXECUTE FUNCTION public.matchlight_cup_discord_created();
+DROP TRIGGER IF EXISTS matchlight_cup_discord_joined ON public.cup_members;
+CREATE TRIGGER matchlight_cup_discord_joined AFTER INSERT ON public.cup_members
+  FOR EACH ROW EXECUTE FUNCTION public.matchlight_cup_discord_joined();
+
+-- Reminder 5 minutes before a cup match, pinging both players that linked their Discord account.
+CREATE OR REPLACE FUNCTION public.matchlight_cup_discord_remind()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_row record;
+  v_sent integer := 0;
+  v_home text;
+  v_away text;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM vault.decrypted_secrets WHERE name = 'discord_webhook_coupe') THEN RETURN 0; END IF;
+  FOR v_row IN
+    UPDATE public.cup_matches AS m SET discord_reminded_at = now()
+    WHERE m.discord_reminded_at IS NULL AND m.status IN ('scheduled', 'locked')
+      AND m.home_id IS NOT NULL AND m.away_id IS NOT NULL
+      AND m.kickoff_at > now() AND m.kickoff_at <= now() + interval '5 minutes'
+    RETURNING m.id, m.cup_id, m.round, m.home_id, m.away_id, m.kickoff_at
+  LOOP
+    SELECT CASE WHEN l.discord_id IS NOT NULL THEN '<@' || l.discord_id || '>' ELSE '**' || regexp_replace(coalesce(a.name, 'Joueur'), '([\\*_~`|>#\[\]])', '\\\1', 'g') || '**' END
+      INTO v_home FROM public.accounts a LEFT JOIN public.discord_links l ON l.account_id = a.id WHERE a.id = v_row.home_id;
+    SELECT CASE WHEN l.discord_id IS NOT NULL THEN '<@' || l.discord_id || '>' ELSE '**' || regexp_replace(coalesce(a.name, 'Joueur'), '([\\*_~`|>#\[\]])', '\\\1', 'g') || '**' END
+      INTO v_away FROM public.accounts a LEFT JOIN public.discord_links l ON l.account_id = a.id WHERE a.id = v_row.away_id;
+    PERFORM public.matchlight_cup_discord_post(jsonb_build_object(
+      'content', format('⏰ %s : %s contre %s, coup d''envoi dans 5 minutes (%s). Vérifie ton équipe !',
+        CASE v_row.round WHEN 1 THEN 'Quart de finale' WHEN 2 THEN 'Demi-finale' ELSE 'Finale' END,
+        v_home, v_away, to_char(v_row.kickoff_at AT TIME ZONE 'Europe/Paris', 'HH24"h"MI')),
+      'allowed_mentions', jsonb_build_object('users', coalesce((
+        SELECT jsonb_agg(l.discord_id) FROM public.discord_links l WHERE l.account_id IN (v_row.home_id, v_row.away_id)), '[]'::jsonb))));
+    v_sent := v_sent + 1;
+  END LOOP;
+  RETURN v_sent;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_cup_discord_post(jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_discord_created() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_discord_joined() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_cup_discord_remind() FROM PUBLIC, anon, authenticated;
+
+SELECT cron.unschedule('matchlight-cup-discord-remind') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'matchlight-cup-discord-remind');
+SELECT cron.schedule('matchlight-cup-discord-remind', '* * * * *', $cron$SELECT public.matchlight_cup_discord_remind()$cron$);
