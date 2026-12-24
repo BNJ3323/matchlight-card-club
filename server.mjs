@@ -854,6 +854,7 @@ export function createAppServer({
             ranking: Boolean(supabaseConfig),
             trades: Boolean(supabaseConfig),
             bets: Boolean(supabaseConfig),
+            gallery: Boolean(supabaseConfig),
             realBets: Boolean(supabaseConfig && env.FOOTBALL_DATA_TOKEN),
             discord: Boolean(discord?.enabled)
           });
