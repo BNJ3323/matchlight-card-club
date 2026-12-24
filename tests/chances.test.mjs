@@ -219,3 +219,11 @@ test("no defender follows the ball once the shot is taken", async () => {
     assert.ok(Math.max(...moved) < 0.05, `${kind} ${minute}: a defender moved ${Math.max(...moved)} after the strike`);
   }
 });
+
+test("changes made by hand are listed but never played as pitch actions", () => {
+  const sub = { minute: 40, side: "home", type: "sub", cardId: "a", name: "Out", position: "CM", sub: { id: "b", name: "In", position: "CM" } };
+  const plain = buildTimeline("seed", [], []);
+  const withSub = buildTimeline("seed", [], [sub]);
+  assert.equal(withSub.filter((action) => action.kind === "incident").length, 0);
+  assert.equal(withSub.length, plain.length);
+});

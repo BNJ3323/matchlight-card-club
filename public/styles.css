@@ -1940,3 +1940,22 @@ img, svg, canvas, video { max-width: 100%; }
 .bet-tag { font-style: normal; font-size: 11px; padding: 2px 6px; margin-right: 6px; border: 1px solid var(--line-strong); }
 .bet-tag[data-kind="league"] { border-color: var(--c1); }
 @media (max-width: 520px) { .bet-sections button { flex: 1 1 auto; padding: 10px 8px; font-size: 14px; } }
+
+/* Live changes (league match) */
+.subs { display: grid; gap: 10px; margin: 12px 0; padding: 14px; border: 1px solid var(--line-strong); border-left: 3px solid var(--c1); background: rgba(255,255,255,.03); }
+.subs-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.subs-count { font-size: 13px; opacity: .8; }
+.subs-note { margin: 0; font-size: 13px; opacity: .75; }
+.subs-step { margin: 6px 0 0; font-size: 15px; }
+.subs-step b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; background: var(--c1); color: #07101f; font-size: 13px; }
+.subs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.sub-player { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--white); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.sub-player em { font-style: normal; font-size: 11px; opacity: .65; min-width: 28px; }
+.sub-player span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-player i { font-style: normal; }
+.sub-player:hover:not(:disabled) { border-color: var(--c2); }
+.sub-player[aria-pressed="true"] { background: var(--c1); border-color: var(--c1); color: #07101f; }
+.sub-player:disabled { opacity: .35; cursor: not-allowed; }
+.subs-summary { margin: 0; font-size: 15px; }
+.subs-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.league-event.is-sub b + span { opacity: .9; }

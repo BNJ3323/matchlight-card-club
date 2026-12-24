@@ -160,7 +160,7 @@ const durationOf = (action) => (action.kind === "incident" ? INCIDENT_SECONDS : 
 export function buildTimeline(seed, goals, incidents = [], tactics) {
   const mandatory = [
     ...goals.map((event) => ({ ...goalChance(seed, event, tactics), event })),
-    ...incidents.map((incident) => incidentAction(seed, incident))
+    ...incidents.filter((incident) => incident.type !== "sub").map((incident) => incidentAction(seed, incident))
   ];
   let budget = STOPPAGE_BUDGET - mandatory.reduce((sum, action) => sum + durationOf(action), 0);
   const extras = [];

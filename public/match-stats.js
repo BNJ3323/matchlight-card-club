@@ -42,7 +42,7 @@ export function matchStats(seed, goals, incidents, elapsed, tactics) {
     if (incident.minute > minute) continue;
     if (incident.type === "yellow") stats.yellows[incident.side] += 1;
     if (incident.type === "red") stats.reds[incident.side] += 1;
-    if (incident.type === "injury" && incident.sub) stats.substitutions[incident.side] += 1;
+    if ((incident.type === "injury" || incident.type === "sub") && incident.sub) stats.substitutions[incident.side] += 1;
   }
   for (const side of SIDES) {
     // Fouls: a steady rhythm for each team, plus the ones that were punished.

@@ -119,6 +119,7 @@ async function start({ token = "t0ken" } = {}) {
     if (url.endsWith("/auth/v1/user")) return json(user);
     if (url.includes("/rpc/matchlight_real_sync")) return json({ matches: 3, settled: 0 });
     if (url.includes("/rpc/matchlight_bets_list")) return json({ credits: 500, maxStake: 1000, matches: [], bets: [] });
+    if (url.includes("/rpc/matchlight_league_substitute")) return json({ minute: 41, out: "A", in: "B" });
     if (url.includes("/rpc/matchlight_league_bets_list")) return json({ credits: 500, maxStake: 1000, matches: [], bets: [] });
     if (url.includes("/rpc/matchlight_league_bet_place")) return json({ id: 2, odds: 3.2, stake: 50, credits: 450 });
     if (url.includes("/rpc/matchlight_bet_place")) return json({ id: 1, odds: 2.1, stake: 100, credits: 400 });
@@ -177,4 +178,12 @@ test("placing a bet sends only the match, the result and the stake to the databa
   const call = calls.find((c) => c.url.includes("/rpc/matchlight_bet_place"));
   assert.deepEqual(call.body, { p_match: 77, p_pick: "D", p_stake: 100 });
   assert.equal((await send("/api/bets", "POST", { matchId: 77, pick: "D", stake: 5000 })).status, 400);
+});
+
+test("a live change goes to the database with the ids of the two players", async () => {
+  const { send, calls } = await start({ token: "" });
+  assert.equal((await send("/api/league/substitute", "POST", { matchId: 5, out: "card-a", in: "card-b" })).status, 200);
+  const call = calls.find((c) => c.url.includes("/rpc/matchlight_league_substitute"));
+  assert.deepEqual(call.body, { p_match: 5, p_out: "card-a", p_in: "card-b" });
+  assert.equal((await send("/api/league/substitute", "POST", { matchId: 5, out: "card-a" })).status, 400);
 });

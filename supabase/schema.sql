@@ -6888,3 +6888,243 @@ GRANT EXECUTE ON FUNCTION public.matchlight_league_bet_place(bigint, text, integ
 SELECT cron.unschedule('matchlight-league-bets-settle') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'matchlight-league-bets-settle');
 SELECT cron.schedule('matchlight-league-bets-settle', '* * * * *', $cron$SELECT public.matchlight_league_bets_settle()$cron$);
 NOTIFY pgrst, 'reload schema';
+
+-- Live changes -------------------------------------------------------------------------------
+-- During a league match each manager can make changes: 5 per match, plus one more for every red card
+-- his team gets (to repair the team after the sent-off player). A change is stored with the frozen
+-- team sheet (`subs`: effective minute, player going out, player coming in) and takes effect from the
+-- next minute, so nothing already shown ever changes. The player who comes in can score, assist and be
+-- booked; goals, cards and injuries drawn for a place go to whoever stands in it.
+
+-- Bench players that have not been brought on by hand.
+CREATE OR REPLACE FUNCTION public.matchlight_bench_left(p_lineup jsonb)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT coalesce(jsonb_agg(b ORDER BY ord), '[]'::jsonb)
+  FROM jsonb_array_elements(coalesce(p_lineup -> 'bench', '[]'::jsonb)) WITH ORDINALITY AS t(b, ord)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(coalesce(p_lineup -> 'subs', '[]'::jsonb)) AS s
+    WHERE s -> 'in' ->> 'id' = b ->> 'id');
+$function$;
+
+-- Who stands in the place of a starter at a given minute (the starter himself unless he was replaced by hand).
+CREATE OR REPLACE FUNCTION public.matchlight_lineup_occupant(p_lineup jsonb, p_card text, p_minute integer)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_cur jsonb;
+  v_next jsonb;
+  v_i integer;
+BEGIN
+  SELECT s INTO v_cur FROM jsonb_array_elements(coalesce(p_lineup -> 'starters', '[]'::jsonb)) AS s
+  WHERE jsonb_typeof(s) = 'object' AND s ->> 'id' = p_card LIMIT 1;
+  IF v_cur IS NULL THEN
+    SELECT s -> 'in' INTO v_cur FROM jsonb_array_elements(coalesce(p_lineup -> 'subs', '[]'::jsonb)) AS s
+    WHERE s -> 'in' ->> 'id' = p_card LIMIT 1;
+  END IF;
+  FOR v_i IN 1..12 LOOP
+    SELECT s -> 'in' INTO v_next FROM jsonb_array_elements(coalesce(p_lineup -> 'subs', '[]'::jsonb)) WITH ORDINALITY AS t(s, ord)
+    WHERE s ->> 'cardId' = v_cur ->> 'id' AND (s ->> 'minute')::integer <= p_minute
+    ORDER BY (s ->> 'minute')::integer, ord LIMIT 1;
+    EXIT WHEN v_next IS NULL;
+    v_cur := v_next;
+  END LOOP;
+  RETURN v_cur;
+END;
+$function$;
+
+-- A card, red card or injury drawn for a starter falls on whoever is in his place at that minute;
+-- an injured player's replacement comes from the bench players not already used.
+CREATE OR REPLACE FUNCTION public.matchlight_incident_remap(p_incident jsonb, p_lineup jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_occ jsonb;
+  v_out jsonb := p_incident;
+BEGIN
+  IF jsonb_array_length(coalesce(p_lineup -> 'subs', '[]'::jsonb)) = 0 THEN RETURN p_incident; END IF;
+  v_occ := public.matchlight_lineup_occupant(p_lineup, p_incident ->> 'cardId', (p_incident ->> 'minute')::integer);
+  IF v_occ IS NOT NULL AND v_occ ->> 'id' <> p_incident ->> 'cardId' THEN
+    v_out := v_out || jsonb_build_object('cardId', v_occ ->> 'id', 'playerId', v_occ ->> 'playerId', 'name', v_occ ->> 'name', 'position', v_occ ->> 'position');
+  END IF;
+  IF p_incident ->> 'type' = 'injury' THEN
+    v_out := v_out || jsonb_build_object('sub', public.matchlight_pick_substitute(public.matchlight_bench_left(p_lineup), v_out ->> 'position'));
+  END IF;
+  RETURN v_out;
+END;
+$function$;
+
+-- The players on the pitch for one side at a given minute (starters and substitutes, minus the sent-off,
+-- the injured and the replaced), with their cards and whether they are booked.
+CREATE OR REPLACE FUNCTION public.matchlight_league_squad(p_id bigint, p_home jsonb, p_away jsonb, p_side text, p_minute integer)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_lineup jsonb := CASE WHEN p_side = 'home' THEN p_home ELSE p_away END;
+  v_inc jsonb;
+  v_used integer;
+  v_reds integer;
+BEGIN
+  v_inc := coalesce((SELECT jsonb_agg(i) FROM jsonb_array_elements(public.matchlight_league_incidents(p_id, p_home, p_away)) AS i
+                     WHERE i ->> 'side' = p_side AND (i ->> 'minute')::integer <= p_minute), '[]'::jsonb);
+  v_used := jsonb_array_length(coalesce(v_lineup -> 'subs', '[]'::jsonb));
+  SELECT count(*) INTO v_reds FROM jsonb_array_elements(v_inc) AS i WHERE i ->> 'type' = 'red';
+  RETURN jsonb_build_object(
+    'used', v_used, 'limit', 5 + v_reds, 'redCards', v_reds,
+    'onPitch', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('id', c ->> 'id', 'name', c ->> 'name', 'position', c ->> 'position', 'rating', c -> 'rating',
+        'booked', EXISTS (SELECT 1 FROM jsonb_array_elements(v_inc) AS y WHERE y ->> 'type' = 'yellow' AND y ->> 'cardId' = c ->> 'id')) ORDER BY ord)
+      FROM (
+        SELECT s AS c, ord FROM jsonb_array_elements(coalesce(v_lineup -> 'starters', '[]'::jsonb)) WITH ORDINALITY AS t(s, ord)
+        WHERE jsonb_typeof(s) = 'object'
+        UNION ALL
+        SELECT s -> 'in', 100 + ord FROM jsonb_array_elements(coalesce(v_lineup -> 'subs', '[]'::jsonb)) WITH ORDINALITY AS t(s, ord)
+        WHERE (s ->> 'minute')::integer <= p_minute + 1
+        UNION ALL
+        SELECT x -> 'sub', 200 + ord FROM jsonb_array_elements(v_inc) WITH ORDINALITY AS t(x, ord)
+        WHERE x ->> 'type' = 'injury' AND jsonb_typeof(x -> 'sub') = 'object'
+      ) AS p
+      WHERE NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(v_inc) AS y WHERE y ->> 'type' IN ('red', 'injury') AND y ->> 'cardId' = p.c ->> 'id')
+        AND NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(coalesce(v_lineup -> 'subs', '[]'::jsonb)) AS s
+        WHERE s ->> 'cardId' = p.c ->> 'id' AND (s ->> 'minute')::integer <= p_minute + 1)
+    ), '[]'::jsonb),
+    'bench', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('id', b ->> 'id', 'name', b ->> 'name', 'position', b ->> 'position', 'rating', b -> 'rating') ORDER BY ord)
+      FROM jsonb_array_elements(coalesce(v_lineup -> 'bench', '[]'::jsonb)) WITH ORDINALITY AS t(b, ord)
+      WHERE jsonb_typeof(b) = 'object'
+        AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v_lineup -> 'subs', '[]'::jsonb)) AS s WHERE s -> 'in' ->> 'id' = b ->> 'id')
+        AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_inc) AS x WHERE x ->> 'type' = 'injury' AND x -> 'sub' ->> 'id' = b ->> 'id')
+    ), '[]'::jsonb));
+END;
+$function$;
+
+-- Patch the incidents, the goals and the two live read functions (each patch is skipped when already applied).
+DO $patch$
+DECLARE
+  v text;
+  v_old text;
+BEGIN
+  -- incidents: cards and injuries fall on whoever is in the place, and the changes are listed
+  v := pg_get_functiondef('public.matchlight_league_incidents(bigint, jsonb, jsonb)'::regprocedure);
+  IF position('matchlight_incident_remap' in v) = 0 THEN
+  v_old := E'  RETURN coalesce((\n    SELECT jsonb_agg(e ORDER BY (e ->> ''minute'')::integer, e ->> ''side'', CASE e ->> ''type'' WHEN ''yellow'' THEN 0 WHEN ''red'' THEN 1 ELSE 2 END)';
+  IF position(v_old in v) = 0 THEN RAISE EXCEPTION 'anchor incidents'; END IF;
+  v := replace(v, v_old, E'  SELECT coalesce(jsonb_agg(CASE WHEN e ->> ''type'' IN (''yellow'', ''red'', ''injury'')\n      THEN public.matchlight_incident_remap(e, CASE WHEN e ->> ''side'' = ''home'' THEN p_home ELSE p_away END) ELSE e END), ''[]''::jsonb)\n    INTO v_out FROM jsonb_array_elements(v_out) AS e;\n  v_out := v_out || coalesce((\n    SELECT jsonb_agg(jsonb_build_object(''minute'', (s ->> ''minute'')::integer, ''side'', m.side, ''type'', ''sub'', ''manual'', true,\n      ''cardId'', s ->> ''cardId'', ''playerId'', o ->> ''playerId'', ''name'', o ->> ''name'', ''position'', o ->> ''position'', ''sub'', s -> ''in''))\n    FROM (VALUES (''home'', p_home), (''away'', p_away)) AS m(side, lineup)\n    CROSS JOIN LATERAL jsonb_array_elements(coalesce(m.lineup -> ''subs'', ''[]''::jsonb)) AS s\n    CROSS JOIN LATERAL (SELECT public.matchlight_lineup_occupant(m.lineup, s ->> ''cardId'', 0) AS o) AS oo\n  ), ''[]''::jsonb);\n' || v_old);
+  EXECUTE v;
+  END IF;
+
+  -- goals: a player who is replaced leaves the pool, the one who comes in joins it
+  v := pg_get_functiondef('public.matchlight_league_events(bigint, jsonb, jsonb)'::regprocedure);
+  IF position('''red'', ''injury'', ''sub''' in v) = 0 THEN
+  v_old := E'x ->> ''type'' IN (''red'', ''injury'') AND (x ->> ''minute'')::integer <= v_minute AND x ->> ''cardId'' = s ->> ''id'')';
+  IF position(v_old in v) = 0 THEN RAISE EXCEPTION 'anchor events 1'; END IF;
+  v := replace(v, v_old, E'x ->> ''type'' IN (''red'', ''injury'', ''sub'') AND (x ->> ''minute'')::integer <= v_minute AND x ->> ''cardId'' = s ->> ''id'')');
+  v_old := E'WHERE x ->> ''side'' = v_side AND x ->> ''type'' = ''injury'' AND jsonb_typeof(x -> ''sub'') = ''object'' AND (x ->> ''minute'')::integer <= v_minute';
+  IF position(v_old in v) = 0 THEN RAISE EXCEPTION 'anchor events 2'; END IF;
+  v := replace(v, v_old, E'WHERE x ->> ''side'' = v_side AND x ->> ''type'' IN (''injury'', ''sub'') AND jsonb_typeof(x -> ''sub'') = ''object'' AND (x ->> ''minute'')::integer <= v_minute\n          AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_inc) AS y WHERE y ->> ''side'' = v_side AND y ->> ''type'' IN (''red'', ''injury'', ''sub'')\n            AND (y ->> ''minute'')::integer <= v_minute AND y ->> ''cardId'' = x -> ''sub'' ->> ''id'')');
+  EXECUTE v;
+  END IF;
+
+  -- live match and spectators: the changes are listed apart from the cards, and I get my squad
+  v := pg_get_functiondef('public.matchlight_league_live()'::regprocedure);
+  IF position('''substitutions''' in v) = 0 THEN
+  v_old := E'AS i WHERE (i ->> ''minute'')::integer <= v_minute), ''[]''::jsonb), ''pause'',';
+  IF position(v_old in v) = 0 THEN RAISE EXCEPTION 'anchor live 1'; END IF;
+  v := replace(v, v_old, E'AS i WHERE (i ->> ''minute'')::integer <= v_minute AND i ->> ''type'' <> ''sub''), ''[]''::jsonb), ''substitutions'', coalesce((SELECT jsonb_agg(i) FROM jsonb_array_elements(public.matchlight_league_incidents(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS i WHERE (i ->> ''minute'')::integer <= v_minute AND i ->> ''type'' = ''sub''), ''[]''::jsonb), ''pause'',');
+  v_old := E'''others'', v_others';
+  IF position(v_old in v) = 0 THEN RAISE EXCEPTION 'anchor live 2'; END IF;
+  v := replace(v, v_old, E'''others'', v_others, ''squad'', public.matchlight_league_squad(v_match.id, v_match.home_lineup, v_match.away_lineup, CASE WHEN v_match.home_id = v_user_id THEN ''home'' ELSE ''away'' END, v_minute)');
+  EXECUTE v;
+  END IF;
+
+  v := pg_get_functiondef('public.matchlight_league_watch(bigint)'::regprocedure);
+  IF position('''substitutions''' in v) = 0 THEN
+  v_old := E'AS i WHERE (i ->> ''minute'')::integer <= v_minute), ''[]''::jsonb), ''pause'',';
+  IF position(v_old in v) = 0 THEN RAISE EXCEPTION 'anchor watch'; END IF;
+  v := replace(v, v_old, E'AS i WHERE (i ->> ''minute'')::integer <= v_minute AND i ->> ''type'' <> ''sub''), ''[]''::jsonb), ''substitutions'', coalesce((SELECT jsonb_agg(i) FROM jsonb_array_elements(public.matchlight_league_incidents(v_match.id, v_match.home_lineup, v_match.away_lineup)) AS i WHERE (i ->> ''minute'')::integer <= v_minute AND i ->> ''type'' = ''sub''), ''[]''::jsonb), ''pause'',');
+  EXECUTE v;
+  END IF;
+END
+$patch$;
+
+-- Makes one change in my live league match.
+CREATE OR REPLACE FUNCTION public.matchlight_league_substitute(p_match bigint, p_out text, p_in text)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid := public.matchlight_ensure_account();
+  v_match public.league_matches%ROWTYPE;
+  v_side text;
+  v_lineup jsonb;
+  v_minute integer;
+  v_squad jsonb;
+  v_out jsonb;
+  v_in jsonb;
+  v_new jsonb;
+BEGIN
+  SELECT * INTO v_match FROM public.league_matches WHERE id = p_match FOR UPDATE;
+  IF NOT FOUND OR v_user_id NOT IN (v_match.home_id, v_match.away_id) THEN
+    RAISE EXCEPTION 'Tu ne joues pas ce match.' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_match.status <> 'locked' OR v_match.kickoff_at > now() OR public.matchlight_league_elapsed(v_match) >= 200
+     OR NOT coalesce((v_match.home_lineup ->> 'complete')::boolean, false) OR NOT coalesce((v_match.away_lineup ->> 'complete')::boolean, false) THEN
+    RAISE EXCEPTION 'Les changements ne sont possibles que pendant le match.' USING ERRCODE = 'P0001';
+  END IF;
+  v_minute := least(90, floor(public.matchlight_league_elapsed(v_match))::integer);
+  IF v_minute > 88 THEN
+    RAISE EXCEPTION 'Il est trop tard pour faire un changement.' USING ERRCODE = 'P0001';
+  END IF;
+  v_side := CASE WHEN v_match.home_id = v_user_id THEN 'home' ELSE 'away' END;
+  v_lineup := CASE WHEN v_side = 'home' THEN v_match.home_lineup ELSE v_match.away_lineup END;
+  v_squad := public.matchlight_league_squad(v_match.id, v_match.home_lineup, v_match.away_lineup, v_side, v_minute);
+  SELECT c INTO v_out FROM jsonb_array_elements(v_squad -> 'onPitch') AS c WHERE c ->> 'id' = p_out;
+  IF v_out IS NULL THEN
+    RAISE EXCEPTION 'Ce joueur n’est plus sur le terrain.' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT c INTO v_in FROM jsonb_array_elements(v_squad -> 'bench') AS c WHERE c ->> 'id' = p_in;
+  IF v_in IS NULL THEN
+    RAISE EXCEPTION 'Ce remplaçant n’est pas disponible.' USING ERRCODE = 'P0001';
+  END IF;
+  IF (v_out ->> 'position' = 'GK') IS DISTINCT FROM (v_in ->> 'position' = 'GK') THEN
+    RAISE EXCEPTION 'Un gardien ne peut être remplacé que par un gardien, et inversement.' USING ERRCODE = 'P0001';
+  END IF;
+  IF (v_squad ->> 'used')::integer >= (v_squad ->> 'limit')::integer THEN
+    RAISE EXCEPTION 'Tu as utilisé tous tes changements.' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT b INTO v_in FROM jsonb_array_elements(coalesce(v_lineup -> 'bench', '[]'::jsonb)) AS b WHERE b ->> 'id' = p_in;
+  v_new := jsonb_set(v_lineup, '{subs}', coalesce(v_lineup -> 'subs', '[]'::jsonb)
+    || jsonb_build_array(jsonb_build_object('minute', v_minute + 1, 'cardId', p_out, 'in', v_in)));
+  IF v_side = 'home' THEN
+    UPDATE public.league_matches SET home_lineup = v_new WHERE id = v_match.id;
+  ELSE
+    UPDATE public.league_matches SET away_lineup = v_new WHERE id = v_match.id;
+  END IF;
+  RETURN jsonb_build_object('minute', v_minute + 1, 'out', v_out ->> 'name', 'in', v_in ->> 'name');
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_bench_left(jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_lineup_occupant(jsonb, text, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_incident_remap(jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_league_squad(bigint, jsonb, jsonb, text, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_league_substitute(bigint, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_league_substitute(bigint, text, text) TO authenticated;
+NOTIFY pgrst, 'reload schema';
