@@ -8,6 +8,7 @@ import { createChanceStage } from "./chance-stage.js";
 import { liveState, matchElapsed } from "./chances.js";
 import { tacticsOf } from "./tactics.js";
 import { eventsMarkup as factsMarkup, pauseMarkup } from "./match-ui.js";
+import { substitutionsMarkup } from "./substitutions.js";
 import { liveTabsMarkup, matchStats, statsMarkup } from "./match-stats.js";
 import { capitalize, formatCountdown, readinessMessage } from "/league-domain.js";
 
@@ -210,6 +211,23 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     return liveState(liveSeed(), current().events, matchElapsed(current(), now()), current().incidents || [], tacticsOf(current().lineups));
   }
 
+  // Live changes: what the manager has picked so far (kept here because the screen is redrawn every second).
+  let subUi = { open: false, out: null, in: null };
+  let subBusy = false;
+  async function sendSubstitution() {
+    if (subBusy || !subUi.out || !subUi.in) return;
+    subBusy = true;
+    try {
+      const result = await requestJson("/api/league/substitute", { method: "POST", body: JSON.stringify({ matchId: live.matchId, out: subUi.out, in: subUi.in }) });
+      setToast(`Changement : ${result.out} sort, ${result.in} entre à la ${result.minute}’.`);
+      subUi = { open: false, out: null, in: null };
+    } catch (error) {
+      setToast(error.message, true);
+    }
+    subBusy = false;
+    await pollLive();
+  }
+
   // Only the two players can pause their match, not the ones who watch it.
   const canPause = () => Boolean(live && current() === live) || Boolean(watched && liveNow.some((m) => m.id === watched.matchId && m.mine));
 
@@ -245,10 +263,11 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
       <div class="league-live-bar" role="progressbar" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${minute}"><i style="width:${(minute / 90) * 100}%"></i></div>
       <div class="chance-slot" data-chance-slot></div>
       ${over || live.cup ? "" : pauseMarkup(live, now(), { canPause: canPause(), iAmHome: live.iAmHome })}
+      ${!over && !watched && live.squad && !live.cup ? substitutionsMarkup(live.squad, subUi, { minute }) : ""}
       ${liveTabsMarkup(liveTab)}
       ${liveTab === "stats"
-        ? statsMarkup(matchStats(liveSeed(), live.events, live.incidents || [], matchElapsed(live, now()), tacticsOf(live.lineups)), live.homeName, live.awayName)
-        : factsMarkup(shown, clock.incidents, live.homeName, live.awayName) || `<p class="league-copy">Aucun but pour l’instant.</p>`}
+        ? statsMarkup(matchStats(liveSeed(), live.events, [...(live.incidents || []), ...(live.substitutions || [])], matchElapsed(live, now()), tacticsOf(live.lineups)), live.homeName, live.awayName)
+        : factsMarkup(shown, clock.incidents, live.homeName, live.awayName, live.substitutions || []) || `<p class="league-copy">Aucun but pour l’instant.</p>`}
       ${watched ? `<button type="button" class="secondary-button" data-action="unwatch">${live === watched && data?.nextMatch && liveNow.some((m) => m.mine) ? "Revenir à mon match" : "Fermer le direct"}</button>` : ""}
     </article>${liveListMarkup()}`;
   }
@@ -448,7 +467,8 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     stage.setMatch({
       seed: liveSeed(), homeName: current().homeName, awayName: current().awayName,
       elapsed: () => (current() ? matchElapsed(current(), now()) : 0),
-      events: () => current()?.events || [], incidents: () => current()?.incidents || [], lineups: () => current()?.lineups
+      events: () => current()?.events || [], incidents: () => current()?.incidents || [], lineups: () => current()?.lineups,
+      substitutions: () => current()?.substitutions || []
     });
     const host = slot.closest("dialog") || document.body;
     if (stage.element.parentElement !== host) host.appendChild(stage.element);
@@ -526,6 +546,16 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     const action = event.target.closest("[data-action]")?.dataset.action;
     const pause = event.target.closest("[data-pause]");
     if (pause) return sendPause(pause.dataset.pause);
+    const subButton = event.target.closest("[data-sub-open], [data-sub-out], [data-sub-in], [data-sub-confirm], [data-sub-cancel]");
+    if (subButton) {
+      const data = subButton.dataset;
+      if (data.subOpen !== undefined) subUi = { open: true, out: null, in: null };
+      else if (data.subCancel !== undefined) subUi = { open: false, out: null, in: null };
+      else if (data.subOut) subUi = { ...subUi, out: data.subOut, in: null };
+      else if (data.subIn) subUi = { ...subUi, in: data.subIn };
+      else if (data.subConfirm !== undefined) return sendSubstitution();
+      return render();
+    }
     const liveTabButton = event.target.closest("[data-live-tab]");
     if (liveTabButton) { liveTab = liveTabButton.dataset.liveTab; return render(); }
     if (action === "unwatch") return unwatch();

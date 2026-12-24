@@ -114,6 +114,16 @@ export function createChanceStage() {
   element.appendChild(canvas);
   const ctx = canvas.getContext("2d");
   let info = null;
+  // The squad of one side as it is at a given minute: the changes already made are taken into account.
+  const squadAt = (side, minute) => {
+    let squad = [...(info?.lineups?.()?.[side] || [])];
+    for (const sub of info?.substitutions?.() || []) {
+      if (sub.side !== side || sub.minute > minute || !sub.sub) continue;
+      squad = squad.filter((player) => player.name !== sub.name);
+      squad.push({ name: sub.sub.name, position: sub.sub.position });
+    }
+    return squad;
+  };
   // The name of the player who takes the shot: the scorer, or a forward of the line-up when it is known.
   const shooterNameOf = (chance) => {
     if (chance.name) return chance.name;
@@ -121,7 +131,7 @@ export function createChanceStage() {
     const taker = chance.style === "penalty" ? "penalty" : chance.style === "freekick" ? "freeKick" : null;
     const chosen = taker && info?.lineups?.()?.[`${chance.side}Roles`]?.[taker];
     if (chosen) return chosen;
-    const squad = info?.lineups?.()?.[chance.side];
+    const squad = squadAt(chance.side, chance.minute);
     if (!squad?.length) return null;
     const forwards = squad.filter((player) => /^(ST|CF|LW|RW|CAM|LM|RM|CM|CDM|FW|MF|AM)$/.test(player.position));
     const pool = forwards.length ? forwards : squad.filter((player) => player.position !== "GK");
@@ -129,7 +139,7 @@ export function createChanceStage() {
   };
   // The name of the defender (or goalkeeper) who makes the play, taken among the right positions of the defending side.
   const defenderNameOf = (chance, index) => {
-    const squad = info?.lineups?.()?.[chance.side === "home" ? "away" : "home"];
+    const squad = squadAt(chance.side === "home" ? "away" : "home", chance.minute);
     if (!squad?.length) return null;
     const lines = index === 0 ? /^GK$/ : index <= 4 ? /^(CB|LB|RB|LWB|RWB|SW|DF|D)$/ : /^(CM|CDM|CAM|LM|RM|MF|M|AM|DM)$/;
     const pool = squad.filter((player) => lines.test(player.position));

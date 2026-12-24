@@ -305,6 +305,15 @@ export function createSupabaseApiHandler({
       }
       return sendJson(response, 200, await rpc("matchlight_match_pause", { p_kind: kind, p_id: id, p_action: action }, { accessToken }));
     }
+    if (request.method === "POST" && url.pathname === "/api/league/substitute") {
+      const payload = await readJson(request);
+      const id = Number(payload?.matchId);
+      const idOf = (value) => (typeof value === "string" && value.length > 0 && value.length <= 80 ? value : null);
+      const out = idOf(payload?.out);
+      const incoming = idOf(payload?.in);
+      if (!Number.isSafeInteger(id) || id < 1 || !out || !incoming) throw Object.assign(new Error("Demande invalide."), { status: 400 });
+      return sendJson(response, 200, await rpc("matchlight_league_substitute", { p_match: id, p_out: out, p_in: incoming }, { accessToken }));
+    }
     if (request.method === "GET" && url.pathname === "/api/league/live") {
       return sendJson(response, 200, await rpc("matchlight_league_live", {}, { accessToken }));
     }

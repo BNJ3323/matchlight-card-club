@@ -6,6 +6,21 @@
 //   They are replaced inside a longer text, longest first. Keep them long enough to never hit a name.
 // Apostrophes: every key is written with ’ (the translator reads ' as ’).
 export const MORE = {
+  "Tu ne joues pas ce match.": "You are not playing this match.",
+  "Les changements ne sont possibles que pendant le match.": "Changes can only be made during the match.",
+  "Il est trop tard pour faire un changement.": "It is too late to make a change.",
+  "Ce joueur n’est plus sur le terrain.": "This player is no longer on the pitch.",
+  "Ce remplaçant n’est pas disponible.": "This substitute is not available.",
+  "Un gardien ne peut être remplacé que par un gardien, et inversement.": "A goalkeeper can only be replaced by a goalkeeper, and vice versa.",
+  "Tu as utilisé tous tes changements.": "You have used all your changes.",
+  "Changements": "Changes", "Faire un changement": "Make a change", "Plus de changement": "No change left",
+  "Valider le changement": "Confirm the change",
+  "Qui sort du terrain ?": "Who comes off?", "Qui entre ?": "Who comes on?",
+  "Plus personne sur le banc.": "Nobody left on the bench.",
+  "Carton rouge : tu as un changement en plus pour remettre ton équipe en place. Le joueur exclu ne peut pas être remplacé.": "Red card: you get one extra change to put your team back in shape. The sent-off player cannot be replaced.",
+  "Tu peux faire 5 changements. Le remplaçant joue dès la minute suivante.": "You can make 5 changes. The substitute plays from the next minute.",
+  "Il est trop tard pour un changement.": "It is too late for a change.",
+  "Choisis un joueur qui sort puis un remplaçant (un gardien ne peut être remplacé que par un gardien).": "Pick a player to take off, then a substitute (a goalkeeper can only be replaced by a goalkeeper).",
   "Tu ne peux pas parier sur ton propre match.": "You can’t bet on your own match.",
   "Pronostique les matchs.": "Predict the matches.",
   "Matchs de ligue": "League matches", "Vrais matchs": "Real matches", "Ligue": "League", "Réel": "Real",
@@ -307,6 +322,10 @@ export const MORE = {
 };
 
 export const PATTERNS_MORE = [
+  [/^(\d+) \/ (\d+) faits$/, (m) => `${m[1]} / ${m[2]} made`],
+  [/^Changement : (.+) sort, (.+) entre à la (\d+)’\.$/, (m) => `Change: ${m[1]} off, ${m[2]} on at ${m[3]}’.`],
+  [/^(.+) sort, (.+) entre\.$/, (m) => `${m[1]} comes off, ${m[2]} comes on.`],
+  [/^(.+) remplacé par (.+)$/, (m) => `${m[1]} replaced by ${m[2]}`],
   [/^Journée (\d+) · (.+)$/, (m) => `Round ${m[1]} · ${m[2]}`],
   [/^Note générale (.+)$/, (m) => `Overall rating ${m[1]}`],
   [/^Mes paris \((\d+)\)$/, (m) => `My bets (${m[1]})`],

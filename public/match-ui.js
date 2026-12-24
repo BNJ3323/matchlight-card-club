@@ -8,14 +8,15 @@ export const PAUSE_SECONDS = 30;
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // Goals and incidents in the order they happened.
-export function eventsMarkup(goals, incidents, homeName, awayName) {
+export function eventsMarkup(goals, incidents, homeName, awayName, subs = []) {
   const rows = [
     ...goals.map((goal) => ({ ...goal, icon: "⚽", text: goal.name, assist: goal.assistName, kind: goal.kind })),
     ...incidents.map((incident) => ({
       ...incident,
       icon: incident.type === "injury" ? "🚑" : incident.type === "red" ? "🟥" : "🟨",
       text: incident.type === "injury" && incident.sub ? `${incident.name} (remplacé par ${incident.sub.name})` : incident.name
-    }))
+    })),
+    ...subs.map((sub) => ({ ...sub, icon: "🔁", text: `${sub.name} remplacé par ${sub.sub?.name}` }))
   ].sort((a, b) => a.minute - b.minute);
   if (!rows.length) return "";
   return `<ol class="league-events" aria-label="Faits de match">${rows.map((row) => `
