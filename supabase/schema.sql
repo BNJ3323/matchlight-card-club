@@ -6478,3 +6478,39 @@ $b$     OR EXISTS (SELECT 1 FROM public.lineup_teams AS t WHERE t.account_id = v
   EXECUTE v_def;
 END
 $patch$;
+
+-- Goals from a corner: about 1 open-play goal in 8 comes from a corner (`corner: true`) and the player who
+-- took it is the assist. The taker is picked for the whole match (an attacking midfielder or a winger first)
+-- and is never the scorer. Scorers, minutes and scores do not change.
+DO $patch$
+DECLARE
+  v_def text;
+  v_new text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_league_events(bigint, jsonb, jsonb)'::regprocedure);
+  IF position('v_corner' IN v_def) = 0 THEN
+    v_new := replace(v_def, $o$  v_assist jsonb;
+BEGIN$o$, $n$  v_assist jsonb;
+  v_corner boolean;
+BEGIN$n$);
+    v_new := replace(v_new, $o$      v_events := v_events || jsonb_build_array(jsonb_build_object($o$, $n$      v_corner := false;
+      IF v_kind = 'open' AND public.matchlight_league_u(p_id || ':' || v_side || ':c' || v_i) < 0.125 THEN
+        v_chosen_assist := public.matchlight_pick_card(p_id || ':' || v_side || ':corner', v_pool, 'assist', ARRAY[v_chosen ->> 'id']);
+        IF v_chosen_assist IS NOT NULL THEN
+          v_assist := v_chosen_assist;
+          v_corner := true;
+        END IF;
+      END IF;
+      v_events := v_events || jsonb_build_array(jsonb_build_object($n$);
+    v_new := replace(v_new, $o$  v_corner boolean;$o$, $n$  v_corner boolean;
+  v_chosen_assist jsonb;$n$);
+    v_new := replace(v_new, $o$ELSE jsonb_build_object('assistId', v_assist ->> 'id', 'assistName', v_assist ->> 'name') END);$o$,
+      $n$ELSE jsonb_build_object('assistId', v_assist ->> 'id', 'assistName', v_assist ->> 'name') END
+          || CASE WHEN v_corner THEN jsonb_build_object('corner', true) ELSE '{}'::jsonb END);$n$);
+    IF v_new = v_def OR position('v_corner := false' IN v_new) = 0 OR position('''corner'', true' IN v_new) = 0 OR position('v_chosen_assist jsonb' IN v_new) = 0 THEN
+      RAISE EXCEPTION 'league_events corner body changed';
+    END IF;
+    EXECUTE v_new;
+  END IF;
+END
+$patch$;
