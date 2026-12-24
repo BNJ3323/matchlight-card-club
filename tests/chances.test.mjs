@@ -200,3 +200,12 @@ test("missed penalties are rare enough for a 90% conversion", () => {
   assert.ok(missedPenalties / 3000 < 0.04, `${missedPenalties} missed penalties in 3000 matches`);
   assert.ok(missedPenalties > 0 && misses > 0);
 });
+
+test("a goal from a corner looks like one, and no other open-play goal does", () => {
+  const corner = goalChance("s", { minute: 30, side: "home", name: "Scorer", kind: "open", corner: true, assistName: "Taker" });
+  assert.equal(corner.style, "corner");
+  assert.equal(corner.assist, "Taker");
+  for (let minute = 1; minute <= 90; minute += 1) {
+    assert.notEqual(goalChance("s", { minute, side: "away", name: "Scorer", kind: "open" }).style, "corner", `minute ${minute}`);
+  }
+});

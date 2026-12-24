@@ -135,6 +135,9 @@ export function goalChance(seed, event, tactics) {
     style = tactics
       ? tacticalStyle(roll, wideShare(tactics[event.side], tactics[event.side === "home" ? "away" : "home"]), false)
       : OPEN_PLAY_STYLES[Math.floor(roll * OPEN_PLAY_STYLES.length)];
+    // The server says which goals come from a corner (and its taker is the assist): the others never look like one.
+    if (event.corner) style = "corner";
+    else if (style === "corner") style = "cross";
   } else style = roll < 0.08 ? "penalty" : undefined;
   return { ...makeChance(rand, event.minute, event.side, "goal", "goal", style), name: event.name, assist: event.assistName, goalKind: event.kind };
 }
