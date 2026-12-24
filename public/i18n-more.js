@@ -12,6 +12,7 @@ export const MORE = {
   "Set de Galerie invalide.": "Invalid Gallery set.",
   "Récompense invalide.": "Invalid reward.",
   "Galerie": "Gallery",
+  "Jetons de Galerie": "Gallery tokens",
   "Bronze": "Bronze",
   "Toutes les cartes qui sont passées par ton club.": "Every card that ever passed through your club.",
   "Chaque carte que tu as eue reste dans la Galerie, même vendue ou échangée. Complète les sets par championnat, club et saison pour monter de note (Bronze, Argent, Or, Platine) et gagner des jetons à dépenser dans la boutique.": "Every card you ever had stays in the Gallery, even sold or traded. Complete sets by league, club and season to raise their grade (Bronze, Silver, Gold, Platinum) and earn tokens to spend in the store.",
