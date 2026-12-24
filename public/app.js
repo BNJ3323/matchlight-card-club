@@ -16,6 +16,7 @@ import { createTradesView } from "/trades-view.js";
 import { createBetsView } from "/bets-view.js";
 import { createGalleryView } from "/gallery-view.js";
 import { createDailyReward } from "/daily.js";
+import { createGift } from "/gift.js";
 import { cardThemeStyle, cardThemeVars, kitMarkup, loadKits } from "/kit.js";
 import { initLanguage } from "/i18n.js";
 import { createSettings, loadTheme } from "/settings.js";
@@ -187,6 +188,7 @@ async function showGame() {
     setToast(`Impossible de charger le club : ${error.message}`, true);
   }
   await dailyReward.promptIfNeeded();
+  if (authEnabled) await giftReward.promptIfNeeded();
   if (authEnabled) profileDialog.promptIfNeeded();
   if (authEnabled && friendsEnabled) friendsView.enable();
   if (authEnabled && rankingEnabled) rankingView.enable();
@@ -842,6 +844,24 @@ const dailyReward = createDailyReward({
   onClaim: (result) => {
     clubState.credits = result.credits;
     elements.creditCount.textContent = result.credits.toLocaleString("fr-FR");
+  }
+});
+const giftReward = createGift({
+  requestJson,
+  setToast,
+  onOpen: async (result, gift) => {
+    await refreshClub({ includeCatalog: false }).catch(() => {});
+    if (isOpeningPack) return;
+    isOpeningPack = true;
+    renderState();
+    try {
+      const pack = { ...findPackType("ultimate"), name: gift.name, size: result.cards.length };
+      const played = await packRitual.play({ pack, open: async () => result });
+      if (played) setToast(`${gift.name} : ${result.cards[0].name} rejoint ta collection.`);
+    } finally {
+      isOpeningPack = false;
+      renderState();
+    }
   }
 });
 const profileDialog = createProfileDialog({

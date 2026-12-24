@@ -642,6 +642,16 @@ export function createSupabaseApiHandler({
       });
     }
 
+    if (request.method === "GET" && url.pathname === "/api/gift") {
+      return sendJson(response, 200, await rpc("matchlight_gift_status", {}, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/gift/claim") {
+      const payload = await readJson(request);
+      const gift = String(payload?.gift ?? "");
+      if (!/^[a-z0-9-]{1,40}$/.test(gift)) throw Object.assign(new Error("Cadeau invalide."), { status: 400 });
+      return sendJson(response, 200, await rpc("matchlight_gift_claim", { p_gift: gift }, { accessToken }));
+    }
+
     if (request.method === "GET" && url.pathname === "/api/daily") {
       return sendJson(response, 200, await rpc("matchlight_daily_status", {}, { accessToken }));
     }

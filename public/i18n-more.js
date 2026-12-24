@@ -6,6 +6,14 @@
 //   They are replaced inside a longer text, longest first. Keep them long enough to never hit a name.
 // Apostrophes: every key is written with ’ (the translator reads ' as ’).
 export const MORE = {
+  "Tu as déjà récupéré ce cadeau.": "You have already collected this gift.",
+  "Ce cadeau n’est pas disponible.": "This gift is not available.",
+  "Cadeau invalide.": "Invalid gift.",
+  "CADEAU": "GIFT",
+  "Joyeux Noël !": "Merry Christmas!",
+  "Ton club reçoit un cadeau : un joueur Projecteur, toutes notes possibles.": "Your club gets a gift: a Spotlight player, any rating.",
+  "Ouvrir mon Pack de Noël": "Open my Christmas Pack",
+  "Pack de Noël": "Christmas Pack",
   "Reconnecte-toi pour ouvrir la Galerie.": "Sign in again to open the Gallery.",
   "Cette récompense n’existe pas.": "This reward does not exist.",
   "Pas assez de jetons de Galerie.": "Not enough Gallery tokens.",
