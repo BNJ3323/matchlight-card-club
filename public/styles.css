@@ -2065,23 +2065,9 @@ img, svg, canvas, video { max-width: 100%; }
 .market-row[data-rarity="GALLERY"], .trade-chip[data-rarity="GALLERY"] { border-left-color: #b98cff; }
 .league-card-panel[data-rarity="GALLERY"] { border-color: #d9c2ff; }
 
-/* Récompenses de carte dans la boutique de la Galerie */
+/* Récompenses de carte dans la boutique de la Galerie : vraies cartes + bouton d'achat */
 .gal-reward-title { margin: 8px 0 0; }
-.gal-rewards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
-.gal-reward {
-  --c1: #3a4258; --c2: #8f96ad; --m1: 40%; --m2: 30%; --club-dark: #0a0e1a;
-  position: relative; display: grid; gap: 6px; justify-items: center; text-align: center; padding: 22px 14px 14px;
-  border: 2px solid #d9c2ff; border-radius: 80px 80px 14px 14px; color: #f6efff;
-  background:
-    radial-gradient(ellipse 70% 40% at 50% 22%, rgba(255, 255, 255, .22), transparent 70%),
-    linear-gradient(180deg, color-mix(in srgb, var(--c1) 55%, var(--club-dark)), var(--club-dark));
-  box-shadow: 0 0 22px rgba(185, 140, 255, .28), inset 0 0 0 3px color-mix(in srgb, var(--c2) 55%, transparent);
-}
-.gal-reward-top { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; }
-.gal-reward-rating { font: 400 40px/1 Impact, "Arial Narrow", sans-serif; }
-.gal-reward-pos { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #d9c2ff; }
-.gal-reward-name { font-size: 18px; }
-.gal-reward-club { font-size: 12px; opacity: .8; }
-.gal-reward-tag { font-size: 10px; font-weight: 800; letter-spacing: .2em; color: #d9c2ff; }
-.gal-reward button { margin-top: 6px; width: 100%; }
-.gal-reward.is-owned { opacity: .75; }
+.gal-rewards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+.gal-reward { display: grid; gap: 10px; justify-items: stretch; }
+.gal-reward .player-card { animation: none; width: 100%; }
+.gal-reward.is-owned .player-card { opacity: .8; }
