@@ -53,6 +53,7 @@ body { background: var(--bg) repeating-linear-gradient(115deg, transparent 0 9px
 .market-row[data-rarity="RARE"] { --c1: #1f8f55; --c2: #bff5d4; }
 .market-row[data-rarity="ELITE"] { --c1: #c9961a; --c2: #fff1b8; }
 .market-row[data-rarity="ICONIC"] { --c1: #0c6f86; --c2: #d6fbff; }
+.market-row[data-rarity="GALLERY"] { --c1: #5d3aa8; --c2: #e6d6ff; }
 
 /* Barre du haut, menu, en-têtes. */
 .topbar { background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 24%, transparent), color-mix(in srgb, var(--bg) 92%, transparent)); border-bottom: 3px solid var(--c1); box-shadow: 0 1px 0 var(--c2); }
@@ -88,6 +89,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, .nav-button:foc
 .catalogue-row[data-rarity="RARE"] { border-left-color: #6fe39a; }
 .catalogue-row[data-rarity="ELITE"] { border-left-color: #ffc94d; }
 .catalogue-row[data-rarity="ICONIC"] { border-left-color: #9fefff; }
+.catalogue-row[data-rarity="GALLERY"] { border-left-color: #b98cff; }
 
 /* Décor de l'accueil teinté en chaud. */
 .ambient, .cyclorama-art { filter: var(--hero-filter); }

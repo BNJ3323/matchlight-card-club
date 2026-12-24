@@ -1,7 +1,7 @@
 // Pack opening ritual: walk the stadium tunnel, tear the pack, turn the three cards one by one.
 // The pack is only opened (and paid for) once the tear is done, so cancelling before costs nothing.
 
-const GLOW = { COMMON: "#eef3e8", RARE: "#3dff8a", ELITE: "#ffc533", ICONIC: "#9fefff" };
+const GLOW = { COMMON: "#eef3e8", RARE: "#3dff8a", ELITE: "#ffc533", ICONIC: "#9fefff", GALLERY: "#b98cff" };
 const TEAR_DONE = 0.85;
 const MIN_WAIT_MS = 900;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -235,12 +235,12 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot, onReveal = 
     announce(state.index);
     deck.querySelector(".rt-card.is-top").classList.add("is-flipped");
     setGlow(card.rarity);
-    walk(clamp(0.2 + (state.index + 1) * 0.15 + (card.rarity === "ICONIC" ? 0.2 : card.rarity === "ELITE" ? 0.15 : card.rarity === "RARE" ? 0.06 : 0), 0, 0.85));
+    walk(clamp(0.2 + (state.index + 1) * 0.15 + (card.rarity === "ICONIC" ? 0.2 : card.rarity === "GALLERY" ? 0.17 : card.rarity === "ELITE" ? 0.15 : card.rarity === "RARE" ? 0.06 : 0), 0, 0.85));
     delete root.dataset.burst;
     void root.offsetWidth;
     root.dataset.burst = card.rarity;
     root.dataset.lit = card.rarity;
-    burstAt(deck.getBoundingClientRect(), GLOW[card.rarity] || GLOW.COMMON, { COMMON: 16, RARE: 40, ELITE: 74, ICONIC: 120 }[card.rarity] || 16, { spread: card.rarity === "ICONIC" ? 1.5 : 1, up: 1 });
+    burstAt(deck.getBoundingClientRect(), GLOW[card.rarity] || GLOW.COMMON, { COMMON: 16, RARE: 40, ELITE: 74, ICONIC: 120, GALLERY: 90 }[card.rarity] || 16, { spread: card.rarity === "ICONIC" ? 1.5 : 1, up: 1 });
     if (card.rarity !== "COMMON") navigator.vibrate?.(card.rarity === "ICONIC" ? [60, 40, 60, 40, 140] : card.rarity === "ELITE" ? [40, 40, 90] : 40);
     const label = rarityLabel(card);
     const spoken = label.charAt(0) + label.slice(1).toLowerCase();

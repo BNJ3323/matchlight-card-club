@@ -375,7 +375,7 @@ export function createSupabaseApiHandler({
       const result = await rpc("matchlight_market_browse", {
           p_search: String(params.get("q") ?? "").slice(0, 80),
           p_position: POSITIONS.has(params.get("position")) ? params.get("position") : "",
-          p_rarity: ["COMMON", "RARE", "ELITE", "ICONIC"].includes(params.get("rarity")) ? params.get("rarity") : "",
+          p_rarity: ["COMMON", "RARE", "ELITE", "ICONIC", "GALLERY"].includes(params.get("rarity")) ? params.get("rarity") : "",
           p_sort: sort,
           p_limit: limit,
           p_offset: offset,

@@ -3,7 +3,7 @@ import { positionLabel } from "./positions.js";
 import { CHALLENGES } from "./challenges.js";
 // "Défis" tab: pick the cards a challenge asks for, hand them in and get a reward pack.
 // The database checks everything again (ownership, rarity, player in one of my teams).
-const RARITY_LABELS = { COMMON: "Fondation", RARE: "Rare", ELITE: "Projecteur", ICONIC: "Iconique" };
+const RARITY_LABELS = { COMMON: "Fondation", RARE: "Rare", ELITE: "Projecteur", ICONIC: "Iconique", GALLERY: "Galerie" };
 const PAGE = 30;
 
 export function createChallengesView({ requestJson, setToast, escapeHtml, getCollection, onSubmitted }) {
