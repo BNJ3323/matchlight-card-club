@@ -7,8 +7,9 @@ on:
 
 jobs:
   annonce:
-    # Uniquement les PR fusionnées (pas celles fermées sans être acceptées)
-    if: github.event.pull_request.merged == true
+    # Uniquement les PR fusionnées (pas celles fermées sans être acceptées), sauf celles qui portent
+    # le label « sans-annonce » (mise à jour qu'on ne veut pas annoncer dans Discord).
+    if: github.event.pull_request.merged == true && !contains(github.event.pull_request.labels.*.name, 'sans-annonce')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
