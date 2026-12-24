@@ -80,6 +80,9 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
         <div class="wallet" aria-live="polite" aria-label="Crédits disponibles">
           <span class="wallet-label">CRÉDITS</span>
           <strong id="creditCount">—</strong>
+          <span class="wallet-tokens" id="tokenWallet" hidden title="Jetons de Galerie" aria-label="Jetons de Galerie">
+            <i class="token-coin" aria-hidden="true"></i><span class="wallet-label">JETONS</span><strong id="tokenCount">0</strong>
+          </span>
           <button class="friends-button" id="friendsButton" type="button" aria-label="Amis" hidden>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M17 5.5v6M14 8.5h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             <b class="friends-badge" id="friendsBadge" hidden>0</b>
@@ -106,7 +109,7 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
             </button>
             <button class="nav-button" data-view="gallery" id="galleryNav" hidden>
               <span class="nav-indicator" aria-hidden="true"></span>
-              <span>Galerie</span>
+              <span>Galerie <b class="nav-badge" id="galleryBadge" hidden></b></span>
             </button>
             <button class="nav-button" data-view="team">
               <span class="nav-indicator" aria-hidden="true"></span>

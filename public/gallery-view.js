@@ -13,7 +13,7 @@ function toSet(row) {
   return { key, scope, league, clubId, club, season, total, owned, claimed, reached };
 }
 
-export function createGalleryView({ requestJson, setToast, escapeHtml, onCredits }) {
+export function createGalleryView({ requestJson, setToast, escapeHtml, onCredits, onTokens }) {
   const root = document.querySelector("#galleryView");
   const body = root.querySelector("#galleryBody");
   const esc = escapeHtml;
@@ -159,6 +159,7 @@ export function createGalleryView({ requestJson, setToast, escapeHtml, onCredits
     try {
       data = await requestJson("/api/gallery");
       sets = data.sets.map(toSet);
+      onTokens(data.tokens, data.pending);
       render();
     } catch (error) {
       body.innerHTML = `<p class="bet-empty">Impossible de charger la Galerie : ${esc(error.message)}</p>`;
@@ -233,6 +234,8 @@ export function createGalleryView({ requestJson, setToast, escapeHtml, onCredits
       data = null;
       sets = [];
       cards = null;
+      onTokens(0, 0);
+      document.querySelector("#tokenWallet").hidden = true;
       tab = "sets";
       path = { league: "", mode: "clubs", club: "", season: "" };
       body.innerHTML = "";
@@ -243,6 +246,16 @@ export function createGalleryView({ requestJson, setToast, escapeHtml, onCredits
       await load();
       if (path.club && path.season && !cards) openCards();
     },
-    hide() {}
+    hide() {},
+    // Keeps the token balance in the top bar and the badge of the tab up to date without drawing the tab.
+    async refresh() {
+      if (!active) return;
+      try {
+        const latest = await requestJson("/api/gallery");
+        onTokens(latest.tokens, latest.pending);
+      } catch {
+        // The balance is shown again the next time the tab is opened.
+      }
+    }
   };
 }

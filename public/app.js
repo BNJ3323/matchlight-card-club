@@ -192,7 +192,7 @@ async function showGame() {
   if (authEnabled && rankingEnabled) rankingView.enable();
   if (authEnabled && tradesEnabled) tradesView.enable();
   if (authEnabled && betsEnabled) betsView.enable({ real: realBetsEnabled });
-  if (authEnabled && galleryEnabled) galleryView.enable();
+  if (authEnabled && galleryEnabled) { galleryView.enable(); galleryView.refresh(); }
   if (marketWatch && authEnabled) marketView.watchSales();
   if (authEnabled && leagueEnabled) startPresence();
 }
@@ -551,6 +551,7 @@ async function refreshClub({ includeCatalog = true } = {}) {
     for (const card of catalogCards) card.ownedCount = ownedCounts.get(card.id) || 0;
   }
   if (rankingEnabled) rankingView.refresh();
+  if (galleryEnabled) galleryView.refresh();
 }
 
 function setCue(index) {
@@ -921,6 +922,14 @@ const galleryView = createGalleryView({
   onCredits: (credits) => {
     clubState.credits = credits;
     elements.creditCount.textContent = credits.toLocaleString("fr-FR");
+  },
+  onTokens: (tokens, pending) => {
+    document.querySelector("#tokenWallet").hidden = false;
+    document.querySelector("#tokenCount").textContent = tokens.toLocaleString("fr-FR");
+    const badge = document.querySelector("#galleryBadge");
+    badge.hidden = !pending;
+    badge.textContent = pending ? String(pending) : "";
+    badge.title = pending ? `${pending} jeton${pending > 1 ? "s" : ""} à récupérer` : "";
   }
 });
 
