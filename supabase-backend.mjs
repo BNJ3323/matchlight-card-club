@@ -449,6 +449,34 @@ export function createSupabaseApiHandler({
     return sendJson(response, 404, { error: "Route API introuvable." });
   }
 
+  // Gallery: archive of every card the club ever owned, sets by league / club / season, tokens and token store.
+  async function handleGallery(request, response, url, accessToken) {
+    if (request.method === "GET" && url.pathname === "/api/gallery") {
+      return sendJson(response, 200, await rpc("matchlight_gallery_overview", {}, { accessToken }));
+    }
+    if (request.method === "GET" && url.pathname === "/api/gallery/cards") {
+      const club = url.searchParams.get("club") || "";
+      const season = url.searchParams.get("season") || "";
+      if (!/^[a-z0-9][a-z0-9-]{0,63}$/i.test(club) || !/^(\d{4}\/\d{2}|Icônes)$/.test(season)) {
+        throw Object.assign(new Error("Set de Galerie invalide."), { status: 400 });
+      }
+      const rows = await rpc("matchlight_gallery_cards", { p_club: club, p_season: season }, { accessToken });
+      return sendJson(response, 200, {
+        cards: rows.map((row) => ({ ...presentCard(row), archived: Boolean(row.archived), ownedCount: Number(row.ownedCount) }))
+      });
+    }
+    if (request.method === "POST" && url.pathname === "/api/gallery/claim") {
+      return sendJson(response, 200, await rpc("matchlight_gallery_claim", {}, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/gallery/buy") {
+      const body = await readJson(request);
+      const item = String(body?.item ?? "");
+      if (!/^credits-\d{1,5}$/.test(item)) throw Object.assign(new Error("Récompense invalide."), { status: 400 });
+      return sendJson(response, 200, await rpc("matchlight_gallery_buy", { p_item: item }, { accessToken }));
+    }
+    return sendJson(response, 404, { error: "Route API introuvable." });
+  }
+
   async function handleBets(request, response, url, accessToken) {
     if (!realMatches.enabled) return sendJson(response, 404, { error: "Route API introuvable." });
     if (request.method === "GET" && url.pathname === "/api/bets") {
@@ -681,6 +709,10 @@ export function createSupabaseApiHandler({
     if (request.method === "GET" && url.pathname === "/api/ranking") {
       const scope = url.searchParams.get("scope") === "friends" ? "friends" : "all";
       return sendJson(response, 200, await readRanking(user, scope, accessToken));
+    }
+
+    if (url.pathname === "/api/gallery" || url.pathname.startsWith("/api/gallery/")) {
+      return handleGallery(request, response, url, accessToken);
     }
 
     if (url.pathname === "/api/league-bets") {

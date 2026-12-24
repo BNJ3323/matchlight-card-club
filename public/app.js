@@ -14,6 +14,7 @@ import { createCalendarView } from "./calendar-view.js";
 import { createDiscordGate } from "./discord-gate.js";
 import { createTradesView } from "/trades-view.js";
 import { createBetsView } from "/bets-view.js";
+import { createGalleryView } from "/gallery-view.js";
 import { createDailyReward } from "/daily.js";
 import { cardThemeStyle, cardThemeVars, kitMarkup, loadKits } from "/kit.js";
 import { initLanguage } from "/i18n.js";
@@ -167,6 +168,7 @@ function showAuth(feedback = "", isError = false) {
   if (typeof rankingView !== "undefined") rankingView.disable();
   if (typeof tradesView !== "undefined") tradesView.disable();
   if (typeof betsView !== "undefined") betsView.disable();
+  if (typeof galleryView !== "undefined") galleryView.disable();
   elements.authFeedback.textContent = feedback;
   elements.authFeedback.classList.toggle("is-error", isError);
   renderAuthMode();
@@ -190,6 +192,7 @@ async function showGame() {
   if (authEnabled && rankingEnabled) rankingView.enable();
   if (authEnabled && tradesEnabled) tradesView.enable();
   if (authEnabled && betsEnabled) betsView.enable({ real: realBetsEnabled });
+  if (authEnabled && galleryEnabled) galleryView.enable();
   if (marketWatch && authEnabled) marketView.watchSales();
   if (authEnabled && leagueEnabled) startPresence();
 }
@@ -212,6 +215,7 @@ let friendsEnabled = false;
 let rankingEnabled = false;
 let tradesEnabled = false;
 let betsEnabled = false;
+let galleryEnabled = false;
 let realBetsEnabled = false;
 let discordEnabled = false;
 let leagueEnabled = false;
@@ -231,6 +235,8 @@ async function startApp() {
     rankingEnabled = Boolean(config.ranking);
     tradesEnabled = Boolean(config.trades);
     betsEnabled = Boolean(config.bets);
+    galleryEnabled = Boolean(config.gallery);
+    if (galleryEnabled) document.querySelector("#galleryNav").hidden = false;
     realBetsEnabled = Boolean(config.realBets);
     discordEnabled = Boolean(config.discord);
     if (betsEnabled) document.querySelector("#betsNav").hidden = false;
@@ -667,6 +673,8 @@ function showView(name) {
   else marketView.hide();
   if (name === "challenges") challengesView.show();
   if (name === "trades") tradesView.show();
+  if (name === "gallery") galleryView.show();
+  else galleryView.hide();
   if (name === "bets") betsView.show();
   else betsView.hide();
   if (name === "pack") setCue(0);
@@ -901,6 +909,16 @@ const betsView = createBetsView({
   setToast,
   escapeHtml,
   onBet: (credits) => {
+    clubState.credits = credits;
+    elements.creditCount.textContent = credits.toLocaleString("fr-FR");
+  }
+});
+
+const galleryView = createGalleryView({
+  requestJson,
+  setToast,
+  escapeHtml,
+  onCredits: (credits) => {
     clubState.credits = credits;
     elements.creditCount.textContent = credits.toLocaleString("fr-FR");
   }

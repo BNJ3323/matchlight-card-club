@@ -104,6 +104,10 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               <span>Collection</span>
               <span class="nav-code" id="collectionNavCount">0 joueur</span>
             </button>
+            <button class="nav-button" data-view="gallery" id="galleryNav" hidden>
+              <span class="nav-indicator" aria-hidden="true"></span>
+              <span>Galerie</span>
+            </button>
             <button class="nav-button" data-view="team">
               <span class="nav-indicator" aria-hidden="true"></span>
               <span>Équipe</span>
@@ -441,6 +445,17 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
               </div>
             </div>
             <div class="trades-body" id="tradesBody"></div>
+          </section>
+
+          <section class="view" id="galleryView" data-view-panel="gallery" aria-labelledby="galleryHeading" hidden>
+            <div class="subpage-header">
+              <div class="subpage-title">
+                <p class="phase-label"><span class="live-dot"></span> GALERIE</p>
+                <h1 id="galleryHeading">Toutes les cartes qui sont passées par ton club.</h1>
+                <p class="subpage-copy">Chaque carte que tu as eue reste dans la Galerie, même vendue ou échangée. Complète les sets par championnat, club et saison pour monter de note (Bronze, Argent, Or, Platine) et gagner des jetons à dépenser dans la boutique.</p>
+              </div>
+            </div>
+            <div class="gallery-body" id="galleryBody"></div>
           </section>
 
           <section class="view" id="betsView" data-view-panel="bets" aria-labelledby="betsHeading" hidden>
