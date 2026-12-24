@@ -119,6 +119,8 @@ async function start({ token = "t0ken" } = {}) {
     if (url.endsWith("/auth/v1/user")) return json(user);
     if (url.includes("/rpc/matchlight_real_sync")) return json({ matches: 3, settled: 0 });
     if (url.includes("/rpc/matchlight_bets_list")) return json({ credits: 500, maxStake: 1000, matches: [], bets: [] });
+    if (url.includes("/rpc/matchlight_league_bets_list")) return json({ credits: 500, maxStake: 1000, matches: [], bets: [] });
+    if (url.includes("/rpc/matchlight_league_bet_place")) return json({ id: 2, odds: 3.2, stake: 50, credits: 450 });
     if (url.includes("/rpc/matchlight_bet_place")) return json({ id: 1, odds: 2.1, stake: 100, credits: 400 });
     throw new Error(`Unexpected Supabase request: ${url}`);
   };
@@ -136,11 +138,25 @@ async function start({ token = "t0ken" } = {}) {
   return { baseUrl, calls, send, football };
 }
 
-test("bets are offered only when the football token is set", async () => {
-  assert.equal((await (await fetch(`${(await start()).baseUrl}/api/auth/config`)).json()).bets, true);
+test("real-match bets are offered only when the football token is set", async () => {
+  const config = await (await fetch(`${(await start()).baseUrl}/api/auth/config`)).json();
+  assert.equal(config.bets, true);
+  assert.equal(config.realBets, true);
   const off = await start({ token: "" });
-  assert.equal((await (await fetch(`${off.baseUrl}/api/auth/config`)).json()).bets, false);
+  const offConfig = await (await fetch(`${off.baseUrl}/api/auth/config`)).json();
+  assert.equal(offConfig.bets, true, "league bets need no outside data");
+  assert.equal(offConfig.realBets, false);
   assert.equal((await off.send("/api/bets", "GET")).status, 404);
+});
+
+test("league bets are listed and placed through the database, with the odds the player saw", async () => {
+  const { send, calls } = await start({ token: "" });
+  assert.equal((await send("/api/league-bets", "GET")).status, 200);
+  const placed = await send("/api/league-bets", "POST", { matchId: 7, pick: "A", stake: 50, odds: 3.2 });
+  assert.equal(placed.status, 201);
+  const call = calls.find((c) => c.url.includes("/rpc/matchlight_league_bet_place"));
+  assert.deepEqual(call.body, { p_match: 7, p_pick: "A", p_stake: 50, p_expected: 3.2 });
+  assert.equal((await send("/api/league-bets", "POST", { matchId: 7, pick: "X", stake: 50 })).status, 400);
 });
 
 test("listing bets refreshes the matches first, with the service role, then reads the player's view", async () => {

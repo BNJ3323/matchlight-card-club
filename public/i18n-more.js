@@ -6,6 +6,18 @@
 //   They are replaced inside a longer text, longest first. Keep them long enough to never hit a name.
 // Apostrophes: every key is written with ’ (the translator reads ' as ’).
 export const MORE = {
+  "Tu ne peux pas parier sur ton propre match.": "You can’t bet on your own match.",
+  "Pronostique les matchs.": "Predict the matches.",
+  "Matchs de ligue": "League matches", "Vrais matchs": "Real matches", "Ligue": "League", "Réel": "Real",
+  "Matchs de ligue et vrais matchs (Ligue 1, Liga, Premier League). Mise de 1 à 1 000 crédits, un pari par match, fermé au coup d’envoi. Aucun argent réel : uniquement tes crédits de jeu.": "League matches and real matches (Ligue 1, Liga, Premier League). Stake of 1 to 1,000 credits, one bet per match, closed at kick-off. No real money: only your game credits.",
+  "Parie sur les matchs des autres joueurs. La cote dépend de la note générale des deux équipes et se met à jour quand elle monte ou baisse ; elle est figée quand tu paries. Tu ne peux pas parier sur ton propre match.": "Bet on other players’ matches. The odds depend on both teams’ overall rating and update when it goes up or down; they are locked when you bet. You can’t bet on your own match.",
+  "Aucun match de ligue à parier pour le moment (équipes incomplètes ou matchs trop lointains).": "No league match to bet on right now (incomplete teams or matches too far away).",
+  "Ligue 1, Liga et Premier League : les vrais matchs, avec tes crédits de jeu uniquement.": "Ligue 1, Liga and Premier League: the real matches, with your game credits only.",
+  "Équipes verrouillées : cotes définitives": "Teams locked: final odds",
+  "Les cotes bougent si une équipe change": "Odds move if a team changes",
+  "La cote a monté": "The odds went up", "La cote a baissé": "The odds went down",
+  "Aucun pari en cours. Choisis un résultat dans Matchs de ligue ou Vrais matchs.": "No bet in progress. Pick a result in League matches or Real matches.",
+  "Aucun pari terminé pour le moment.": "No finished bet yet.",
   // Page (index.html)
   "Ouvrir le menu": "Open the menu", "Fermer le menu": "Close the menu",
   "Ton club": "Your club",
@@ -295,6 +307,13 @@ export const MORE = {
 };
 
 export const PATTERNS_MORE = [
+  [/^Journée (\d+) · (.+)$/, (m) => `Round ${m[1]} · ${m[2]}`],
+  [/^Note générale (.+)$/, (m) => `Overall rating ${m[1]}`],
+  [/^Mes paris \((\d+)\)$/, (m) => `My bets (${m[1]})`],
+  [/^En cours \((\d+)\)$/, (m) => `In progress (${m[1]})`],
+  [/^Terminés \((\d+)\)$/, (m) => `Finished (${m[1]})`],
+  [/^gain possible (.+)$/, (m) => `possible win ${m[1]}`],
+  [/^La cote a changé : elle est maintenant de (.+)\. Valide à nouveau si elle te convient\.$/, (m) => `The odds changed: they are now ${m[1]}. Confirm again if they suit you.`],
   [/^Pack gratuit ouvert\. (.+) ; les (\d+) cartes sont dans ta collection\.$/, (m) => {
     const left = m[1] === "Plus de pack gratuit pour l’instant" ? "No free pack left for now"
       : m[1] === "1 pack gratuit disponible" ? "1 free pack available"

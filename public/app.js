@@ -189,7 +189,7 @@ async function showGame() {
   if (authEnabled && friendsEnabled) friendsView.enable();
   if (authEnabled && rankingEnabled) rankingView.enable();
   if (authEnabled && tradesEnabled) tradesView.enable();
-  if (authEnabled && betsEnabled) betsView.enable();
+  if (authEnabled && betsEnabled) betsView.enable({ real: realBetsEnabled });
   if (marketWatch && authEnabled) marketView.watchSales();
   if (authEnabled && leagueEnabled) startPresence();
 }
@@ -212,6 +212,7 @@ let friendsEnabled = false;
 let rankingEnabled = false;
 let tradesEnabled = false;
 let betsEnabled = false;
+let realBetsEnabled = false;
 let discordEnabled = false;
 let leagueEnabled = false;
 async function startApp() {
@@ -230,6 +231,7 @@ async function startApp() {
     rankingEnabled = Boolean(config.ranking);
     tradesEnabled = Boolean(config.trades);
     betsEnabled = Boolean(config.bets);
+    realBetsEnabled = Boolean(config.realBets);
     discordEnabled = Boolean(config.discord);
     if (betsEnabled) document.querySelector("#betsNav").hidden = false;
     if (tradesEnabled) {

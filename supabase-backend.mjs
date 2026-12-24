@@ -424,6 +424,22 @@ export function createSupabaseApiHandler({
     store: (rows) => rpc("matchlight_real_sync", { p_matches: rows }, { serviceRole: true })
   });
 
+  // Bets on league matches: no outside data needed, the odds come from the clubs' team ratings.
+  async function handleLeagueBets(request, response, url, accessToken) {
+    if (request.method === "GET" && url.pathname === "/api/league-bets") {
+      return sendJson(response, 200, await rpc("matchlight_league_bets_list", {}, { accessToken }));
+    }
+    if (request.method === "POST" && url.pathname === "/api/league-bets") {
+      const body = await readJson(request);
+      const { matchId, pick, stake } = validateBet(body);
+      const expected = Number(body?.odds);
+      return sendJson(response, 201, await rpc("matchlight_league_bet_place", {
+        p_match: matchId, p_pick: pick, p_stake: stake, p_expected: Number.isFinite(expected) && expected > 0 ? expected : null
+      }, { accessToken }));
+    }
+    return sendJson(response, 404, { error: "Route API introuvable." });
+  }
+
   async function handleBets(request, response, url, accessToken) {
     if (!realMatches.enabled) return sendJson(response, 404, { error: "Route API introuvable." });
     if (request.method === "GET" && url.pathname === "/api/bets") {
@@ -656,6 +672,10 @@ export function createSupabaseApiHandler({
     if (request.method === "GET" && url.pathname === "/api/ranking") {
       const scope = url.searchParams.get("scope") === "friends" ? "friends" : "all";
       return sendJson(response, 200, await readRanking(user, scope, accessToken));
+    }
+
+    if (url.pathname === "/api/league-bets") {
+      return handleLeagueBets(request, response, url, accessToken);
     }
 
     if (url.pathname === "/api/bets") {
