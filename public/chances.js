@@ -448,16 +448,17 @@ function defenderAt(c, chain, times, ballNow, i, p, ballAtP) {
     return at(centre.u - (dirV * side) / 105, centre.v + (dirU * side) / 68);
   }
   // normal defending: compress towards the ball, mark the forwards, one presses the carrier
-  const ballU = ballAtP.pos.u;
-  const squeeze = (ballU - 0.6) * 0.3;
-  let pos = at(base.u + squeeze, lerp(base.v, ballAtP.pos.v, 0.16));
+  // after the strike the line stops following the ball (the shot flies on without them)
+  const carrier = p < strike || c.kind === "defense" ? ballAtP.pos : ballAt(c, chain, times, strike, null).pos;
+  const squeeze = (carrier.u - 0.6) * 0.3;
+  let pos = at(base.u + squeeze, lerp(base.v, carrier.v, 0.16));
   if (i >= 1 && i <= 4) {
     const mark = at(...BASE_ATT[8 + ((i - 1) % 3)]);
-    pos = mix(pos, at(Math.min(0.97, mark.u + 0.07), mark.v), 0.5 * ease(p * 1.4));
+    pos = mix(pos, at(Math.min(0.97, mark.u + 0.07), mark.v), 0.5 * ease(clamp01(p * 1.4)));
   }
   if (c.kind === "defense" && i === c.defender) return defenseMove(c, chain, times, p, pos, ballAtP);
   if (i === pressIndex(c)) {
-    const carrier = ballAtP.pos;
+    // presses the carrier up to the strike, then stays put: it must not follow the shot to the goal
     pos = mix(pos, at(carrier.u + 0.035, carrier.v), 0.8 * seg(p, 0.1, strike));
   }
   return pos;
