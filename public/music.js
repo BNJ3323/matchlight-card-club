@@ -10,17 +10,17 @@ const note = (midi) => 440 * 2 ** ((midi - 69) / 12);
 // et ce qu'elle joue (nappe, basse, kick, charleston, clap).
 const TRACKS = [
   {
-    id: "veillee", name: "Veillée de stade", bpm: 78,
+    id: "veillee", name: "Veillée de stade", bpm: 78, bars: 44, // ≈ 2 min 15
     chords: [[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62, 66]],
     arp: [0, 2, 1, 3, 2, 3, 1, 2], pad: true, bass: "root", kick: false, hat: false, clap: false, wave: "triangle", gain: 0.9
   },
   {
-    id: "coup-envoi", name: "Coup d’envoi", bpm: 118,
+    id: "coup-envoi", name: "Coup d’envoi", bpm: 118, bars: 64, // ≈ 2 min 10
     chords: [[57, 60, 64, 69], [53, 57, 60, 65], [48, 52, 55, 60], [55, 59, 62, 67]],
     arp: [0, 1, 2, 1, 3, 2, 1, 2, 0, 1, 2, 3, 2, 1, 2, 1], pad: true, bass: "drive", kick: true, hat: true, clap: true, wave: "sawtooth", gain: 0.55
   },
   {
-    id: "tirage", name: "Tirage au sort", bpm: 96,
+    id: "tirage", name: "Tirage au sort", bpm: 96, bars: 52, // ≈ 2 min 10
     chords: [[50, 53, 57, 60], [50, 53, 56, 60], [46, 50, 53, 58], [45, 49, 52, 57]],
     arp: [0, 3, 1, 3, 2, 3, 1, 3], pad: true, bass: "root", kick: false, hat: true, clap: false, wave: "square", gain: 0.45
   }
@@ -127,13 +127,26 @@ function kick(time) {
 }
 
 // Joue une croche (1/8) de la piste : pas 0..(8 par mesure).
+// Structure d'une piste (de 2 à 2 min 30) : intro de 4 mesures (nappes seules), puis le thème, un
+// creux sans batterie au milieu, et une outro de 4 mesures. Renvoie "intro" | "main" | "break" | "outro".
+function section(track, bar) {
+  if (bar < 4) return "intro";
+  if (bar >= track.bars - 4) return "outro";
+  const mid = Math.floor(track.bars / 2);
+  if (bar >= mid && bar < mid + 4) return "break";
+  return "main";
+}
+
 function playStep(track, bar, step, time, eighth) {
+  const part = section(track, bar);
+  const drums = part === "main";
+  const lead = part === "intro" || part === "outro" ? 0.5 : part === "break" ? 0.7 : 1;
   const chord = track.chords[bar % track.chords.length];
   const perBar = track.arp.length === 16 ? 16 : 8;
   const sixteenth = perBar === 16;
   const stepLen = sixteenth ? eighth / 2 : eighth;
   const degree = track.arp[step % track.arp.length];
-  voice({ time, freq: note(chord[degree] + 12), length: stepLen * 2.4, type: track.wave, peak: 0.07 * track.gain, attack: 0.01, cutoff: 2600, send: 0.35 });
+  voice({ time, freq: note(chord[degree] + 12), length: stepLen * 2.4, type: track.wave, peak: 0.07 * track.gain * lead, attack: 0.01, cutoff: 2600, send: 0.35 });
 
   const beat = sixteenth ? step % 4 === 0 : step % 2 === 0;
   if (step === 0 && track.pad) {
@@ -142,12 +155,12 @@ function playStep(track, bar, step, time, eighth) {
   if (beat && track.bass === "root") {
     if (step % (sixteenth ? 8 : 4) === 0) voice({ time, freq: note(chord[0] - 24), length: stepLen * 3.6, type: "sine", peak: 0.2 * track.gain, attack: 0.015, cutoff: 500, send: 0 });
   }
-  if (track.bass === "drive" && (sixteenth ? step % 2 === 0 : beat)) {
+  if (track.bass === "drive" && part !== "intro" && (sixteenth ? step % 2 === 0 : beat)) {
     voice({ time, freq: note(chord[0] - 24), length: stepLen * 1.7, type: "sawtooth", peak: 0.15 * track.gain, attack: 0.005, cutoff: 420, send: 0 });
   }
-  if (track.kick && (sixteenth ? step % 4 === 0 : beat)) kick(time);
-  if (track.clap && sixteenth && (step === 4 || step === 12)) noise({ time, length: 0.14, peak: 0.16, highpass: 1400, send: 0.25 });
-  if (track.hat && (sixteenth ? step % 2 === 1 : !beat)) noise({ time, length: 0.045, peak: 0.07, highpass: 6500 });
+  if (track.kick && drums && (sixteenth ? step % 4 === 0 : beat)) kick(time);
+  if (track.clap && drums && sixteenth && (step === 4 || step === 12)) noise({ time, length: 0.14, peak: 0.16, highpass: 1400, send: 0.25 });
+  if (track.hat && drums && (sixteenth ? step % 2 === 1 : !beat)) noise({ time, length: 0.045, peak: 0.07, highpass: 6500 });
 }
 
 function schedule() {
@@ -163,9 +176,9 @@ function schedule() {
     if (current.step >= perBar) {
       current.step = 0;
       current.bar += 1;
-      // En mode « auto », on passe à la piste suivante après deux fois la grille d'accords.
-      if (choice === "auto" && current.bar >= track.chords.length * 2) {
-        const next = TRACKS[(TRACKS.indexOf(track) + 1) % TRACKS.length];
+      if (current.bar >= track.bars) {
+        // Fin de piste : en mode « auto » on passe à la suivante, sinon on reprend la même.
+        const next = choice === "auto" ? TRACKS[(TRACKS.indexOf(track) + 1) % TRACKS.length] : track;
         current = { track: next, step: 0, bar: 0, nextTime: current.nextTime };
         return;
       }
