@@ -148,12 +148,11 @@ export function createSettings({ requestJson, setToast, onDeleted }) {
   language.addEventListener("change", () => setLanguage(language.value));
   const musicOn = dialog.querySelector("#settingsMusicOn");
   const musicList = dialog.querySelector("#settingsMusicList");
-  const fmt = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   function renderMusic() {
     musicOn.checked = isMusicOn();
     const playing = getPlayingId();
     musicList.innerHTML = musicTracks.map((track) => `<li class="${track.id === playing ? "is-playing" : ""}">
-      <label><input type="checkbox" data-track="${track.id}" ${isTrackEnabled(track.id) ? "checked" : ""}> <span>${track.name}</span> <small>${fmt(track.seconds)}</small></label>
+      <label><input type="checkbox" data-track="${track.id}" ${isTrackEnabled(track.id) ? "checked" : ""}> <span>${track.name}</span></label>
       <button type="button" class="settings-music-play" data-play="${track.id}" aria-label="Lire ${track.name}">▶</button></li>`).join("");
   }
   renderMusic();

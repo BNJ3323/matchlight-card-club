@@ -1,5 +1,5 @@
 // Volume of the site (0 to 100, kept on this device) and the sound effects. The audio context is shared with the
-// music (music.js): two buses (music, effects) go through one compressor so a loud effect never clips the music.
+// music (music.js): two buses (music, effects) go through one compressor so a loud effect never clips the music (the music files are all levelled to -16 LUFS).
 const KEY = "matchlight.volume";
 let volume = 70;
 try {
@@ -12,7 +12,7 @@ let musicGain = null;
 let sfxGain = null;
 export const getVolume = () => volume;
 
-const musicLevel = () => 0.62 * (volume / 100) ** 2;
+const musicLevel = () => 0.95 * (volume / 100) ** 1.5;
 const sfxLevel = () => 0.95 * (volume / 100) ** 2;
 
 function applyLevels() {
