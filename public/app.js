@@ -20,11 +20,13 @@ import { createGift } from "/gift.js";
 import { cardThemeStyle, cardThemeVars, kitMarkup, loadKits } from "/kit.js";
 import { initLanguage } from "/i18n.js";
 import { createSettings, loadTheme } from "/settings.js";
+import { initMusic } from "/music.js";
 import { positionLabel, positionName, fillPositionSelect } from "/positions.js";
 import { playedPositions } from "/position-rules.js";
 
 loadKits();
 loadTheme();
+initMusic();
 
 const PACK_COST = findPackType("standard").cost;
 const DAILY_PACK_LIMIT = 5;
