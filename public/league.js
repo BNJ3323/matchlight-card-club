@@ -1,6 +1,7 @@
 // "Ligue" tab: waiting queue, the next match with the opposing team, standings and fixtures.
 // All rules (schedule, freeze one hour before the match, simulation) live in the database; this file only displays them.
 import { setVisibleInterval } from "/ticker.js";
+import { goalSfx } from "./sound.js";
 import { formationSlots } from "/team.js";
 import { cardThemeStyle, kitMarkup } from "./kit.js";
 import { positionLabel } from "./positions.js";
@@ -255,6 +256,7 @@ export function createLeagueView({ requestJson, setToast, escapeHtml, openTeam, 
     const minute = clock.minute;
     const shown = clock.goals;
     const goals = (sideName) => shown.filter((event) => event.side === sideName).length;
+    goalSfx(`league-${live.matchId ?? live.id ?? ""}`, shown.length);
     const over = clock.over;
     return `<article class="league-card league-live" aria-live="polite">
       <p class="league-kicker"><span class="live-dot"></span> ${over ? "FIN DU MATCH" : "EN DIRECT"} · ${live.cup ? CUP_ROUNDS[live.round] : `JOURNÉE ${live.round}`}</p>

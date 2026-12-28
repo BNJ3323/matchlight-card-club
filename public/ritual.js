@@ -1,3 +1,4 @@
+import { sfx } from "./sound.js";
 // Pack opening ritual: walk the stadium tunnel, tear the pack, turn the three cards one by one.
 // The pack is only opened (and paid for) once the tear is done, so cancelling before costs nothing.
 
@@ -167,6 +168,7 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot, onReveal = 
     root.dataset.phase = "wait";
     setTear(1);
     pack.classList.add("is-torn");
+    sfx("rip");
     burstAt(pack.getBoundingClientRect() && { left: pack.getBoundingClientRect().left, top: pack.getBoundingClientRect().top + pack.getBoundingClientRect().height * .14, width: pack.getBoundingClientRect().width, height: 4 }, "#eef3e8", 46, { spread: 1.1, up: 3 });
     cancelButton.hidden = true;
     mainButton.hidden = true;
@@ -234,6 +236,7 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot, onReveal = 
     state.flipped = true;
     announce(state.index);
     deck.querySelector(".rt-card.is-top").classList.add("is-flipped");
+    sfx("reveal", card.rarity);
     setGlow(card.rarity);
     walk(clamp(0.2 + (state.index + 1) * 0.15 + (card.rarity === "ICONIC" ? 0.2 : card.rarity === "GALLERY" ? 0.17 : card.rarity === "ELITE" ? 0.15 : card.rarity === "RARE" ? 0.06 : 0), 0, 0.85));
     delete root.dataset.burst;

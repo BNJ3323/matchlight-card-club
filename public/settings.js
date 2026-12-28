@@ -1,7 +1,7 @@
 // The settings dialog: site colour, language, sound volume, music and account deletion.
 import { getLanguage, setLanguage, t } from "./i18n.js";
 import { getVolume, playTone, setVolume } from "./sound.js";
-import { getMusicChoice, musicTracks, setMusicChoice } from "./music.js";
+import { isMusicOn, isTrackEnabled, getPlayingId, musicTracks, playNow, setMusicOn, setTrackEnabled } from "./music.js";
 
 export const THEMES = [
   { id: "orange", name: "Orange", c1: "#e0562a", c2: "#ffc94d", bg: "#0b0706", bg2: "#0b0f19" },
@@ -146,11 +146,29 @@ export function createSettings({ requestJson, setToast, onDeleted }) {
     }
   });
   language.addEventListener("change", () => setLanguage(language.value));
-  const music = dialog.querySelector("#settingsMusic");
-  music.innerHTML = [["auto", "Enchaîner les pistes"], ...musicTracks.map((t) => [t.id, t.name]), ["off", "Désactivée"]]
-    .map(([value, label]) => `<option value="${value}">${label}</option>`).join("");
-  music.value = getMusicChoice();
-  music.addEventListener("change", () => setMusicChoice(music.value));
+  const musicOn = dialog.querySelector("#settingsMusicOn");
+  const musicList = dialog.querySelector("#settingsMusicList");
+  const fmt = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  function renderMusic() {
+    musicOn.checked = isMusicOn();
+    const playing = getPlayingId();
+    musicList.innerHTML = musicTracks.map((track) => `<li class="${track.id === playing ? "is-playing" : ""}">
+      <label><input type="checkbox" data-track="${track.id}" ${isTrackEnabled(track.id) ? "checked" : ""}> <span>${track.name}</span> <small>${fmt(track.seconds)}</small></label>
+      <button type="button" class="settings-music-play" data-play="${track.id}" aria-label="Lire ${track.name}">▶</button></li>`).join("");
+  }
+  renderMusic();
+  musicOn.addEventListener("change", () => setMusicOn(musicOn.checked));
+  musicList.addEventListener("change", (event) => {
+    const box = event.target.closest("[data-track]");
+    if (box) setTrackEnabled(box.dataset.track, box.checked);
+  });
+  musicList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-play]");
+    if (button) playNow(button.dataset.play);
+  });
+  dialog.querySelector("#settingsMusicAll").addEventListener("click", () => { musicTracks.forEach((t) => setTrackEnabled(t.id, true)); renderMusic(); });
+  dialog.querySelector("#settingsMusicNone").addEventListener("click", () => { musicTracks.forEach((t) => setTrackEnabled(t.id, false)); renderMusic(); });
+  document.addEventListener("matchlight:music", renderMusic);
   volume.addEventListener("input", () => {
     setVolume(volume.value);
     volumeValue.textContent = `${getVolume()} %`;
