@@ -451,4 +451,14 @@ test("after ten packs a human check is required before the next one", async () =
   assert.deepEqual(await post(row.a + row.b), { ok: true });
   assert.equal((await open()).status, 201);
   assert.equal((await fetch(`${baseUrl}/api/state`).then((response) => response.json())).humanCheckRequired, false);
+
+  // Real clicks seen by the page pass the check silently; a bot without any gets the question.
+  const sendSignals = (signals) => fetch(`${baseUrl}/api/human-check`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ signals }) }).then((response) => response.json());
+  db.prepare("UPDATE human_checks SET packs_since_check = 10 WHERE account_id = 'demo-club'").run();
+  const bot = await sendSignals({ trusted: 0, moves: 0, ageMs: 60000, webdriver: false });
+  assert.equal(bot.ok, false);
+  assert.ok(bot.question);
+  assert.equal((await sendSignals({ trusted: 40, moves: 30, ageMs: 60000, webdriver: true })).ok, false);
+  assert.deepEqual(await sendSignals({ trusted: 40, moves: 30, ageMs: 60000, webdriver: false }), { ok: true, silent: true });
+  assert.equal((await open()).status, 201);
 });
