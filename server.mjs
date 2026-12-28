@@ -1,6 +1,6 @@
 import { FREE_PACK_LIMIT, freePackStatus, refillFreePacks, takeFreePack } from "./free-packs.mjs";
 import { createServer as createHttpServer } from "node:http";
-import { readFileSync, mkdirSync, existsSync, statSync } from "node:fs";
+import { readFileSync, mkdirSync, existsSync, statSync, createReadStream } from "node:fs";
 import { brotliCompressSync, gzipSync, constants as zlibConstants } from "node:zlib";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +46,7 @@ const MIME_TYPES = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".mp3": "audio/mpeg",
   ".webp": "image/webp"
 };
 
@@ -712,6 +713,26 @@ function staticEntry(filePath) {
   return entry;
 }
 
+// Music files: streamed (never loaded whole in memory) and with Range support, which Safari requires for audio.
+function serveAudio(response, request, filePath, contentType) {
+  const { size } = statSync(filePath);
+  const headers = { "Content-Type": contentType, "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600" };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(String(request?.headers.range || ""));
+  if (range && (range[1] || range[2])) {
+    let start = range[1] ? Number(range[1]) : size - Number(range[2]);
+    let end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    start = Math.max(0, start);
+    if (start > end || start >= size) {
+      response.writeHead(416, { "Content-Range": `bytes */${size}` });
+      return response.end();
+    }
+    response.writeHead(206, { ...headers, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 });
+    return createReadStream(filePath, { start, end }).pipe(response);
+  }
+  response.writeHead(200, { ...headers, "Content-Length": size });
+  return createReadStream(filePath).pipe(response);
+}
+
 function serveStatic(response, pathname, request = null) {
   let requestedPath;
   try {
@@ -739,6 +760,7 @@ function serveStatic(response, pathname, request = null) {
   }
   const extension = extname(filePath);
   const contentType = MIME_TYPES[extension] || "application/octet-stream";
+  if (extension === ".mp3") return serveAudio(response, request, filePath, contentType);
   const entry = staticEntry(filePath);
   const headers = {
     "Content-Type": contentType,
