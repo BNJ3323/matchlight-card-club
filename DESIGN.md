@@ -85,13 +85,13 @@ components:
 
 Matchlight stages a card opening as a lighting cue: a sealed pack sits against a dark cyclorama, then cobalt, rose, dawn, and day mark the reveal. The interface borrows the vocabulary of a small theatrical production—cue rails, a live status, deliberate typography, and matte stage surfaces—without imitating a licensed football game.
 
-The interface stays focused on the playable loop: open a pack, inspect real Ligue 1, Premier League, or La Liga player identities with fictional gameplay values, and keep each pull in a persistent collection. The pack's light and foil split respond to its rarest pull; cards reveal from common to elite. The same visual language carries through the importable, searchable catalog.
+The interface stays focused on the playable loop: open a pack, inspect real Ligue 1, Premier League, La Liga, Bundesliga, or Serie A player identities with fictional gameplay values, and keep each pull in a persistent collection. The pack's light and foil split respond to its rarest pull; cards reveal from common to elite. The same visual language carries through the importable, searchable catalog.
 
 **Key Characteristics:**
 - Stadium darkness with a cobalt-to-rose-to-day light sequence.
 - Stencil headlines against a clear, compact sans-serif interface.
 - Square, bordered surfaces with depth created mainly by light and tonal layers.
-- Real, attributed Ligue 1, Premier League, and La Liga player and club identities; generated gameplay values and original artwork only.
+- Real, attributed Ligue 1, Premier League, La Liga, Bundesliga, and Serie A player and club identities; generated gameplay values and original artwork only.
 
 ## Colors
 

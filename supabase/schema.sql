@@ -460,7 +460,7 @@ BEGIN
   END IF;
 
   -- Prices and sizes mirror public/pack-types.js (tests/packs.test.mjs checks they agree).
-  IF p_pack IS NULL OR p_pack NOT IN ('standard', 'laliga', 'premier-league', 'ligue-1', 'ultimate', 'icon') THEN
+  IF p_pack IS NULL OR p_pack NOT IN ('standard', 'laliga', 'premier-league', 'ligue-1', 'bundesliga', 'serie-a', 'ultimate', 'icon') THEN
     RAISE EXCEPTION 'Ce type de pack n''existe pas.' USING ERRCODE = '22023';
   END IF;
   IF p_source = 'daily' AND p_pack <> 'standard' THEN
@@ -472,8 +472,10 @@ BEGIN
     WHEN 'laliga' THEN ARRAY['es-%']
     WHEN 'premier-league' THEN ARRAY['pl-%']
     WHEN 'ligue-1' THEN ARRAY['l1-%']
+    WHEN 'bundesliga' THEN ARRAY['de-%']
+    WHEN 'serie-a' THEN ARRAY['it-%']
     WHEN 'icon' THEN ARRAY['ic-%']
-    ELSE ARRAY['pl-%', 'l1-%', 'es-%']
+    ELSE ARRAY['pl-%', 'l1-%', 'es-%', 'de-%', 'it-%']
   END;
   -- Best-card odds mirror ULTIMATE_ODDS in public/pack-types.js: 15 % 85+, 25 % 80-84, 60 % 76-79.
   IF p_pack = 'ultimate' THEN
@@ -5793,6 +5795,8 @@ BEGIN
     WHEN c.pack_type = 'laliga' THEN 'Pack LaLiga'
     WHEN c.pack_type = 'premier-league' THEN 'Pack Premier League'
     WHEN c.pack_type = 'ligue-1' THEN 'Pack Ligue 1'
+    WHEN c.pack_type = 'bundesliga' THEN 'Pack Bundesliga'
+    WHEN c.pack_type = 'serie-a' THEN 'Pack Serie A'
     WHEN c.pack_type = 'ultimate' THEN 'Pack Ultimate'
     WHEN c.pack_type = 'icon' THEN 'Pack Icône'
     ELSE c.pack_type END;

@@ -1,0 +1,3071 @@
+{
+ "note": "Hand-picked well-known Bundesliga and Serie A players (fictional game values, not official). Season rating = peak, minus rise points per year before peakYear and fall per year after (clamped 55..peak); never lower than the generated rating. Matched to cards by name.",
+ "players": [
+  {
+   "name": "Manuel Neuer",
+   "peak": 90,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Robert Lewandowski",
+   "peak": 92,
+   "peakYear": 2020,
+   "rise": 1.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Thomas Müller",
+   "peak": 87,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 2.2
+  },
+  {
+   "name": "Joshua Kimmich",
+   "peak": 90,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 1.5
+  },
+  {
+   "name": "Jérôme Boateng",
+   "peak": 87,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mats Hummels",
+   "peak": 86,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 1.2
+  },
+  {
+   "name": "Arjen Robben",
+   "peak": 88,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Franck Ribéry",
+   "peak": 86,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Arturo Vidal",
+   "peak": 85,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Xabi Alonso",
+   "peak": 85,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 5.0
+  },
+  {
+   "name": "Philipp Lahm",
+   "peak": 88,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 6.0
+  },
+  {
+   "name": "Thiago Alcântara",
+   "peak": 87,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 1.5
+  },
+  {
+   "name": "Douglas Costa",
+   "peak": 83,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Kingsley Coman",
+   "peak": 86,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Serge Gnabry",
+   "peak": 86,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Leon Goretzka",
+   "peak": 86,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Leroy Sané",
+   "peak": 86,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "David Alaba",
+   "peak": 87,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Alphonso Davies",
+   "peak": 86,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Dayot Upamecano",
+   "peak": 85,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 1.5
+  },
+  {
+   "name": "Harry Kane",
+   "peak": 92,
+   "peakYear": 2023,
+   "rise": 2.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Jamal Musiala",
+   "peak": 90,
+   "peakYear": 2024,
+   "rise": 5.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Michael Olise",
+   "peak": 87,
+   "peakYear": 2025,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Luis Díaz",
+   "peak": 86,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Kim Min-jae",
+   "peak": 85,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Sadio Mané",
+   "peak": 87,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Matthijs de Ligt",
+   "peak": 85,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Niklas Süle",
+   "peak": 84,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Benjamin Pavard",
+   "peak": 83,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Lucas Hernandez",
+   "peak": 84,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Corentin Tolisso",
+   "peak": 81,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "João Cancelo",
+   "peak": 85,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Jonathan Tah",
+   "peak": 85,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 1.5
+  },
+  {
+   "name": "Marco Reus",
+   "peak": 86,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 2.5
+  },
+  {
+   "name": "Pierre-Emerick Aubameyang",
+   "peak": 89,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Ousmane Dembélé",
+   "peak": 86,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Christian Pulisic",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Jadon Sancho",
+   "peak": 87,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Erling Haaland",
+   "peak": 92,
+   "peakYear": 2021,
+   "rise": 5.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Roman Bürki",
+   "peak": 82,
+   "peakYear": 2017,
+   "rise": 2.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mario Götze",
+   "peak": 83,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Raphaël Guerreiro",
+   "peak": 84,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Axel Witsel",
+   "peak": 85,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Thorgan Hazard",
+   "peak": 85,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Achraf Hakimi",
+   "peak": 86,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Manuel Akanji",
+   "peak": 85,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Giovanni Reyna",
+   "peak": 82,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Jude Bellingham",
+   "peak": 89,
+   "peakYear": 2022,
+   "rise": 5.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Emre Can",
+   "peak": 84,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Julian Brandt",
+   "peak": 85,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Karim Adeyemi",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Donyell Malen",
+   "peak": 83,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Gregor Kobel",
+   "peak": 87,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 1.5
+  },
+  {
+   "name": "Nico Schlotterbeck",
+   "peak": 85,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Sébastien Haller",
+   "peak": 84,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Serhou Guirassy",
+   "peak": 87,
+   "peakYear": 2024,
+   "rise": 4.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Julian Ryerson",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Niclas Füllkrug",
+   "peak": 86,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Sokratis Papastathopoulos",
+   "peak": 83,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Julian Weigl",
+   "peak": 84,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Shinji Kagawa",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "André Schürrle",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Matthias Ginter",
+   "peak": 82,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 1.5
+  },
+  {
+   "name": "Lukasz Piszczek",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Marcel Schmelzer",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Thomas Meunier",
+   "peak": 82,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mahmoud Dahoud",
+   "peak": 81,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Paco Alcácer",
+   "peak": 82,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Alexander Isak",
+   "peak": 83,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Kai Havertz",
+   "peak": 87,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Leon Bailey",
+   "peak": 83,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Bernd Leno",
+   "peak": 85,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Charles Aránguiz",
+   "peak": 84,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Moussa Diaby",
+   "peak": 84,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Patrik Schick",
+   "peak": 86,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Florian Wirtz",
+   "peak": 91,
+   "peakYear": 2025,
+   "rise": 5.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Granit Xhaka",
+   "peak": 87,
+   "peakYear": 2024,
+   "rise": 2.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Alejandro Grimaldo",
+   "peak": 88,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Victor Boniface",
+   "peak": 85,
+   "peakYear": 2024,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Jeremie Frimpong",
+   "peak": 86,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Exequiel Palacios",
+   "peak": 83,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Edmond Tapsoba",
+   "peak": 84,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Lukáš Hrádecký",
+   "peak": 85,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Robert Andrich",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Piero Hincapié",
+   "peak": 84,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Timo Werner",
+   "peak": 87,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Naby Keïta",
+   "peak": 85,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Emil Forsberg",
+   "peak": 82,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Marcel Sabitzer",
+   "peak": 84,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Ibrahima Konaté",
+   "peak": 84,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Christopher Nkunku",
+   "peak": 88,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Dani Olmo",
+   "peak": 86,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Joško Gvardiol",
+   "peak": 86,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Konrad Laimer",
+   "peak": 83,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Péter Gulácsi",
+   "peak": 84,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Lois Openda",
+   "peak": 84,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Benjamin Šeško",
+   "peak": 84,
+   "peakYear": 2024,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Xavi Simons",
+   "peak": 85,
+   "peakYear": 2024,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "David Raum",
+   "peak": 82,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "André Silva",
+   "peak": 82,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Willi Orban",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Mario Gómez",
+   "peak": 83,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Wataru Endō",
+   "peak": 82,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Deniz Undav",
+   "peak": 83,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Waldemar Anton",
+   "peak": 83,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Chris Führich",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Maximilian Mittelstädt",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Angelo Stiller",
+   "peak": 83,
+   "peakYear": 2024,
+   "rise": 4.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Nick Woltemade",
+   "peak": 85,
+   "peakYear": 2025,
+   "rise": 5.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Luka Jović",
+   "peak": 85,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Ante Rebić",
+   "peak": 83,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Filip Kostić",
+   "peak": 84,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Daichi Kamada",
+   "peak": 84,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Kevin Trapp",
+   "peak": 83,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Randal Kolo Muani",
+   "peak": 86,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Omar Marmoush",
+   "peak": 88,
+   "peakYear": 2024,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Hugo Ekitiké",
+   "peak": 85,
+   "peakYear": 2025,
+   "rise": 5.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Martin Hinteregger",
+   "peak": 82,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Kevin-Prince Boateng",
+   "peak": 80,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Evan N'Dicka",
+   "peak": 82,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Marcus Thuram",
+   "peak": 85,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Alassane Plea",
+   "peak": 83,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Denis Zakaria",
+   "peak": 83,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Yann Sommer",
+   "peak": 86,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Ramy Bensebaini",
+   "peak": 83,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Jonas Hofmann",
+   "peak": 83,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Breel Embolo",
+   "peak": 82,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Lars Stindl",
+   "peak": 82,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Julian Draxler",
+   "peak": 84,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Luiz Gustavo",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Ricardo Rodríguez",
+   "peak": 83,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Wout Weghorst",
+   "peak": 84,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Koen Casteels",
+   "peak": 82,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Maxence Lacroix",
+   "peak": 83,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Jonas Wind",
+   "peak": 83,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Sandro Wagner",
+   "peak": 82,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Andrej Kramarić",
+   "peak": 85,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 2.5
+  },
+  {
+   "name": "Kerem Demirbay",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Joelinton",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Oliver Baumann",
+   "peak": 83,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 1.5
+  },
+  {
+   "name": "Christoph Baumgartner",
+   "peak": 81,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Ozan Kabak",
+   "peak": 80,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Vincenzo Grifo",
+   "peak": 83,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Ritsu Dōan",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Nils Petersen",
+   "peak": 80,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Luca Waldschmidt",
+   "peak": 80,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Jonathan Burkardt",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Jhon Córdoba",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Weston McKennie",
+   "peak": 82,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Sead Kolašinac",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Benedikt Höwedes",
+   "peak": 83,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Max Meyer",
+   "peak": 80,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Naldo",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Suat Serdar",
+   "peak": 80,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Max Kruse",
+   "peak": 84,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Claudio Pizarro",
+   "peak": 78,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Milot Rashica",
+   "peak": 82,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Davy Klaassen",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Marvin Ducksch",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Matheus Cunha",
+   "peak": 83,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Krzysztof Piątek",
+   "peak": 80,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Dodi Lukébakio",
+   "peak": 80,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Dedryck Boyata",
+   "peak": 80,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Robin Gosens",
+   "peak": 82,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Kevin Behrens",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Rani Khedira",
+   "peak": 80,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Anthony Modeste",
+   "peak": 85,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Jonas Hector",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Timo Horn",
+   "peak": 80,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Ellyes Skhiri",
+   "peak": 82,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Simon Terodde",
+   "peak": 80,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Ermedin Demirović",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Ruben Vargas",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Alfred Finnbogason",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Philipp Max",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Tim Kleindienst",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 4.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Jan-Niklas Beste",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Kevin Müller",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Pascal Groß",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 1.2
+  },
+  {
+   "name": "Luka Vušković",
+   "peak": 82,
+   "peakYear": 2025,
+   "rise": 5.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Fábio Vieira",
+   "peak": 80,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Robert Glatzel",
+   "peak": 79,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Pierre-Michel Lasogga",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Lewis Holtby",
+   "peak": 78,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Bobby Wood",
+   "peak": 78,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Bakery Jatta",
+   "peak": 78,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Gianluigi Buffon",
+   "peak": 88,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Gonzalo Higuaín",
+   "peak": 88,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Paulo Dybala",
+   "peak": 89,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Miralem Pjanić",
+   "peak": 87,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Leonardo Bonucci",
+   "peak": 88,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 2.5
+  },
+  {
+   "name": "Giorgio Chiellini",
+   "peak": 87,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 2.5
+  },
+  {
+   "name": "Andrea Barzagli",
+   "peak": 84,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Medhi Benatia",
+   "peak": 84,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Dani Alves",
+   "peak": 88,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 5.0
+  },
+  {
+   "name": "Mario Mandžukić",
+   "peak": 85,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Juan Cuadrado",
+   "peak": 83,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Sami Khedira",
+   "peak": 84,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Claudio Marchisio",
+   "peak": 85,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Alex Sandro",
+   "peak": 86,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 2.5
+  },
+  {
+   "name": "Blaise Matuidi",
+   "peak": 82,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Federico Bernardeschi",
+   "peak": 83,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Cristiano Ronaldo",
+   "peak": 92,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Wojciech Szczęsny",
+   "peak": 85,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Aaron Ramsey",
+   "peak": 80,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Adrien Rabiot",
+   "peak": 83,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Rodrigo Bentancur",
+   "peak": 82,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Dejan Kulusevski",
+   "peak": 83,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Federico Chiesa",
+   "peak": 87,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Dušan Vlahović",
+   "peak": 87,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Danilo",
+   "peak": 82,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Manuel Locatelli",
+   "peak": 83,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 1.5
+  },
+  {
+   "name": "Gleison Bremer",
+   "peak": 86,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Ángel Di María",
+   "peak": 85,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Paul Pogba",
+   "peak": 85,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Kenan Yıldız",
+   "peak": 85,
+   "peakYear": 2025,
+   "rise": 5.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Teun Koopmeiners",
+   "peak": 85,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Khéphren Thuram",
+   "peak": 82,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Andrea Cambiaso",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Michele Di Gregorio",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Jonathan David",
+   "peak": 83,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Moise Kean",
+   "peak": 86,
+   "peakYear": 2024,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mauro Icardi",
+   "peak": 86,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Samir Handanović",
+   "peak": 85,
+   "peakYear": 2016,
+   "rise": 2.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Ivan Perišić",
+   "peak": 84,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Milan Škriniar",
+   "peak": 87,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Radja Nainggolan",
+   "peak": 85,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Marcelo Brozović",
+   "peak": 85,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Romelu Lukaku",
+   "peak": 88,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Lautaro Martínez",
+   "peak": 90,
+   "peakYear": 2023,
+   "rise": 4.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Nicolò Barella",
+   "peak": 88,
+   "peakYear": 2022,
+   "rise": 4.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Alessandro Bastoni",
+   "peak": 87,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Hakan Çalhanoğlu",
+   "peak": 86,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Christian Eriksen",
+   "peak": 83,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Stefan de Vrij",
+   "peak": 85,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Diego Godín",
+   "peak": 82,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Federico Dimarco",
+   "peak": 85,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Denzel Dumfries",
+   "peak": 84,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "André Onana",
+   "peak": 85,
+   "peakYear": 2022,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Yann Sommer",
+   "peak": 85,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Marcus Thuram",
+   "peak": 87,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Benjamin Pavard",
+   "peak": 83,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Francesco Acerbi",
+   "peak": 83,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Henrikh Mkhitaryan",
+   "peak": 82,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mehdi Taremi",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Piotr Zieliński",
+   "peak": 84,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Davide Frattesi",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Carlos Augusto",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Yann Bisseck",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Gianluigi Donnarumma",
+   "peak": 87,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Suso",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Carlos Bacca",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Franck Kessié",
+   "peak": 84,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Alessio Romagnoli",
+   "peak": 83,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Theo Hernandez",
+   "peak": 88,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Rafael Leão",
+   "peak": 87,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Zlatan Ibrahimović",
+   "peak": 86,
+   "peakYear": 2020,
+   "rise": 4.0,
+   "fall": 5.0
+  },
+  {
+   "name": "Olivier Giroud",
+   "peak": 83,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Sandro Tonali",
+   "peak": 84,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Ismaël Bennacer",
+   "peak": 85,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mike Maignan",
+   "peak": 89,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Fikayo Tomori",
+   "peak": 84,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Christian Pulisic",
+   "peak": 83,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Ruben Loftus-Cheek",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Tijjani Reijnders",
+   "peak": 85,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Álvaro Morata",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Santiago Giménez",
+   "peak": 85,
+   "peakYear": 2025,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Luka Modrić",
+   "peak": 85,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Youssouf Fofana",
+   "peak": 82,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Davide Calabria",
+   "peak": 80,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Giacomo Bonaventura",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Lucas Paquetá",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Marek Hamšík",
+   "peak": 87,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Lorenzo Insigne",
+   "peak": 87,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "José Callejón",
+   "peak": 84,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Dries Mertens",
+   "peak": 87,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Kalidou Koulibaly",
+   "peak": 89,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Jorginho",
+   "peak": 85,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Allan",
+   "peak": 84,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Raúl Albiol",
+   "peak": 83,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Pepe Reina",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Elseid Hysaj",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Faouzi Ghoulam",
+   "peak": 84,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Arkadiusz Milik",
+   "peak": 84,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Fabián Ruiz",
+   "peak": 85,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Alex Meret",
+   "peak": 82,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Victor Osimhen",
+   "peak": 90,
+   "peakYear": 2022,
+   "rise": 4.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Khvicha Kvaratskhelia",
+   "peak": 88,
+   "peakYear": 2023,
+   "rise": 5.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Giovanni Di Lorenzo",
+   "peak": 85,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Stanislav Lobotka",
+   "peak": 86,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Amir Rrahmani",
+   "peak": 84,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Kim Min-jae",
+   "peak": 87,
+   "peakYear": 2022,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "André-Frank Zambo Anguissa",
+   "peak": 85,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Matteo Politano",
+   "peak": 83,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Giacomo Raspadori",
+   "peak": 82,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Hirving Lozano",
+   "peak": 82,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mario Rui",
+   "peak": 82,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Scott McTominay",
+   "peak": 86,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Kevin De Bruyne",
+   "peak": 86,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Rasmus Højlund",
+   "peak": 80,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Noa Lang",
+   "peak": 82,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Alessandro Buongiorno",
+   "peak": 84,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "David Neres",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Edin Džeko",
+   "peak": 87,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Daniele De Rossi",
+   "peak": 84,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Francesco Totti",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 5.0
+  },
+  {
+   "name": "Kostas Manolas",
+   "peak": 85,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mohamed Salah",
+   "peak": 86,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Stephan El Shaarawy",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Alisson",
+   "peak": 87,
+   "peakYear": 2017,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Antonio Rüdiger",
+   "peak": 83,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Kevin Strootman",
+   "peak": 84,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Lorenzo Pellegrini",
+   "peak": 86,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Nicolò Zaniolo",
+   "peak": 83,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Aleksandar Kolarov",
+   "peak": 83,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Chris Smalling",
+   "peak": 83,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Gianluca Mancini",
+   "peak": 83,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Henrikh Mkhitaryan",
+   "peak": 83,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Jordan Veretout",
+   "peak": 83,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Rui Patrício",
+   "peak": 84,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Tammy Abraham",
+   "peak": 83,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mile Svilar",
+   "peak": 85,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Evan Ndicka",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Artem Dovbyk",
+   "peak": 83,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Matías Soulé",
+   "peak": 80,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Mario Hermoso",
+   "peak": 80,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Manu Koné",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Alexis Saelemaekers",
+   "peak": 81,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Ciro Immobile",
+   "peak": 88,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 2.5
+  },
+  {
+   "name": "Sergej Milinković-Savić",
+   "peak": 87,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Luis Alberto",
+   "peak": 86,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Felipe Anderson",
+   "peak": 84,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Marco Parolo",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Joaquín Correa",
+   "peak": 83,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Thomas Strakosha",
+   "peak": 82,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Manuel Lazzari",
+   "peak": 80,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mattia Zaccagni",
+   "peak": 83,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Ivan Provedel",
+   "peak": 83,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Daichi Kamada",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mario Gila",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Taty Castellanos",
+   "peak": 81,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Boulaye Dia",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Matteo Guendouzi",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Pedro",
+   "peak": 80,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Alejandro Gómez",
+   "peak": 86,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Josip Iličić",
+   "peak": 87,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Duván Zapata",
+   "peak": 85,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Rafael Tolói",
+   "peak": 82,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Marten de Roon",
+   "peak": 82,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Remo Freuler",
+   "peak": 83,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Hans Hateboer",
+   "peak": 82,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mario Pašalić",
+   "peak": 82,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Luis Muriel",
+   "peak": 85,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Ruslan Malinovskyi",
+   "peak": 82,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Ademola Lookman",
+   "peak": 87,
+   "peakYear": 2024,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Charles De Ketelaere",
+   "peak": 83,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mateo Retegui",
+   "peak": 84,
+   "peakYear": 2024,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Marco Carnesecchi",
+   "peak": 83,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Gianluca Scamacca",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Giorgio Scalvini",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Merih Demiral",
+   "peak": 80,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Raoul Bellanova",
+   "peak": 82,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Nikola Kalinić",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Borja Valero",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Giovanni Simeone",
+   "peak": 82,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Gaetano Castrovilli",
+   "peak": 83,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Nikola Milenković",
+   "peak": 83,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Cristiano Biraghi",
+   "peak": 80,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Rolando Mandragora",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Nicolás González",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Albert Guðmundsson",
+   "peak": 84,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "David de Gea",
+   "peak": 85,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Edoardo Bove",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Andrea Belotti",
+   "peak": 85,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Joe Hart",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Nicolas N'Koulou",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Iago Falque",
+   "peak": 80,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Adem Ljajić",
+   "peak": 80,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Salvatore Sirigu",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Samuele Ricci",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Nikola Vlašić",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Che Adams",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Domenico Berardi",
+   "peak": 84,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Jérémie Boga",
+   "peak": 80,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Hamed Junior Traorè",
+   "peak": 80,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Andrea Pinamonti",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Lucas Torreira",
+   "peak": 84,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Fabio Quagliarella",
+   "peak": 85,
+   "peakYear": 2018,
+   "rise": 4.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Dennis Praet",
+   "peak": 82,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Antonio Candreva",
+   "peak": 80,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mikkel Damsgaard",
+   "peak": 80,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mattia Perin",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Krzysztof Piątek",
+   "peak": 83,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Radu Drăgușin",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Rodrigo De Paul",
+   "peak": 84,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Seko Fofana",
+   "peak": 80,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Roberto Pereyra",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Lazar Samardžić",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Nahuel Molina",
+   "peak": 80,
+   "peakYear": 2021,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Beto",
+   "peak": 80,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Gerard Deulofeu",
+   "peak": 80,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Jaka Bijol",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Florian Thauvin",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Riccardo Orsolini",
+   "peak": 82,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Lewis Ferguson",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Joshua Zirkzee",
+   "peak": 84,
+   "peakYear": 2023,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Dan Ndoye",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Jhon Lucumí",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Sam Beukema",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Remo Freuler",
+   "peak": 82,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Riccardo Calafiori",
+   "peak": 84,
+   "peakYear": 2023,
+   "rise": 4.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Marko Arnautović",
+   "peak": 80,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Santiago Castro",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Joao Pedro",
+   "peak": 82,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Nahitan Nández",
+   "peak": 80,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Zito Luvumbo",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Zion Suzuki",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 2.0
+  },
+  {
+   "name": "Gervinho",
+   "peak": 82,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Adrián Bernabé",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Dennis Man",
+   "peak": 80,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Francesco Caputo",
+   "peak": 80,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Leandro Paredes",
+   "peak": 80,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Wladimiro Falcone",
+   "peak": 80,
+   "peakYear": 2022,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Patrick Dorgu",
+   "peak": 78,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Sofyan Amrabat",
+   "peak": 82,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Marash Kumbulla",
+   "peak": 80,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Mario Balotelli",
+   "peak": 80,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 4.0
+  },
+  {
+   "name": "Sandro Tonali",
+   "peak": 80,
+   "peakYear": 2019,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Roberto Inglese",
+   "peak": 80,
+   "peakYear": 2017,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Kamil Glik",
+   "peak": 80,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Gianluca Lapadula",
+   "peak": 80,
+   "peakYear": 2020,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Franco Vázquez",
+   "peak": 82,
+   "peakYear": 2016,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Matías Vecino",
+   "peak": 78,
+   "peakYear": 2018,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Michele Di Gregorio",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Andrea Colpani",
+   "peak": 80,
+   "peakYear": 2023,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Nicolás Paz",
+   "peak": 82,
+   "peakYear": 2024,
+   "rise": 5.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Anastasios Douvikas",
+   "peak": 80,
+   "peakYear": 2024,
+   "rise": 3.0,
+   "fall": 3.0
+  },
+  {
+   "name": "Jamie Vardy",
+   "peak": 80,
+   "peakYear": 2025,
+   "rise": 3.0,
+   "fall": 4.0
+  }
+ ]
+}

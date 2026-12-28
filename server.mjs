@@ -22,6 +22,8 @@ const DEMO_CARDS = join(ROOT, "data", "demo-cards.json");
 const PREMIER_LEAGUE_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "premier-league-rosters-2016-2027.json"), "utf8"));
 const LIGUE_1_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "ligue-1-rosters-2016-2027.json"), "utf8"));
 const LA_LIGA_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "la-liga-rosters-2016-2027.json"), "utf8"));
+const BUNDESLIGA_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "bundesliga-rosters-2016-2027.json"), "utf8"));
+const SERIE_A_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "serie-a-rosters-2016-2027.json"), "utf8"));
 const ICONS_CATALOG = JSON.parse(readFileSync(join(ROOT, "data", "icons-catalog.json"), "utf8"));
 const LEGACY_DEMO_PLAYER_IDS = [
   "lina-sol", "mateo-rin", "ines-caro", "elio-marin", "noa-kessler", "amara-diallo",
@@ -31,6 +33,8 @@ const ROSTER_CATALOGS = [
   { prefix: "pl", catalog: PREMIER_LEAGUE_CATALOG },
   { prefix: "l1", catalog: LIGUE_1_CATALOG },
   { prefix: "es", catalog: LA_LIGA_CATALOG },
+  { prefix: "de", catalog: BUNDESLIGA_CATALOG },
+  { prefix: "it", catalog: SERIE_A_CATALOG },
   { prefix: "ic", catalog: ICONS_CATALOG }
 ];
 const ACCOUNT_ID = "demo-club";

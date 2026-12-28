@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const FILES = ["premier-league", "ligue-1", "la-liga"].map((name) => join(ROOT, "data", `${name}-rosters-2016-2027.json`));
+const FILES = ["premier-league", "ligue-1", "la-liga", "bundesliga", "serie-a"].map((name) => join(ROOT, "data", `${name}-rosters-2016-2027.json`));
 const REVISION = 2;
 const STAT_KEYS = ["pace", "shooting", "passing", "dribbling", "defending", "physical"];
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));

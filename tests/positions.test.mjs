@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { POSITIONS, positionGroup } from "../card-domain.mjs";
 import { positionLabel, positionName, POSITION_ORDER } from "../public/positions.js";
 
-const rosters = ["premier-league", "ligue-1", "la-liga"].flatMap((league) =>
+const rosters = ["premier-league", "ligue-1", "la-liga", "bundesliga", "serie-a"].flatMap((league) =>
   JSON.parse(readFileSync(new URL(`../data/${league}-rosters-2016-2027.json`, import.meta.url), "utf8")).cards);
 const icons = JSON.parse(readFileSync(new URL("../data/icons-catalog.json", import.meta.url), "utf8")).cards;
 

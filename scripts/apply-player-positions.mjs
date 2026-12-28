@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { POSITIONS } from "../card-domain.mjs";
 
-const FILES = ["la-liga", "ligue-1", "premier-league"].map((name) => new URL(`../data/${name}-rosters-2016-2027.json`, import.meta.url));
+const FILES = ["la-liga", "ligue-1", "premier-league", "bundesliga", "serie-a"].map((name) => new URL(`../data/${name}-rosters-2016-2027.json`, import.meta.url));
 const { tm, estimated } = JSON.parse(readFileSync(new URL("../data/player-positions.json", import.meta.url), "utf8"));
 const positions = { ...estimated, ...tm };
 

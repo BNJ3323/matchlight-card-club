@@ -20,7 +20,7 @@ The application is a web project built and presented for a CDA evaluation. It sh
 ## Capabilities and Constraints
 - Include a collection and pack-opening loop backed by persistent relational storage.
 - Make pack opening the primary playable interaction; each pull joins the persistent collection.
-- Provide import-ready Premier League, Ligue 1, and La Liga roster catalogs, with no fictional players in the live catalog.
+- Provide import-ready Premier League, Ligue 1, La Liga, Bundesliga, and Serie A roster catalogs, with no fictional players in the live catalog.
 - Use sourced real player and club identities for all three leagues from seasons 2016/17–2026/27, with source attribution.
 - Clearly mark generated ratings, rarity, and gameplay attributes as fictional; do not present them as official ratings or statistics.
 - Show FIFA-style goalkeeper attributes and estimate roster rarity from a documented in-game popularity index.

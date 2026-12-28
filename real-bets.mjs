@@ -1,10 +1,12 @@
-// Bets on real matches (Ligue 1, Liga, Premier League), paid with game credits only.
+// Bets on real matches (Ligue 1, Liga, Premier League, Bundesliga, Serie A), paid with game credits only.
 // Fixtures, scores and standings come from football-data.org (free plan). The free plan has no
 // bookmaker odds, so we price each match ourselves from the league table.
 export const COMPETITIONS = [
   { code: "FL1", name: "Ligue 1" },
   { code: "PD", name: "Liga" },
-  { code: "PL", name: "Premier League" }
+  { code: "PL", name: "Premier League" },
+  { code: "BL1", name: "Bundesliga" },
+  { code: "SA", name: "Serie A" }
 ];
 export const MAX_STAKE = 1000;
 export const MARGIN = 0.08; // the "house" keeps 8 %: implied probabilities add up to 108 %
@@ -92,8 +94,8 @@ export function buildMatchRows(competition, matchesJson, standingsJson) {
 
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-// Reads fixtures (2 days back to 8 days ahead) and standings for the three leagues: 6 calls,
-// well under the free plan's 10 calls a minute. One broken competition does not stop the others.
+// Reads fixtures (2 days back to 8 days ahead) and standings for the five leagues: 10 calls,
+// exactly the free plan's 10 calls a minute. One broken competition does not stop the others.
 export async function fetchRealMatches({ token, fetchImpl = fetch, now = Date.now(), onError = () => {} }) {
   const get = async (path) => {
     const response = await fetchImpl(`${API}${path}`, { headers: { "X-Auth-Token": token } });

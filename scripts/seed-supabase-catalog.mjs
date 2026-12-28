@@ -17,6 +17,8 @@ const catalogs = [
   "premier-league-rosters-2016-2027.json",
   "ligue-1-rosters-2016-2027.json",
   "la-liga-rosters-2016-2027.json",
+  "bundesliga-rosters-2016-2027.json",
+  "serie-a-rosters-2016-2027.json",
   "icons-catalog.json"
 ];
 

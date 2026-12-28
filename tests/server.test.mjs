@@ -44,7 +44,7 @@ test("pack opening debits credits and persists the three pulls", async () => {
   const opened = await response.json();
   assert.equal(opened.cards.length, 3);
   assert.equal(opened.cards.every((card) =>
-    card.id.startsWith("pl-") || card.id.startsWith("l1-") || card.id.startsWith("es-")
+    /^(pl|l1|es|de|it)-/.test(card.id)
   ), true);
   assert.equal(opened.credits, 1100);
 
@@ -123,7 +123,7 @@ test("Ligue 1 cards are seeded and can supply packs", async () => {
   assert.equal(counts.ligue1, 6832);
   assert.equal(counts.laLiga, 6325);
 
-  db.exec("DELETE FROM cards WHERE id LIKE 'pl-%' OR id LIKE 'es-%'");
+  db.exec("DELETE FROM cards WHERE id LIKE 'pl-%' OR id LIKE 'es-%' OR id LIKE 'de-%' OR id LIKE 'it-%'");
   const response = await fetch(`${baseUrl}/api/packs/open`, { method: "POST" });
   assert.equal(response.status, 201);
   const opened = await response.json();
@@ -210,7 +210,9 @@ test("roster rarity follows each card's rating and goalkeeper stats are semantic
   const paths = [
     "../data/premier-league-rosters-2016-2027.json",
     "../data/ligue-1-rosters-2016-2027.json",
-    "../data/la-liga-rosters-2016-2027.json"
+    "../data/la-liga-rosters-2016-2027.json",
+    "../data/bundesliga-rosters-2016-2027.json",
+    "../data/serie-a-rosters-2016-2027.json"
   ];
   const cards = paths.flatMap((path) =>
     JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")).cards
@@ -234,12 +236,14 @@ test("roster rarity follows each card's rating and goalkeeper stats are semantic
   assert.deepEqual(Object.keys(keeper.stats), ["diving", "handling", "kicking", "reflexes", "speed", "positioning"]);
 });
 
-test("all three attributed league catalogs expose source metadata and preserve row provenance", async () => {
+test("all five attributed league catalogs expose source metadata and preserve row provenance", async () => {
   const { baseUrl } = await startTestServer();
   const sources = [
     { path: "../data/premier-league-rosters-2016-2027.json", count: 6732 },
     { path: "../data/ligue-1-rosters-2016-2027.json", count: 6832 },
-    { path: "../data/la-liga-rosters-2016-2027.json", count: 6325 }
+    { path: "../data/la-liga-rosters-2016-2027.json", count: 6325 },
+    { path: "../data/bundesliga-rosters-2016-2027.json", count: 6953 },
+    { path: "../data/serie-a-rosters-2016-2027.json", count: 7343 }
   ];
   for (const { path, count } of sources) {
     const catalog = JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -253,9 +257,10 @@ test("all three attributed league catalogs expose source metadata and preserve r
   }
 
   const result = await (await fetch(`${baseUrl}/api/catalog?search=2016%2F17`)).json();
-  assert.deepEqual(result.sources.map((source) => source.release), [
+  assert.deepEqual(result.sources.slice(0, 3).map((source) => source.release), [
     "data-1.30.0", "data-1.30.0", "data-1.30.0"
   ]);
+  assert.deepEqual(result.sources.slice(3).map((source) => source.competition), ["GER-BL", "ITA-SA"]);
   assert.equal(result.sources[2].competition, "ESP-LL");
   assert.equal(result.cards.length > 0, true);
   assert.equal(typeof result.cards[0].sourceTitle, "string");
@@ -362,7 +367,7 @@ test("a legacy SQLite database retains wallet and collection while roster column
   assert.equal(state.credits, 500);
   assert.equal(state.collectionCount, 1);
   assert.equal(collection.cards.some((card) => card.id === "legacy-card"), true);
-  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE source_title IS NOT NULL").get().count, 19889);
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE source_title IS NOT NULL").get().count, 34185);
   // A database built before the Icônes extension accepts the new rarity once reopened.
   assert.ok(app.db.prepare("SELECT COUNT(*) AS count FROM cards WHERE rarity = 'ICONIC'").get().count >= 120);
 });

@@ -51,6 +51,8 @@ body.rt-lock { overflow: hidden; }
 .rt[data-pack="laliga"] { --accent: #ff7a59; --c1: #c8102e; --c2: #f2b600; --name: #ffd23f; }
 .rt[data-pack="premier-league"] { --accent: #b995ff; --c1: #e8ecf4; --c2: #c8102e; --name: #ffffff; --m: 14%; }
 .rt[data-pack="ligue-1"] { --accent: #62c9ff; --c1: #1f4fa0; --c2: #d11a2a; --name: #ff5a68; }
+.rt[data-pack="bundesliga"] { --accent: #ff6b6b; --c1: #1a1a1a; --c2: #d3010c; --name: #ff8a8a; }
+.rt[data-pack="serie-a"] { --accent: #4fd1a5; --c1: #0a5c8a; --c2: #12a15a; --name: #7ff0c4; }
 .rt[data-pack="ultimate"] { --accent: #ffc94d; --c1: #14110a; --c2: #ffc94d; --name: #ffc94d; --m: 100%; }
 .rt[data-pack="icon"] { --accent: #9fefff; --c1: #0c6f86; --c2: #ffd978; --name: #ffd978; }
 .rt-pack-name { position: relative; margin: 0; font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif; font-weight: 900; font-size: clamp(22px, 7vmin, 34px); line-height: .95; letter-spacing: -.01em; text-transform: uppercase; color: var(--name, var(--chalk)); overflow-wrap: anywhere; }

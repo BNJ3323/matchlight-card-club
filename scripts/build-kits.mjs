@@ -41,7 +41,36 @@ const CLUB_COLOURS = {
   "Fulham F.C.": ["#FFFFFF", "#111111"], "Wolverhampton Wanderers F.C.": ["#FDB913", "#111111"], "Aston Villa F.C.": ["#670E36", "#95BFE5"],
   "Norwich City F.C.": ["#FFF200", "#00A650"], "Sheffield United F.C.": ["#EE2737", "#FFFFFF"], "Leeds United F.C.": ["#FFFFFF", "#1D428A"],
   "Brentford F.C.": ["#E30613", "#FFFFFF"], "Nottingham Forest F.C.": ["#DD0000", "#FFFFFF"], "Luton Town F.C.": ["#F78F1E", "#11255A"],
-  "Ipswich Town F.C.": ["#0044AA", "#FFFFFF"], "Coventry City F.C.": ["#5CBFEB", "#11255A"]
+  "Ipswich Town F.C.": ["#0044AA", "#FFFFFF"], "Coventry City F.C.": ["#5CBFEB", "#11255A"],
+  // Bundesliga
+  "1. FC Heidenheim": ["#E2001A", "#0B4EA2"], "1. FC Köln": ["#FFFFFF", "#ED1C24"],
+  "1. FC Nuremberg": ["#A50F1E", "#111111"], "Arminia Bielefeld": ["#005CA9", "#FFFFFF"],
+  "Bayer Leverkusen": ["#E32221", "#111111"], "Bayern Munich": ["#DC052D", "#FFFFFF"],
+  "Borussia Dortmund": ["#FDE100", "#111111"], "Borussia Mönchengladbach": ["#FFFFFF", "#00A651"],
+  "Darmstadt 98": ["#0A5CA8", "#FFFFFF"], "Eintracht Francfort": ["#E1000F", "#111111"],
+  "FC Augsbourg": ["#BA3733", "#FFFFFF"], "FC Ingolstadt": ["#C8102E", "#111111"],
+  "FC St. Pauli": ["#6B3A1E", "#FFFFFF"], "Fortuna Düsseldorf": ["#E4002B", "#FFFFFF"],
+  "Greuther Fürth": ["#FFFFFF", "#1B7F3B"], "Hambourg SV": ["#FFFFFF", "#005CA9"],
+  "Hanovre 96": ["#FFFFFF", "#00923F"], "Hertha Berlin": ["#005CA9", "#FFFFFF"],
+  "Mainz 05": ["#C3141E", "#FFFFFF"], "RB Leipzig": ["#FFFFFF", "#DD0741"],
+  "SC Fribourg": ["#E2001A", "#111111"], "SC Paderborn": ["#0B4EA2", "#111111"],
+  "SV Elversberg": ["#FFFFFF", "#111111"], "Schalke 04": ["#004D9D", "#FFFFFF"],
+  "TSG Hoffenheim": ["#1961B5", "#FFFFFF"], "Union Berlin": ["#EB1923", "#FFFFFF"],
+  "VfB Stuttgart": ["#FFFFFF", "#E32219"], "VfL Bochum": ["#005CA9", "#FFFFFF"],
+  "VfL Wolfsburg": ["#65B32E", "#FFFFFF"], "Werder Brême": ["#1D9053", "#FFFFFF"],
+  // Serie A
+  "AC Milan": ["#FB090B", "#111111"], "AS Roma": ["#8E1F2F", "#F0BC42"], "Atalanta": ["#1E71B8", "#111111"],
+  "Bologne": ["#1A2F5E", "#C8102E"], "Brescia": ["#FFFFFF", "#0A5CA8"], "Bénévent": ["#FFD500", "#C8102E"],
+  "Cagliari": ["#C8102E", "#0A2A5E"], "Chievo Vérone": ["#FFD500", "#0A5CA8"], "Crotone": ["#C8102E", "#0A2A5E"],
+  "Crémone": ["#C8C8C8", "#C8102E"], "Côme": ["#0D4F9E", "#FFFFFF"], "Empoli": ["#0A6CB5", "#FFFFFF"],
+  "Fiorentina": ["#5B2D86", "#FFFFFF"], "Frosinone": ["#F2C200", "#0A5CA8"], "Genoa": ["#A8182E", "#0A2A5E"],
+  "Hellas Vérone": ["#F2C200", "#0A2A5E"], "Inter Milan": ["#0068A8", "#111111"],
+  "Juventus": ["#FFFFFF", "#111111"], "Lazio": ["#87D8F7", "#FFFFFF"], "Lecce": ["#F2C200", "#D5001C"],
+  "Monza": ["#E4002B", "#FFFFFF"], "Naples": ["#12A0D7", "#FFFFFF"], "Palerme": ["#F4A6C0", "#111111"],
+  "Parme": ["#FFFFFF", "#FFD500"], "Pescara": ["#FFFFFF", "#6FB1E6"], "SPAL": ["#8CC8E8", "#FFFFFF"],
+  "Salernitana": ["#7B1F2E", "#FFFFFF"], "Sampdoria": ["#0A5CA8", "#FFFFFF"], "Sassuolo": ["#00A65A", "#111111"],
+  "Spezia": ["#FFFFFF", "#111111"], "Torino": ["#8B1A2B", "#FFFFFF"], "Udinese": ["#FFFFFF", "#111111"],
+  "Venise": ["#111111", "#F58220"]
 };
 
 // Cards are keyed by the last characters of their id (a hash), which keeps the file small.
@@ -57,7 +86,7 @@ for (const row of squads) {
 const colors = {};
 const numbers = new Map(); // short card key -> number
 const missingClubs = new Set();
-for (const league of ["la-liga", "ligue-1", "premier-league"]) {
+for (const league of ["la-liga", "ligue-1", "premier-league", "bundesliga", "serie-a"]) {
   const { cards } = JSON.parse(readFileSync(new URL(`../data/${league}-rosters-2016-2027.json`, import.meta.url), "utf8"));
   for (const card of cards) {
     const pair = CLUB_COLOURS[card.club];
