@@ -1,5 +1,17 @@
 // "Are you human?" check, asked after every 10 packs. The question and its answer live on the server;
 // this module only shows the question and sends the answer.
+import { looksHuman } from "/human-signals.js";
+
+// The page quietly counts real (trusted) clicks, key presses and pointer moves. When the check is due,
+// those are sent to the server: if they look human nothing is shown, otherwise the question appears.
+const seen = { trusted: 0, moves: 0 };
+const startedAt = Date.now();
+for (const type of ["pointerdown", "keydown", "touchstart", "wheel"]) {
+  addEventListener(type, (event) => { if (event.isTrusted) seen.trusted += 1; }, { passive: true, capture: true });
+}
+addEventListener("pointermove", (event) => { if (event.isTrusted) { seen.moves += 1; if (seen.moves % 5 === 0) seen.trusted += 1; } }, { passive: true, capture: true });
+const readSignals = () => ({ trusted: seen.trusted, moves: seen.moves, ageMs: Date.now() - startedAt, webdriver: navigator.webdriver === true });
+
 export function createHumanCheck({ requestJson }) {
   const dialog = document.querySelector("#humanDialog");
   const form = dialog.querySelector("#humanForm");
@@ -56,8 +68,14 @@ export function createHumanCheck({ requestJson }) {
 
   return {
     // Resolves true once the answer is right, false if the player closes the dialog.
-    ask() {
-      if (resolveAsk) return Promise.resolve(false);
+    async ask() {
+      if (resolveAsk) return false;
+      if (looksHuman(readSignals())) {
+        try {
+          const result = await requestJson("/api/human-check", { method: "POST", body: JSON.stringify({ signals: readSignals() }) });
+          if (result.ok) return true;
+        } catch { /* fall back to the question */ }
+      }
       return new Promise((resolve) => {
         resolveAsk = resolve;
         dialog.showModal();

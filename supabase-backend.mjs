@@ -1,3 +1,4 @@
+import { looksHuman } from "./public/human-signals.js";
 import { CHALLENGES } from "./public/challenges.js";
 import { emptyLineup, misplacedStarters, normalizeLineup, normalizeRoles } from "./lineup-domain.mjs";
 import { findPackType } from "./public/pack-types.js";
@@ -663,6 +664,12 @@ export function createSupabaseApiHandler({
       if (request.method === "GET") return sendJson(response, 200, await rpc("matchlight_human_challenge", {}, { accessToken }));
       if (request.method === "POST") {
         const payload = await readJson(request);
+        // Real clicks and key presses seen by the page pass the check without a question.
+        if (looksHuman(payload.signals)) {
+          await rpc("matchlight_human_pass", { p_account: user.id }, { serviceRole: true });
+          return sendJson(response, 200, { ok: true, silent: true });
+        }
+        if (payload.answer === undefined) return sendJson(response, 200, { ok: false, ...await rpc("matchlight_human_challenge", {}, { accessToken }) });
         const answer = Number(payload.answer);
         if (!Number.isInteger(answer) || Math.abs(answer) > 1000) {
           throw Object.assign(new Error("Réponse invalide."), { status: 400 });

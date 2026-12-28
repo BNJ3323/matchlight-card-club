@@ -9,6 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { LOGIN_REWARDS, nextLoginDay } from "./daily-login.mjs";
 import { POSITIONS, RARITIES, STAT_KEYS, normalizeCard, normalizeSearchText, parseCatalogSearch, presentCard } from "./card-domain.mjs";
 import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
+import { looksHuman } from "./public/human-signals.js";
 import { createSupabaseApiHandler } from "./supabase-backend.mjs";
 import { createSupabaseAuthHandler } from "./supabase-auth.mjs";
 import { findPackType, pickUltimateBracket } from "./public/pack-types.js";
@@ -91,7 +92,17 @@ function newHumanChallenge(db) {
   `).run(ACCOUNT_ID, a, b);
   return { question: `Combien font ${a} + ${b} ?` };
 }
-function answerHumanChallenge(db, answer) {
+function passHumanCheck(db) {
+  db.prepare(`
+    INSERT INTO human_checks (account_id, packs_since_check) VALUES (?, 0)
+    ON CONFLICT(account_id) DO UPDATE SET packs_since_check = 0, a = NULL, b = NULL
+  `).run(ACCOUNT_ID);
+}
+function answerHumanChallenge(db, answer, signals) {
+  if (looksHuman(signals)) {
+    passHumanCheck(db);
+    return { ok: true, silent: true };
+  }
   const row = readHumanCheck(db);
   if (row.a !== null && Number(answer) === row.a + row.b) {
     db.prepare(`
@@ -579,7 +590,10 @@ function createApiHandler(db) {
   return async (request, response, url) => {
     if (url.pathname === "/api/human-check") {
       if (request.method === "GET") return sendJson(response, 200, newHumanChallenge(db));
-      if (request.method === "POST") return sendJson(response, 200, answerHumanChallenge(db, (await readJson(request)).answer));
+      if (request.method === "POST") {
+        const body = await readJson(request);
+        return sendJson(response, 200, answerHumanChallenge(db, body.answer, body.signals));
+      }
     }
     if (request.method === "GET" && url.pathname === "/api/daily") {
       const { today, ...status } = localDailyStatus(db);

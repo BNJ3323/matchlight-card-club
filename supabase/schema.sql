@@ -251,6 +251,23 @@ BEGIN
 END;
 $function$;
 
+-- Server only: the API calls this after the page showed real clicks and key presses (see human-signals.mjs).
+CREATE OR REPLACE FUNCTION public.matchlight_human_pass(p_account uuid)
+RETURNS void
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+BEGIN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
+    RAISE EXCEPTION 'Human check passes require the server-side service role.' USING ERRCODE = '42501';
+  END IF;
+  INSERT INTO public.human_checks (account_id, packs_since_check) VALUES (p_account, 0)
+  ON CONFLICT (account_id) DO UPDATE SET packs_since_check = 0, a = NULL, b = NULL;
+END;
+$function$;
+
 -- Internal: raises when the check is due, otherwise counts this pack. Returns how many packs remain before the next check.
 CREATE OR REPLACE FUNCTION public.matchlight_human_count(p_account uuid, p_consume boolean)
 RETURNS jsonb
@@ -277,6 +294,8 @@ $function$;
 REVOKE ALL ON FUNCTION public.matchlight_human_count(uuid, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_human_challenge() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_human_check(integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_human_pass(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_human_pass(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.matchlight_human_challenge() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.matchlight_human_check(integer) TO authenticated;
 

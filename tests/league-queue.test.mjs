@@ -24,6 +24,7 @@ async function start({ email }) {
       return json(JSON.parse(options.body).p_id === "pl-a" ? [{ id: "pl-a", playerId: "p-a", name: "A", nationality: "France", position: "FW", rating: 80, rarity: "RARE", clubId: "c", club: "Club", league: "Ligue 1", edition: "2026/27", pace: 70, shooting: 71, passing: 72, dribbling: 73, defending: 74, physical: 75 }] : []);
     }
     if (url.endsWith("/rpc/matchlight_human_challenge")) return json({ question: "Combien font 3 + 4 ?" });
+    if (url.endsWith("/rpc/matchlight_human_pass")) return json(null);
     if (url.endsWith("/rpc/matchlight_human_check")) return json({ ok: JSON.parse(options.body).p_answer === 7 });
     if (url.endsWith("/rpc/matchlight_heartbeat")) return new Response(null, { status: 204 });
     if (url.endsWith("/rpc/matchlight_league_queue_admin")) return json(MEMBERS);
@@ -82,6 +83,11 @@ test("the human check routes need a session and pass the answer to the database"
   assert.deepEqual(await (await post(7)).json(), { ok: true });
   assert.deepEqual(await (await post(8)).json(), { ok: false });
   assert.equal((await post("abc")).status, 400);
+  const sendSignals = (signals) => fetch(`${baseUrl}/api/human-check`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ signals }) });
+  assert.deepEqual(await (await sendSignals({ trusted: 12, moves: 20, ageMs: 40000, webdriver: false })).json(), { ok: true, silent: true });
+  const bot = await (await sendSignals({ trusted: 0, moves: 0, ageMs: 40000, webdriver: false })).json();
+  assert.equal(bot.ok, false);
+  assert.equal(bot.question, "Combien font 3 + 4 ?");
 });
 
 test("a player sheet can be fetched by card id, and an unknown id is a 404", async () => {
