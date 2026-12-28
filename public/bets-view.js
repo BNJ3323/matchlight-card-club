@@ -15,12 +15,14 @@ const day = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", 
 const odd = (value) => Number(value).toFixed(2).replace(".", ",");
 const empty = () => ({ matches: [], bets: [] });
 
-export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
+export function createBetsView({ requestJson, setToast, escapeHtml, onBet, getCredits = () => Infinity }) {
   const root = document.querySelector("#betsView");
   const body = root.querySelector("#betsBody");
   const esc = escapeHtml;
   let data = { league: empty(), real: empty() };
   let maxStake = 1000;
+  // The highest stake one can place: the server cap, or what is left when the player has less.
+  const stakeLimit = () => Math.max(1, Math.min(maxStake, Math.floor(Number(getCredits()) || 0)));
   let realEnabled = false;
   let section = "league"; // "league" | "real" | "mine"
   let competition = "";
@@ -55,13 +57,14 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
   function slipMarkup(kind, match) {
     const odds = oddsOf(match, slip.pick);
     const gain = Math.floor(slip.stake * odds);
-    const chips = [50, 100, 250, 500, maxStake].filter((value, index, list) => list.indexOf(value) === index && value <= maxStake);
+    const limit = stakeLimit();
+    const chips = [50, 100, 250, 500, limit].filter((value, index, list) => list.indexOf(value) === index && value <= limit);
     return `<form class="bet-slip" data-slip="${match.id}" data-kind="${kind}">
       <p class="bet-slip-line">${esc(PICKS[slip.pick])} · cote <b>${odd(odds)}</b></p>
       <label class="bet-stake"><span>Mise</span>
-        <input type="number" inputmode="numeric" min="1" max="${maxStake}" step="1" value="${slip.stake}" data-stake aria-label="Mise en crédits">
+        <input type="number" inputmode="numeric" min="1" max="${limit}" step="1" value="${Math.min(slip.stake, limit)}" data-stake aria-label="Mise en crédits">
         <span>crédits</span></label>
-      <div class="bet-chips">${chips.map((value) => `<button type="button" class="team-clear" data-chip="${value}">${value === maxStake ? "Max" : value}</button>`).join("")}</div>
+      <div class="bet-chips">${chips.map((value) => `<button type="button" class="team-clear" data-chip="${value}">${value === limit ? "Max" : value}</button>`).join("")}</div>
       <p class="bet-gain">Gain possible : <b data-gain>${gain.toLocaleString("fr-FR")}</b> crédits</p>
       <div class="bet-actions">
         <button type="submit" class="primary-button" ${busy ? "disabled" : ""}>Parier</button>
@@ -175,8 +178,9 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
   async function place(form) {
     if (busy || !slip) return;
     const stake = Number(form.querySelector("[data-stake]").value);
-    if (!Number.isInteger(stake) || stake < 1 || stake > maxStake) {
-      setToast(`La mise doit être entre 1 et ${maxStake} crédits.`, true);
+    const limit = stakeLimit();
+    if (!Number.isInteger(stake) || stake < 1 || stake > limit) {
+      setToast(`La mise doit être entre 1 et ${limit.toLocaleString("fr-FR")} crédits.`, true);
       return;
     }
     const match = data[slip.kind].matches.find((m) => m.id === slip.matchId);
@@ -216,7 +220,7 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
       const { kind } = target.dataset;
       const matchId = Number(target.dataset.match);
       const same = slip?.kind === kind && slip.matchId === matchId && slip.pick === target.dataset.pick;
-      slip = same ? null : { kind, matchId, pick: target.dataset.pick, stake: slip?.stake || 100 };
+      slip = same ? null : { kind, matchId, pick: target.dataset.pick, stake: Math.min(slip?.stake || 100, stakeLimit()) };
       render();
     } else if (target.dataset.chip) {
       slip.stake = Number(target.dataset.chip);
@@ -229,7 +233,7 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
   root.addEventListener("input", (event) => {
     const input = event.target.closest("[data-stake]");
     if (!input || !slip) return;
-    slip.stake = Math.min(maxStake, Math.max(0, Math.floor(Number(input.value) || 0)));
+    slip.stake = Math.min(stakeLimit(), Math.max(0, Math.floor(Number(input.value) || 0)));
     const match = data[slip.kind].matches.find((m) => m.id === slip.matchId);
     input.closest("form").querySelector("[data-gain]").textContent = Math.floor(slip.stake * oddsOf(match, slip.pick)).toLocaleString("fr-FR");
   });

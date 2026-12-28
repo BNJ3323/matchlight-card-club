@@ -937,6 +937,7 @@ const betsView = createBetsView({
   requestJson,
   setToast,
   escapeHtml,
+  getCredits: () => clubState.credits,
   onBet: (credits) => {
     clubState.credits = credits;
     elements.creditCount.textContent = credits.toLocaleString("fr-FR");
