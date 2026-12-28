@@ -347,6 +347,7 @@ export const MORE = {
   "Tu es déjà inscrit à une coupe qui n’est pas terminée.": "You are already entered in a cup that is not over.",
   "Tu n’es inscrit à aucune coupe.": "You are not entered in any cup.", "Tu n’es pas en pause.": "You are not paused.",
   "Tu ne peux pas acheter ta propre annonce.": "You cannot buy your own listing.", "Tu ne peux pas t’ajouter toi-même.": "You cannot add yourself.",
+  "Cette carte ne peut pas être vendue rapidement.": "This card cannot be quick-sold.", "Choisis un nombre d'exemplaires entre 1 et 500.": "Pick a number of copies between 1 and 500.",
   "Tu ne possèdes pas cette carte.": "You do not own this card.", "Tu ne possèdes pas toutes ces cartes.": "You do not own all these cards.",
   "Tu ne possèdes pas toutes les cartes que tu proposes.": "You do not own all the cards you offer.",
   "Tu participes déjà à un championnat ou tu es déjà dans la file.": "You are already in a championship or in the queue.",

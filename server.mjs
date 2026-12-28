@@ -13,6 +13,7 @@ import { looksHuman } from "./public/human-signals.js";
 import { createSupabaseApiHandler } from "./supabase-backend.mjs";
 import { createSupabaseAuthHandler } from "./supabase-auth.mjs";
 import { findPackType, pickUltimateBracket } from "./public/pack-types.js";
+import { quickSellPrice } from "./public/quick-sell.js";
 import { securityHeaders, isSecureRequest, isSameOrigin, createRateLimiter } from "./security.mjs";
 import { createDiscord } from "./discord.mjs";
 import { createSecurityAlerts, describeRequest } from "./alerts.mjs";
@@ -522,6 +523,26 @@ function getCollection(db) {
   return rows.map((row) => ({ ...presentCard(row), ownedCount: countById.get(row.id) || 0 }));
 }
 
+// Quick sale: the game buys copies back at a fixed price by rarity. The last copy of a card that is
+// in the team stays: remove it from the team first.
+function quickSell(db, cardId, count) {
+  const card = db.prepare("SELECT rarity FROM cards WHERE id = ?").get(cardId);
+  const price = card ? quickSellPrice(card.rarity) : 0;
+  if (!card || price === 0) throw Object.assign(new Error("Cette carte ne peut pas être vendue rapidement."), { status: 409 });
+  const copies = db.prepare("SELECT id FROM collection_cards WHERE account_id = ? AND card_id = ? ORDER BY acquired_at DESC, id DESC").all(ACCOUNT_ID, cardId);
+  if (copies.length === 0) throw Object.assign(new Error("Tu ne possèdes pas cette carte."), { status: 409 });
+  const n = Math.min(count, copies.length);
+  const lineup = getLineup(db);
+  if (n === copies.length && [...lineup.starters, ...lineup.bench].includes(cardId)) {
+    throw Object.assign(new Error("Cette carte est dans ton équipe. Remplace-la avant de la vendre."), { status: 409 });
+  }
+  const remove = db.prepare("DELETE FROM collection_cards WHERE id = ?");
+  for (const copy of copies.slice(0, n)) remove.run(copy.id);
+  db.prepare("UPDATE wallets SET credits = credits + ? WHERE account_id = ?").run(price * n, ACCOUNT_ID);
+  const wallet = db.prepare("SELECT credits FROM wallets WHERE account_id = ?").get(ACCOUNT_ID);
+  return { sold: n, earned: price * n, credits: wallet.credits, copiesLeft: copies.length - n };
+}
+
 function getLineup(db) {
   const row = db.prepare("SELECT formation, starters, bench FROM lineups WHERE account_id = ?").get(ACCOUNT_ID);
   if (!row) return emptyLineup();
@@ -628,6 +649,22 @@ function createApiHandler(db) {
     }
     if (request.method === "GET" && url.pathname === "/api/collection") {
       return sendJson(response, 200, { cards: getCollection(db) });
+    }
+    if (request.method === "POST" && url.pathname === "/api/cards/quick-sell") {
+      const body = await readJson(request);
+      const count = body?.count ?? 1;
+      if (typeof body?.cardId !== "string" || !body.cardId || body.cardId.length > 200 || !Number.isInteger(count) || count < 1 || count > 500) {
+        throw Object.assign(new Error("Choisis une carte et un nombre d’exemplaires."), { status: 400 });
+      }
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const result = quickSell(db, body.cardId, count);
+        db.exec("COMMIT");
+        return sendJson(response, 200, result);
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
     }
     if (request.method === "GET" && url.pathname === "/api/lineup") {
       return sendJson(response, 200, getLineup(db));

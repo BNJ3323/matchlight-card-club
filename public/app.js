@@ -21,6 +21,7 @@ import { cardThemeStyle, cardThemeVars, kitMarkup, loadKits } from "/kit.js";
 import { initLanguage } from "/i18n.js";
 import { createSettings, loadTheme } from "/settings.js";
 import { initMusic } from "/music.js";
+import { quickSellPrice } from "/quick-sell.js";
 import { sfx } from "/sound.js";
 import { positionLabel, positionName, fillPositionSelect } from "/positions.js";
 import { playedPositions } from "/position-rules.js";
@@ -536,6 +537,7 @@ function showPlayerDetail(card) {
     ? `${ownedCount} exemplaire${ownedCount > 1 ? "s" : ""} dans ta collection`
     : "Disponible au catalogue · pas encore dans ta collection";
   renderSellForm(card, ownedCount);
+  renderQuickSell(card, ownedCount);
   detailOriginView = activeView;
   const returnLabel = detailOriginView === "catalogue"
     ? "au catalogue"
@@ -1001,6 +1003,64 @@ async function playChallengeReward(result, challenge, reward) {
     isOpeningPack = false;
     renderState();
   }
+}
+
+// Quick sale: the game buys the card back at once. Each button asks twice (second click confirms).
+let quickSellCard = null;
+let quickSellArmed = null;
+function renderQuickSell(card, ownedCount) {
+  const box = document.querySelector("#detailQuickSell");
+  const price = quickSellPrice(card.rarity);
+  quickSellCard = card;
+  quickSellArmed = null;
+  box.hidden = !(price > 0 && ownedCount > 0);
+  if (box.hidden) return;
+  const fmt = (n) => n.toLocaleString("fr-FR");
+  const one = document.querySelector("#detailQuickSellOne");
+  const dupes = document.querySelector("#detailQuickSellDupes");
+  one.textContent = `Vendre 1 exemplaire · +${fmt(price)} crédits`;
+  one.dataset.count = "1";
+  dupes.hidden = ownedCount < 2;
+  dupes.textContent = `Vendre les ${ownedCount - 1} doublons · +${fmt(price * (ownedCount - 1))} crédits`;
+  dupes.dataset.count = String(ownedCount - 1);
+  document.querySelector("#detailQuickSellNote").textContent = ownedCount > 1
+    ? `Le jeu te rachète chaque exemplaire ${fmt(price)} crédits. Tu en gardes toujours un avec les doublons.`
+    : `Le jeu te rachète cette carte ${fmt(price)} crédits. C’est ton dernier exemplaire.`;
+}
+
+for (const id of ["#detailQuickSellOne", "#detailQuickSellDupes"]) {
+  const button = document.querySelector(id);
+  const label = () => button.textContent;
+  button.addEventListener("click", async () => {
+    const card = quickSellCard;
+    if (!card) return;
+    if (quickSellArmed !== button) {
+      if (quickSellArmed) renderQuickSell(card, card.ownedCount || 0);
+      quickSellArmed = button;
+      button.dataset.label = label();
+      button.textContent = "Confirmer la vente ?";
+      return;
+    }
+    button.disabled = true;
+    try {
+      const result = await requestJson("/api/cards/quick-sell", { method: "POST", body: JSON.stringify({ cardId: card.id, count: Number(button.dataset.count) }) });
+      clubState.credits = result.credits;
+      elements.creditCount.textContent = result.credits.toLocaleString("fr-FR");
+      card.ownedCount = result.copiesLeft;
+      setToast(`${result.sold} carte${result.sold > 1 ? "s" : ""} vendue${result.sold > 1 ? "s" : ""} : +${result.earned.toLocaleString("fr-FR")} crédits.`);
+      elements.detailOwnership.textContent = result.copiesLeft
+        ? `${result.copiesLeft} exemplaire${result.copiesLeft > 1 ? "s" : ""} dans ta collection`
+        : "Disponible au catalogue · pas encore dans ta collection";
+      renderSellForm(card, result.copiesLeft);
+      renderQuickSell(card, result.copiesLeft);
+      await refreshClub({ includeCatalog: true }).catch(() => {});
+    } catch (error) {
+      setToast(error.message, true);
+      renderQuickSell(card, card.ownedCount || 0);
+    } finally {
+      button.disabled = false;
+    }
+  });
 }
 
 function renderSellForm(card, ownedCount) {

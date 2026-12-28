@@ -462,3 +462,40 @@ test("after ten packs a human check is required before the next one", async () =
   assert.deepEqual(await sendSignals({ trusted: 40, moves: 30, ageMs: 60000, webdriver: false }), { ok: true, silent: true });
   assert.equal((await open()).status, 201);
 });
+
+test("quick sale pays a fixed price by rarity, keeps the card of the team and refuses Icons", async () => {
+  const { baseUrl, db } = await startTestServer();
+  const sell = (cardId, count) => fetch(`${baseUrl}/api/cards/quick-sell`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardId, count }) });
+  const credits = () => db.prepare("SELECT credits FROM wallets WHERE account_id = 'demo-club'").get().credits;
+  const give = (rarity, copies) => {
+    const card = db.prepare("SELECT id FROM cards WHERE rarity = ? LIMIT 1").get(rarity);
+    for (let i = 0; i < copies; i += 1) db.prepare("INSERT INTO collection_cards (account_id, card_id) VALUES ('demo-club', ?)").run(card.id);
+    return card.id;
+  };
+  const before = credits();
+  const common = give("COMMON", 3);
+  const rare = give("RARE", 1);
+  const elite = give("ELITE", 1);
+  assert.equal(await (await sell(common, 2)).json().then((r) => r.earned), 50);
+  assert.equal((await (await sell(rare, 1)).json()).earned, 150);
+  assert.equal((await (await sell(elite, 1)).json()).earned, 400);
+  assert.equal(credits(), before + 50 + 150 + 400);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM collection_cards WHERE card_id = ?").get(common).n, 1);
+
+  // Nothing left to sell, an unknown card and a bad count are refused.
+  assert.equal((await sell(rare, 1)).status, 409);
+  assert.equal((await sell("nope", 1)).status, 409);
+  assert.equal((await sell(common, 0)).status, 400);
+
+  // The last copy of a card that is in the team stays.
+  const lineup = await fetch(`${baseUrl}/api/lineup`).then((r) => r.json());
+  db.prepare("INSERT OR REPLACE INTO lineups (account_id, formation, starters, bench, updated_at) VALUES ('demo-club', ?, ?, ?, CURRENT_TIMESTAMP)")
+    .run(lineup.formation, JSON.stringify([common, ...lineup.starters.slice(1)]), JSON.stringify(lineup.bench));
+  assert.equal((await sell(common, 1)).status, 409);
+
+  const icon = db.prepare("SELECT id FROM cards WHERE rarity = 'ICONIC' LIMIT 1").get();
+  if (icon) {
+    db.prepare("INSERT INTO collection_cards (account_id, card_id) VALUES ('demo-club', ?)").run(icon.id);
+    assert.equal((await sell(icon.id, 1)).status, 409);
+  }
+});
