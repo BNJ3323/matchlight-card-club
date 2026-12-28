@@ -1,6 +1,7 @@
-// The settings dialog: site colour, language, sound volume and account deletion.
+// The settings dialog: site colour, language, sound volume, music and account deletion.
 import { getLanguage, setLanguage, t } from "./i18n.js";
 import { getVolume, playTone, setVolume } from "./sound.js";
+import { getMusicChoice, musicTracks, setMusicChoice } from "./music.js";
 
 export const THEMES = [
   { id: "orange", name: "Orange", c1: "#e0562a", c2: "#ffc94d", bg: "#0b0706", bg2: "#0b0f19" },
@@ -145,6 +146,11 @@ export function createSettings({ requestJson, setToast, onDeleted }) {
     }
   });
   language.addEventListener("change", () => setLanguage(language.value));
+  const music = dialog.querySelector("#settingsMusic");
+  music.innerHTML = [["auto", "Enchaîner les pistes"], ...musicTracks.map((t) => [t.id, t.name]), ["off", "Désactivée"]]
+    .map(([value, label]) => `<option value="${value}">${label}</option>`).join("");
+  music.value = getMusicChoice();
+  music.addEventListener("change", () => setMusicChoice(music.value));
   volume.addEventListener("input", () => {
     setVolume(volume.value);
     volumeValue.textContent = `${getVolume()} %`;

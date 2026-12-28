@@ -1,5 +1,5 @@
-// Volume of the site (0 to 100, kept on this device). The site has no sounds yet: playTone is ready for
-// the first ones and is already used to let the player hear the level when moving the slider.
+// Volume of the site (0 to 100, kept on this device). playTone lets the player hear the level when moving the slider;
+// the background music lives in music.js and follows this same volume.
 const KEY = "matchlight.volume";
 let volume = 70;
 try {
