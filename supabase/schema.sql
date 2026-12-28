@@ -1613,6 +1613,57 @@ BEGIN
 END;
 $function$;
 
+-- Quick sale: the game buys copies back at a fixed price by rarity (see public/quick-sell.js).
+CREATE OR REPLACE FUNCTION public.matchlight_quick_sell(p_card_id text, p_count integer DEFAULT 1)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_rarity text;
+  v_price integer;
+  v_copies integer;
+  v_n integer;
+  v_credits integer;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  IF p_count IS NULL OR p_count < 1 OR p_count > 500 THEN
+    RAISE EXCEPTION 'Choisis un nombre d''exemplaires entre 1 et 500.' USING ERRCODE = '22023';
+  END IF;
+  SELECT rarity INTO v_rarity FROM public.cards WHERE id = p_card_id;
+  v_price := CASE v_rarity WHEN 'ELITE' THEN 400 WHEN 'RARE' THEN 150 WHEN 'COMMON' THEN 25 ELSE 0 END;
+  IF v_price = 0 THEN
+    RAISE EXCEPTION 'Cette carte ne peut pas être vendue rapidement.' USING ERRCODE = 'P0001';
+  END IF;
+  -- Same lock as the market, so a quick sale and a listing can never sell the same copy twice.
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_user_id::text, 7));
+  SELECT count(*) INTO v_copies FROM public.collection_cards WHERE account_id = v_user_id AND card_id = p_card_id;
+  IF v_copies = 0 THEN
+    RAISE EXCEPTION 'Tu ne possèdes pas cette carte.' USING ERRCODE = 'P0001';
+  END IF;
+  v_n := least(p_count, v_copies);
+  IF v_n = v_copies AND EXISTS (
+    SELECT 1 FROM public.lineups AS l
+    WHERE l.account_id = v_user_id AND p_card_id = ANY (l.starters || l.bench)
+  ) THEN
+    RAISE EXCEPTION 'Cette carte est dans ton équipe. Remplace-la avant de la vendre.' USING ERRCODE = 'P0001';
+  END IF;
+  -- Sell the copies acquired last, and keep the oldest.
+  DELETE FROM public.collection_cards WHERE id IN (
+    SELECT cc.id FROM public.collection_cards AS cc
+    WHERE cc.account_id = v_user_id AND cc.card_id = p_card_id
+    ORDER BY cc.acquired_at DESC, cc.id DESC
+    LIMIT v_n
+  );
+  UPDATE public.wallets SET credits = credits + v_price * v_n WHERE account_id = v_user_id RETURNING credits INTO v_credits;
+  RETURN jsonb_build_object('sold', v_n, 'earned', v_price * v_n, 'credits', v_credits, 'copiesLeft', v_copies - v_n);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_quick_sell(text, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_quick_sell(text, integer) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.matchlight_market_cancel(p_listing uuid)
 RETURNS jsonb
 LANGUAGE plpgsql

@@ -79,6 +79,8 @@ const EN = {
   "Afficher plus": "Show more",
   "Aucune carte ici pour l’instant. Ouvre un pack pour éclairer la collection.": "No cards here yet. Open a pack to light up the collection.",
   "Retour à la collection": "Back to the collection",
+  "Vente rapide": "Quick sale",
+  "Confirmer la vente ?": "Confirm the sale?",
   "Mettre en vente": "Put up for sale",
   "Prix en crédits": "Price in credits",
   "COMPOSITION": "LINE-UP",

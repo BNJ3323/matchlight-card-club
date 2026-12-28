@@ -394,6 +394,14 @@ export function createSupabaseApiHandler({
     if (request.method === "GET" && url.pathname === "/api/market/mine") {
       return sendJson(response, 200, await rpc("matchlight_market_mine", {}, { accessToken }));
     }
+    if (request.method === "POST" && url.pathname === "/api/cards/quick-sell") {
+      const payload = await readJson(request);
+      const count = payload?.count ?? 1;
+      if (typeof payload?.cardId !== "string" || !payload.cardId || payload.cardId.length > 200 || !Number.isInteger(count) || count < 1 || count > 500) {
+        throw Object.assign(new Error("Choisis une carte et un nombre d’exemplaires."), { status: 400 });
+      }
+      return sendJson(response, 200, await rpc("matchlight_quick_sell", { p_card_id: payload.cardId, p_count: count }, { accessToken }));
+    }
     if (request.method === "POST" && url.pathname === "/api/market/list") {
       const payload = await readJson(request);
       const price = Number(payload?.price);
