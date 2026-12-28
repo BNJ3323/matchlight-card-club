@@ -24,8 +24,8 @@ export const PACK_TYPES = [
     shopName: "Pack supplémentaire",
     size: 3,
     cost: 100,
-    prefixes: ["pl-", "l1-", "es-"],
-    blurb: "3 joueurs de Ligue 1, de Premier League ou de La Liga.",
+    prefixes: ["pl-", "l1-", "es-", "de-", "it-"],
+    blurb: "3 joueurs de Ligue 1, Premier League, La Liga, Bundesliga ou Serie A.",
     shop: false
   },
   {
@@ -56,13 +56,31 @@ export const PACK_TYPES = [
     shop: true
   },
   {
+    id: "bundesliga",
+    name: "Bundesliga",
+    size: 3,
+    cost: 450,
+    prefixes: ["de-"],
+    blurb: "3 joueurs du championnat allemand.",
+    shop: true
+  },
+  {
+    id: "serie-a",
+    name: "Serie A",
+    size: 3,
+    cost: 450,
+    prefixes: ["it-"],
+    blurb: "3 joueurs du championnat italien.",
+    shop: true
+  },
+  {
     id: "ultimate",
     name: "Ultime",
     size: 10,
     cost: 1000,
-    prefixes: ["pl-", "l1-", "es-"],
+    prefixes: ["pl-", "l1-", "es-", "de-", "it-"],
     odds: ULTIMATE_ODDS,
-    blurb: "10 joueurs, tous championnats. Meilleure carte : 15 % à 85+, 25 % à 80-84, 60 % à 76-79.",
+    blurb: "10 joueurs, 5 championnats. Meilleure carte : 15 % à 85+, 25 % à 80-84, 60 % à 76-79.",
     shop: true
   },
   {

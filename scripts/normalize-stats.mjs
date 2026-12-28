@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { positionGroup } from "../card-domain.mjs";
 
-const FILES = ["la-liga", "ligue-1", "premier-league"].map((name) => new URL(`../data/${name}-rosters-2016-2027.json`, import.meta.url));
+const FILES = ["la-liga", "ligue-1", "premier-league", "bundesliga", "serie-a"].map((name) => new URL(`../data/${name}-rosters-2016-2027.json`, import.meta.url));
 const MAX_ABOVE_RATING = 6;
 
 function unit(text) {

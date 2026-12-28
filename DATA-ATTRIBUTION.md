@@ -6,6 +6,8 @@ OpenFootballBase-Data attributes its underlying roster data to Wikipedia contrib
 
 The data was filtered to attested Premier League (`ENG-PL`), Ligue 1 (`FRA-L1`), and La Liga (`ESP-LL`) squad entries for seasons 2016/17 through 2026/27. Club labels were joined from the source release; nationality labels use the source's French country names where available, and 140 missing values are shown as `Non renseignée`. No image or logo fields were included. The 2026/27 season is an in-progress snapshot.
 
+Bundesliga (`GER-BL`) and Serie A (`ITA-SA`) squads were built separately from the squad tables of the English Wikipedia club-season articles (e.g. "2019–20 FC Schalke 04 season"), CC BY-SA 4.0, with the revision id of each article kept on every card (`sourceUrl`). Some club seasons have no article yet and are missing; a few recent squads were completed from the previous squad and its transfers. Ratings, rarity and attributes are fictional game values.
+
 Ratings and the six gameplay attributes are generated for this project. Goalkeepers use Plongeon, Jeu à la main, Jeu au pied, Réflexes, Vitesse, and Placement; these are fictional gameplay values, not official ratings or statistics. Rarity is an estimated game tier based on the number of seasons a player appears in and their peak generated rating, not an external popularity measurement. Matchlight includes no official card artwork or club logos.
 
 When redistributing the derived roster, preserve the attribution and comply with the applicable CC BY-SA 4.0 share-alike requirements.

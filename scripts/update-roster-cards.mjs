@@ -6,7 +6,9 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const FILES = [
   join(ROOT, "data", "premier-league-rosters-2016-2027.json"),
   join(ROOT, "data", "ligue-1-rosters-2016-2027.json"),
-  join(ROOT, "data", "la-liga-rosters-2016-2027.json")
+  join(ROOT, "data", "la-liga-rosters-2016-2027.json"),
+  join(ROOT, "data", "bundesliga-rosters-2016-2027.json"),
+  join(ROOT, "data", "serie-a-rosters-2016-2027.json")
 ];
 // Rarity follows the card's own rating, so a weak season is never a top-tier card.
 const RARITY_MIN_RATING = { elite: 86, rare: 76 };

@@ -1,6 +1,6 @@
 import { setVisibleInterval } from "/ticker.js";
 // "Paris" tab: bet game credits on league matches (odds follow the clubs' team ratings) and on the real
-// matches of Ligue 1, Liga and the Premier League. One bet per match, 1 to 1000 credits, closed at
+// matches of Ligue 1, Liga, the Premier League, the Bundesliga and Serie A. One bet per match, 1 to 1000 credits, closed at
 // kick-off. The server prices the odds, takes the stake and pays the winners once the match is over.
 // Sections: "Matchs de ligue", "Vrais matchs" (only when real fixtures are available) and "Mes paris".
 const REFRESH_MS = 60_000;
@@ -110,7 +110,7 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet }) {
     const competitions = [...new Map(data.real.matches.map((m) => [m.competition, m.competitionName]))];
     const list = data.real.matches.filter((match) => !competition || match.competition === competition);
     const tab = (code, label) => `<button type="button" role="tab" aria-selected="${competition === code}" data-competition="${code}">${label}</button>`;
-    return `<p class="bet-intro">Ligue 1, Liga et Premier League : les vrais matchs, avec tes crédits de jeu uniquement.</p>
+    return `<p class="bet-intro">Ligue 1, Liga, Premier League, Bundesliga et Serie A : les vrais matchs, avec tes crédits de jeu uniquement.</p>
       <div class="bet-tabs" role="tablist" aria-label="Championnat">${tab("", "Tous")}${competitions.map(([code, name]) => tab(code, esc(name))).join("")}</div>
       ${loaded && !list.length ? `<p class="bet-empty">Aucun match à parier pour le moment. Reviens un peu plus tard.</p>` : dayList("real", list)}`;
   }

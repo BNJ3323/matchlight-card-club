@@ -66,10 +66,10 @@ export const MORE = {
   "Tu ne peux pas parier sur ton propre match.": "You can’t bet on your own match.",
   "Pronostique les matchs.": "Predict the matches.",
   "Matchs de ligue": "League matches", "Vrais matchs": "Real matches", "Ligue": "League", "Réel": "Real",
-  "Matchs de ligue et vrais matchs (Ligue 1, Liga, Premier League). Mise de 1 à 1 000 crédits, un pari par match, fermé au coup d’envoi. Aucun argent réel : uniquement tes crédits de jeu.": "League matches and real matches (Ligue 1, Liga, Premier League). Stake of 1 to 1,000 credits, one bet per match, closed at kick-off. No real money: only your game credits.",
+  "Matchs de ligue et vrais matchs (Ligue 1, Liga, Premier League, Bundesliga, Serie A). Mise de 1 à 1 000 crédits, un pari par match, fermé au coup d’envoi. Aucun argent réel : uniquement tes crédits de jeu.": "League matches and real matches (Ligue 1, Liga, Premier League, Bundesliga, Serie A). Stake of 1 to 1,000 credits, one bet per match, closed at kick-off. No real money: only your game credits.",
   "Parie sur les matchs des autres joueurs. La cote dépend de la note générale des deux équipes et se met à jour quand elle monte ou baisse ; elle est figée quand tu paries. Tu ne peux pas parier sur ton propre match.": "Bet on other players’ matches. The odds depend on both teams’ overall rating and update when it goes up or down; they are locked when you bet. You can’t bet on your own match.",
   "Aucun match de ligue à parier pour le moment (équipes incomplètes ou matchs trop lointains).": "No league match to bet on right now (incomplete teams or matches too far away).",
-  "Ligue 1, Liga et Premier League : les vrais matchs, avec tes crédits de jeu uniquement.": "Ligue 1, Liga and Premier League: the real matches, with your game credits only.",
+  "Ligue 1, Liga, Premier League, Bundesliga et Serie A : les vrais matchs, avec tes crédits de jeu uniquement.": "Ligue 1, Liga, Premier League, Bundesliga and Serie A: the real matches, with your game credits only.",
   "Équipes verrouillées : cotes définitives": "Teams locked: final odds",
   "Les cotes bougent si une équipe change": "Odds move if a team changes",
   "La cote a monté": "The odds went up", "La cote a baissé": "The odds went down",
@@ -115,7 +115,7 @@ export const MORE = {
   "Coche les pistes que tu veux entendre, décoche celles que tu ne veux pas. Le bouton ▶ lance une piste tout de suite.": "Tick the tracks you want to hear and untick the ones you don’t. The ▶ button plays a track right away.",
   "Effectifs de 2016/17 à 2026/27, dernière saison en cours. Notes fictives ; rareté estimée selon la note du joueur. Chaque joueur a sa propre fiche.": "Squads from 2016/17 to 2026/27, the last season being current. Fictional ratings; rarity estimated from the player’s rating. Every player has their own sheet.",
   "Effectifs Ligue 1, Premier League et La Liga :": "Ligue 1, Premier League and La Liga squads:",
-  "). Aucune image ni aucun logo officiel.": "). No official images or logos.",
+  "). Bundesliga et Serie A : articles Wikipédia des saisons de chaque club (CC BY-SA 4.0). Aucune image ni aucun logo officiel.": "). Bundesliga and Serie A: Wikipedia club-season articles (CC BY-SA 4.0). No official images or logos.",
   ", fondé sur Wikipedia (": ", based on Wikipedia (",
   ") et Wikidata (": ") and Wikidata (",
   "Rechercher un joueur, un club, une ligue ou une saison": "Search a player, a club, a league or a season",
@@ -249,12 +249,13 @@ export const MORE = {
   "Retirer": "Withdraw", "Crédits insuffisants": "Not enough credits",
 
   // Packs
-  "3 joueurs de Ligue 1, de Premier League ou de La Liga.": "3 players from Ligue 1, the Premier League or La Liga.",
+  "3 joueurs de Ligue 1, Premier League, La Liga, Bundesliga ou Serie A.": "3 players from Ligue 1, the Premier League, La Liga, the Bundesliga or Serie A.",
   "3 joueurs du championnat espagnol.": "3 players from the Spanish league.", "3 joueurs du championnat anglais.": "3 players from the English league.",
   "3 joueurs du championnat français.": "3 players from the French league.",
+  "3 joueurs du championnat allemand.": "3 players from the German league.", "3 joueurs du championnat italien.": "3 players from the Italian league.",
   "1 Icône garantie : une légende du football, rareté Iconique.": "1 guaranteed Icon: a football legend, Iconic rarity.",
-  "10 joueurs, tous championnats. Meilleure carte : 15 % à 85+, 25 % à 80-84, 60 % à 76-79.": "10 players, all leagues. Best card: 15% at 85+, 25% at 80-84, 60% at 76-79.",
-  "La Liga": "La Liga",
+  "10 joueurs, 5 championnats. Meilleure carte : 15 % à 85+, 25 % à 80-84, 60 % à 76-79.": "10 players, 5 leagues. Best card: 15% at 85+, 25% at 80-84, 60% at 76-79.",
+  "La Liga": "La Liga", "Bundesliga": "Bundesliga", "Serie A": "Serie A",
 
   // Positions
   "Gardien": "Goalkeeper", "Latéral droit": "Right back", "Latéral gauche": "Left back", "Défenseur central": "Centre back",

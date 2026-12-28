@@ -38,7 +38,7 @@ const openRaw = (baseUrl, body) => fetch(`${baseUrl}/api/packs/open`, {
   body: JSON.stringify(body)
 });
 
-const LEAGUE_BY_PACK = { laliga: "La Liga", "premier-league": "Premier League", "ligue-1": "Ligue 1" };
+const LEAGUE_BY_PACK = { laliga: "La Liga", "premier-league": "Premier League", "ligue-1": "Ligue 1", bundesliga: "Bundesliga", "serie-a": "Serie A" };
 
 test("each league pack holds three different players from that league only", async () => {
   const { baseUrl, db } = await startTestServer();
@@ -73,7 +73,7 @@ test("the Ultimate pack holds ten different players, its best card rated 76 or m
     assert.ok(ULTIMATE_ODDS.some((bracket) => best >= bracket.min && best <= bracket.max), `best card ${best} sits in a bracket`);
     pack.cards.forEach((card) => leagues.add(card.league));
   }
-  assert.equal(leagues.size, 3, "an Ultimate pack draws from every championship");
+  assert.equal(leagues.size, 5, "an Ultimate pack draws from every championship");
 });
 
 test("the Ultimate odds are 15 % for 85+, 25 % for 80-84 and 60 % for 76-79", () => {
@@ -101,7 +101,7 @@ test("the Icône pack costs 10 000 credits and gives one Iconique legend, other 
     assert.equal(pack.cards[0].club, "Icône");
     assert.ok(pack.cards[0].id.startsWith("ic-"));
   }
-  for (const id of ["standard", "laliga", "premier-league", "ligue-1", "ultimate"]) {
+  for (const id of ["standard", "laliga", "premier-league", "ligue-1", "bundesliga", "serie-a", "ultimate"]) {
     for (let round = 0; round < 6; round += 1) {
       const pack = await (await open(baseUrl, { source: "paid", pack: id })).json();
       assert.ok(pack.cards.every((card) => card.rarity !== "ICONIC"), `${id} never holds an Icône`);

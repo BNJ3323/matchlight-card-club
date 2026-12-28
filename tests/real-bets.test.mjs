@@ -58,23 +58,23 @@ function fakeApi({ failOn } = {}) {
     if (failOn && url.includes(failOn)) return new Response("{}", { status: 429 });
     const code = url.match(/competitions\/(\w+)\//)[1];
     if (url.includes("/standings")) return Response.json({ standings: [{ type: "TOTAL", table }] });
-    return Response.json({ matches: [{ id: code === "PL" ? 3 : code === "PD" ? 2 : 1, utcDate: "2026-12-20T20:00:00Z", status: "TIMED", homeTeam: { id: 1, name: "H" }, awayTeam: { id: 2, name: "A" }, score: {} }] });
+    return Response.json({ matches: [{ id: { FL1: 1, PD: 2, PL: 3, BL1: 4, SA: 5 }[code], utcDate: "2026-12-20T20:00:00Z", status: "TIMED", homeTeam: { id: 1, name: "H" }, awayTeam: { id: 2, name: "A" }, score: {} }] });
   };
   return { calls, fetchImpl };
 }
 
-test("the sync reads the three leagues with the token and one broken league does not stop the others", async () => {
+test("the sync reads the five leagues with the token and one broken league does not stop the others", async () => {
   const ok = fakeApi();
   const rows = await fetchRealMatches({ token: "t0ken", fetchImpl: ok.fetchImpl, now: Date.parse("2026-12-17T12:00:00Z") });
-  assert.deepEqual(rows.map((r) => r.competition), ["FL1", "PD", "PL"]);
-  assert.equal(ok.calls.length, 6);
+  assert.deepEqual(rows.map((r) => r.competition), ["FL1", "PD", "PL", "BL1", "SA"]);
+  assert.equal(ok.calls.length, 10);
   assert.ok(ok.calls.every((call) => call.token === "t0ken"));
   assert.ok(ok.calls[0].url.includes("dateFrom=2026-12-15&dateTo=2026-12-25"));
 
   const errors = [];
   const partial = fakeApi({ failOn: "/PD/" });
   const some = await fetchRealMatches({ token: "x", fetchImpl: partial.fetchImpl, onError: (e) => errors.push(e.message) });
-  assert.deepEqual(some.map((r) => r.competition), ["FL1", "PL"]);
+  assert.deepEqual(some.map((r) => r.competition), ["FL1", "PL", "BL1", "SA"]);
   assert.equal(errors.length, 1);
 });
 
@@ -163,12 +163,12 @@ test("league bets are listed and placed through the database, with the odds the 
 test("listing bets refreshes the matches first, with the service role, then reads the player's view", async () => {
   const { send, calls, football } = await start();
   assert.equal((await send("/api/bets", "GET")).status, 200);
-  assert.equal(football.calls.length, 6);
+  assert.equal(football.calls.length, 10);
   const sync = calls.find((call) => call.url.includes("/rpc/matchlight_real_sync"));
-  assert.equal(sync.body.p_matches.length, 3);
+  assert.equal(sync.body.p_matches.length, 5);
   assert.ok(calls.some((call) => call.url.includes("/rpc/matchlight_bets_list")));
   await send("/api/bets", "GET");
-  assert.equal(football.calls.length, 6, "second visit uses the stored matches");
+  assert.equal(football.calls.length, 10, "second visit uses the stored matches");
 });
 
 test("placing a bet sends only the match, the result and the stake to the database", async () => {
