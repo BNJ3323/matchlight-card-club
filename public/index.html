@@ -691,8 +691,11 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
           </div>
         </section>
         <section class="settings-section">
-          <h3><label for="settingsMusic">Musique</label></h3>
-          <select id="settingsMusic"></select>
+          <h3>Musique</h3>
+          <label class="settings-check"><input type="checkbox" id="settingsMusicOn"> <span>Musique activée</span></label>
+          <p class="league-copy">Coche les pistes que tu veux entendre, décoche celles que tu ne veux pas. Le bouton ▶ lance une piste tout de suite.</p>
+          <div class="settings-music-bulk"><button type="button" class="secondary-button" id="settingsMusicAll">Tout activer</button><button type="button" class="secondary-button" id="settingsMusicNone">Tout désactiver</button></div>
+          <ul class="settings-music-list" id="settingsMusicList"></ul>
         </section>
         <section class="settings-section is-danger">
           <h3>Compte</h3>

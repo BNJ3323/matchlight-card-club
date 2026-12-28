@@ -21,12 +21,17 @@ import { cardThemeStyle, cardThemeVars, kitMarkup, loadKits } from "/kit.js";
 import { initLanguage } from "/i18n.js";
 import { createSettings, loadTheme } from "/settings.js";
 import { initMusic } from "/music.js";
+import { sfx } from "/sound.js";
 import { positionLabel, positionName, fillPositionSelect } from "/positions.js";
 import { playedPositions } from "/position-rules.js";
 
 loadKits();
 loadTheme();
 initMusic();
+// Petit « clic » sur chaque bouton du site.
+document.addEventListener("click", (event) => {
+  if (event.target.closest("button:not(:disabled), a[href], [role='button'], [role='tab'], summary")) sfx("click");
+}, true);
 
 const PACK_COST = findPackType("standard").cost;
 const DAILY_PACK_LIMIT = 5;
@@ -279,6 +284,7 @@ function setToast(message, isError = false) {
   elements.toast.textContent = message;
   elements.toast.classList.toggle("is-error", isError);
   elements.toast.hidden = false;
+  sfx(isError ? "error" : "success");
   toastTimer = setTimeout(() => { elements.toast.hidden = true; }, 4400);
 }
 

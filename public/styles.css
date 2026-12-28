@@ -2071,3 +2071,16 @@ img, svg, canvas, video { max-width: 100%; }
 .gal-reward { display: grid; gap: 10px; justify-items: stretch; }
 .gal-reward .player-card { animation: none; width: 100%; }
 .gal-reward.is-owned .player-card { opacity: .8; }
+
+/* Réglages de la musique */
+.settings-check { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.settings-music-bulk { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.settings-music-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; border: 1px solid var(--line-strong); border-radius: var(--radius-md); }
+.settings-music-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.settings-music-list li:last-child { border-bottom: 0; }
+.settings-music-list label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+.settings-music-list small { margin-left: auto; color: var(--muted); }
+.settings-music-list li.is-playing { background: rgba(185, 140, 255, .14); }
+.settings-music-list li.is-playing span { font-weight: 800; }
+.settings-music-play { flex: none; width: 34px; height: 34px; border: 1px solid var(--line-strong); border-radius: 50%; background: transparent; color: var(--white); cursor: pointer; }
+.settings-music-play:hover, .settings-music-play:focus-visible { border-color: var(--rose); }

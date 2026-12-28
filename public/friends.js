@@ -1,5 +1,6 @@
 // Friends: a button next to the credits opens the list, the request form (by pseudo) and the
 // pending requests to accept or decline. The rules and limits live in the database.
+import { goalSfx } from "./sound.js";
 import { setVisibleInterval } from "/ticker.js";
 import { createChanceStage } from "./chance-stage.js";
 import { positionLabel } from "./positions.js";
@@ -264,6 +265,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
     const minute = clock ? clock.minute : 90;
     const shown = clock ? clock.goals : match.events;
     const goals = (side) => shown.filter((goal) => goal.side === side).length;
+    goalSfx(`friendly-${match.id ?? ""}`, shown.length);
     const over = !playing || clock.over;
     const incidentsNow = clock ? clock.incidents : match.incidents || [];
     const events = liveTab === "stats"
