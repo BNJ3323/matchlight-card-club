@@ -6937,6 +6937,69 @@ BEGIN
 END;
 $function$;
 
+-- Cancelling a bet: during the 2 minutes after it was placed (and before kick-off) the player can take it
+-- back and get the whole stake again. The bet is removed, so the player may bet again on that match.
+CREATE OR REPLACE FUNCTION public.matchlight_bet_cancel(p_bet bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_stake integer;
+  v_credits integer;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  PERFORM 1 FROM public.wallets WHERE account_id = v_user_id FOR UPDATE;
+  DELETE FROM public.real_bets AS b
+  USING public.real_matches AS m
+  WHERE b.id = p_bet AND b.account_id = v_user_id AND b.status = 'open' AND m.id = b.match_id
+    AND m.status IN ('SCHEDULED', 'TIMED') AND m.kickoff > now()
+    AND b.created_at > now() - interval '2 minutes'
+  RETURNING b.stake INTO v_stake;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Il est trop tard pour annuler ce pari.' USING ERRCODE = 'P0001';
+  END IF;
+  UPDATE public.wallets AS w SET credits = w.credits + v_stake WHERE w.account_id = v_user_id RETURNING w.credits INTO v_credits;
+  RETURN jsonb_build_object('credits', v_credits, 'refunded', v_stake);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_league_bet_cancel(p_bet bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_stake integer;
+  v_credits integer;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  PERFORM 1 FROM public.wallets WHERE account_id = v_user_id FOR UPDATE;
+  DELETE FROM public.league_bets AS b
+  USING public.league_matches AS m
+  WHERE b.id = p_bet AND b.account_id = v_user_id AND b.status = 'open' AND m.id = b.match_id
+    AND m.status IN ('scheduled', 'locked') AND m.kickoff_at > now()
+    AND b.created_at > now() - interval '2 minutes'
+  RETURNING b.stake INTO v_stake;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Il est trop tard pour annuler ce pari.' USING ERRCODE = 'P0001';
+  END IF;
+  UPDATE public.wallets AS w SET credits = w.credits + v_stake WHERE w.account_id = v_user_id RETURNING w.credits INTO v_credits;
+  RETURN jsonb_build_object('credits', v_credits, 'refunded', v_stake);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.matchlight_bet_cancel(bigint) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.matchlight_league_bet_cancel(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_bet_cancel(bigint) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_league_bet_cancel(bigint) TO authenticated;
+
 REVOKE ALL ON FUNCTION public.matchlight_league_odds(double precision) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_league_bet_quote(jsonb, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.matchlight_league_bets_settle() FROM PUBLIC, anon, authenticated;

@@ -13,6 +13,10 @@ const KINDS = {
 const when = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const day = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 const odd = (value) => Number(value).toFixed(2).replace(".", ",");
+const clock = (ms) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+};
 const empty = () => ({ matches: [], bets: [] });
 
 export function createBetsView({ requestJson, setToast, escapeHtml, onBet, getCredits = () => Infinity }) {
@@ -33,12 +37,20 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet, getCr
   let busy = false;
   let active = false;
   let timer = null;
+  let ticker = null;
   let loaded = false;
 
   const key = (kind, id) => `${kind}:${id}`;
   const myBet = (kind, matchId) => data[kind].bets.find((bet) => bet.matchId === matchId);
   const oddsOf = (match, pick) => ({ H: match.oddsHome, D: match.oddsDraw, A: match.oddsAway }[pick]);
   const openCount = () => ["league", "real"].reduce((sum, kind) => sum + data[kind].bets.filter((bet) => bet.status === "open").length, 0);
+
+  // For 2 minutes after a bet is placed it can be cancelled and the stake comes back.
+  const cancelable = (bet) => bet.status === "open" && bet.cancelUntil > Date.now();
+  function cancelButton(kind, bet) {
+    if (!cancelable(bet)) return "";
+    return `<button type="button" class="team-clear bet-undo" data-undo="${bet.id}" data-kind="${kind}" data-until="${bet.cancelUntil}">Annuler le pari · <span data-countdown>${clock(bet.cancelUntil - Date.now())}</span></button>`;
+  }
 
   function sectionTabs() {
     const items = [["league", KINDS.league.label], ...(realEnabled ? [["real", KINDS.real.label]] : []), ["mine", `Mes paris${openCount() ? ` (${openCount()})` : ""}`]];
@@ -76,7 +88,7 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet, getCr
   function matchCard(kind, match) {
     const bet = myBet(kind, match.id);
     const placed = bet
-      ? `<p class="bet-placed">Ton pari : <b>${esc(PICKS[bet.pick])}</b> · ${bet.stake.toLocaleString("fr-FR")} crédits à ${odd(bet.odds)}</p>`
+      ? `<p class="bet-placed">Ton pari : <b>${esc(PICKS[bet.pick])}</b> · ${bet.stake.toLocaleString("fr-FR")} crédits à ${odd(bet.odds)}</p>${cancelButton(kind, bet)}`
       : `<div class="bet-odds">
           ${oddsButton(kind, match, "H", esc(match.home), match.oddsHome)}
           ${oddsButton(kind, match, "D", "Nul", match.oddsDraw)}
@@ -132,7 +144,7 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet, getCr
       return `<li class="bet-row" data-status="${bet.status}">
         <span class="bet-row-main"><strong><em class="bet-tag" data-kind="${bet.kind}">${KINDS[bet.kind].tag}</em> ${esc(bet.home)} – ${esc(bet.away)}</strong>
           <small>${esc(PICKS[bet.pick])} · ${bet.stake.toLocaleString("fr-FR")} à ${odd(bet.odds)}${esc(score)}</small></span>
-        <span class="bet-row-state"><b>${STATUS[bet.status]}</b><small>${esc(result)}</small></span></li>`;
+        <span class="bet-row-state"><b>${STATUS[bet.status]}</b><small>${esc(result)}</small>${cancelButton(bet.kind, bet)}</span></li>`;
     }).join("");
     const none = history === "open" ? "Aucun pari en cours. Choisis un résultat dans Matchs de ligue ou Vrais matchs." : "Aucun pari terminé pour le moment.";
     return `<div class="bet-tabs" role="tablist" aria-label="Historique">${tab("open", `En cours (${open.length})`)}${tab("done", `Terminés (${all.length - open.length})`)}</div>
@@ -165,6 +177,8 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet, getCr
       const jobs = [requestJson(KINDS.league.path).then((next) => { data.league = next; maxStake = next.maxStake || maxStake; })];
       if (realEnabled) jobs.push(requestJson(KINDS.real.path).then((next) => { data.real = next; }));
       await Promise.all(jobs);
+      const received = Date.now();
+      for (const kind of ["league", "real"]) for (const bet of data[kind].bets) bet.cancelUntil = received + (bet.cancelSeconds || 0) * 1000;
       loaded = true;
       trackMoves();
       if (slip && !data[slip.kind].matches.some((m) => m.id === slip.matchId && !myBet(slip.kind, m.id))) slip = null;
@@ -189,7 +203,7 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet, getCr
       const payload = { matchId: slip.matchId, pick: slip.pick, stake };
       if (slip.kind === "league" && match) payload.odds = oddsOf(match, slip.pick);
       const result = await requestJson(KINDS[slip.kind].path, { method: "POST", body: JSON.stringify(payload) });
-      setToast(`Pari enregistré : ${stake.toLocaleString("fr-FR")} crédits à ${odd(result.odds)}.`);
+      setToast(`Pari enregistré : ${stake.toLocaleString("fr-FR")} crédits à ${odd(result.odds)}. Tu peux l’annuler pendant 2 minutes.`);
       slip = null;
       onBet?.(result.credits);
       busy = false;
@@ -203,10 +217,38 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet, getCr
     }
   }
 
+  async function undo(button) {
+    if (busy) return;
+    busy = true;
+    button.disabled = true;
+    try {
+      const result = await requestJson(`${KINDS[button.dataset.kind].path}/cancel`, { method: "POST", body: JSON.stringify({ id: Number(button.dataset.undo) }) });
+      setToast(`Pari annulé : ${result.refunded.toLocaleString("fr-FR")} crédits remboursés.`);
+      onBet?.(result.credits);
+    } catch (error) {
+      setToast(error.message, true);
+    } finally {
+      busy = false;
+      await load();
+      render();
+    }
+  }
+
+  // The countdowns tick every second; when one reaches zero its button goes away.
+  function tick() {
+    for (const button of root.querySelectorAll("[data-undo]")) {
+      const left = Number(button.dataset.until) - Date.now();
+      if (left <= 0) button.remove();
+      else button.querySelector("[data-countdown]").textContent = clock(left);
+    }
+  }
+
   root.addEventListener("click", (event) => {
     const target = event.target.closest("button");
     if (!target) return;
-    if (target.dataset.section) {
+    if (target.dataset.undo) {
+      undo(target);
+    } else if (target.dataset.section) {
       section = target.dataset.section;
       slip = null;
       render();
@@ -250,7 +292,9 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet, getCr
     disable() {
       active = false;
       clearInterval(timer);
+      clearInterval(ticker);
       timer = null;
+      ticker = null;
       data = { league: empty(), real: empty() };
       slip = null;
       previous = {};
@@ -266,10 +310,14 @@ export function createBetsView({ requestJson, setToast, escapeHtml, onBet, getCr
       await load();
       render();
       timer = setVisibleInterval(load, REFRESH_MS);
+      clearInterval(ticker);
+      ticker = setInterval(tick, 1000);
     },
     hide() {
       clearInterval(timer);
+      clearInterval(ticker);
       timer = null;
+      ticker = null;
     }
   };
 }

@@ -442,10 +442,33 @@ export function createSupabaseApiHandler({
     store: (rows) => rpc("matchlight_real_sync", { p_matches: rows }, { serviceRole: true })
   });
 
+  // A bet can be cancelled for 2 minutes after it is placed; the list tells how many seconds are left.
+  const CANCEL_WINDOW_S = 120;
+  function withCancelWindow(list) {
+    const now = Date.now();
+    return {
+      ...list,
+      bets: (list.bets || []).map((bet) => {
+        const left = bet.status === "open" && Date.parse(bet.kickoff) > now
+          ? Math.max(0, Math.ceil(CANCEL_WINDOW_S - (now - Date.parse(bet.placedAt)) / 1000))
+          : 0;
+        return { ...bet, cancelSeconds: left };
+      })
+    };
+  }
+  function betId(body) {
+    const id = Number(body?.id);
+    if (!Number.isSafeInteger(id) || id < 1) throw Object.assign(new Error("Pari invalide."), { status: 400 });
+    return id;
+  }
+
   // Bets on league matches: no outside data needed, the odds come from the clubs' team ratings.
   async function handleLeagueBets(request, response, url, accessToken) {
     if (request.method === "GET" && url.pathname === "/api/league-bets") {
-      return sendJson(response, 200, await rpc("matchlight_league_bets_list", {}, { accessToken }));
+      return sendJson(response, 200, withCancelWindow(await rpc("matchlight_league_bets_list", {}, { accessToken })));
+    }
+    if (request.method === "POST" && url.pathname === "/api/league-bets/cancel") {
+      return sendJson(response, 200, await rpc("matchlight_league_bet_cancel", { p_bet: betId(await readJson(request)) }, { accessToken }));
     }
     if (request.method === "POST" && url.pathname === "/api/league-bets") {
       const body = await readJson(request);
@@ -490,7 +513,10 @@ export function createSupabaseApiHandler({
     if (!realMatches.enabled) return sendJson(response, 404, { error: "Route API introuvable." });
     if (request.method === "GET" && url.pathname === "/api/bets") {
       await realMatches.ensureFresh();
-      return sendJson(response, 200, await rpc("matchlight_bets_list", {}, { accessToken }));
+      return sendJson(response, 200, withCancelWindow(await rpc("matchlight_bets_list", {}, { accessToken })));
+    }
+    if (request.method === "POST" && url.pathname === "/api/bets/cancel") {
+      return sendJson(response, 200, await rpc("matchlight_bet_cancel", { p_bet: betId(await readJson(request)) }, { accessToken }));
     }
     if (request.method === "POST" && url.pathname === "/api/bets") {
       const { matchId, pick, stake } = validateBet(await readJson(request));
@@ -740,11 +766,11 @@ export function createSupabaseApiHandler({
       return handleGallery(request, response, url, accessToken);
     }
 
-    if (url.pathname === "/api/league-bets") {
+    if (url.pathname === "/api/league-bets" || url.pathname === "/api/league-bets/cancel") {
       return handleLeagueBets(request, response, url, accessToken);
     }
 
-    if (url.pathname === "/api/bets") {
+    if (url.pathname === "/api/bets" || url.pathname === "/api/bets/cancel") {
       return handleBets(request, response, url, accessToken);
     }
 

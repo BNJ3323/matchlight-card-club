@@ -187,6 +187,8 @@ const EN = {
 
 const PATTERNS = [
   [/^(\d+) joueurs?$/, (m) => `${m[1]} player${m[1] === "1" ? "" : "s"}`],
+  [/^Annuler le pari · (\d+:\d{2})$/, (m) => `Cancel bet · ${m[1]}`],
+  [/^Pari annulé : ([\d\s\u202f\u00a0]+) crédits remboursés\.$/, (m) => `Bet cancelled: ${m[1]} credits refunded.`],
   [/^Vendre ce doublon · \+([\d\s\u202f\u00a0]+) crédits$/, (m) => `Sell this duplicate · +${m[1]} credits`],
   [/^Doublon vendu : \+([\d\s\u202f\u00a0]+) crédits\.$/, (m) => `Duplicate sold: +${m[1]} credits.`],
   [/^JOURNÉE (\d+)$/, (m) => `ROUND ${m[1]}`],
