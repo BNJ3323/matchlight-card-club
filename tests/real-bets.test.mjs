@@ -121,6 +121,7 @@ async function start({ token = "t0ken" } = {}) {
     if (url.includes("/rpc/matchlight_bets_list")) return json({ credits: 500, maxStake: 1000, matches: [], bets: [] });
     if (url.includes("/rpc/matchlight_league_substitute")) return json({ minute: 41, out: "A", in: "B" });
     if (url.includes("/rpc/matchlight_league_bets_list")) return json({ credits: 500, maxStake: 1000, matches: [], bets: [] });
+    if (url.includes("/rpc/matchlight_league_bet_cancel") || url.includes("/rpc/matchlight_bet_cancel")) return json({ credits: 600, refunded: 100 });
     if (url.includes("/rpc/matchlight_league_bet_place")) return json({ id: 2, odds: 3.2, stake: 50, credits: 450 });
     if (url.includes("/rpc/matchlight_bet_place")) return json({ id: 1, odds: 2.1, stake: 100, credits: 400 });
     throw new Error(`Unexpected Supabase request: ${url}`);
@@ -186,4 +187,13 @@ test("a live change goes to the database with the ids of the two players", async
   const call = calls.find((c) => c.url.includes("/rpc/matchlight_league_substitute"));
   assert.deepEqual(call.body, { p_match: 5, p_out: "card-a", p_in: "card-b" });
   assert.equal((await send("/api/league/substitute", "POST", { matchId: 5, out: "card-a" })).status, 400);
+});
+
+test("a bet can be cancelled from the Paris tab, and the list says how long the player still can", async () => {
+  const { send, calls } = await start();
+  assert.equal((await send("/api/bets/cancel", "POST", { id: 12 })).status, 200);
+  assert.deepEqual(calls.find((c) => c.url.includes("/rpc/matchlight_bet_cancel")).body, { p_bet: 12 });
+  assert.equal((await send("/api/league-bets/cancel", "POST", { id: 3 })).status, 200);
+  assert.deepEqual(calls.find((c) => c.url.includes("/rpc/matchlight_league_bet_cancel")).body, { p_bet: 3 });
+  assert.equal((await send("/api/bets/cancel", "POST", { id: "x" })).status, 400);
 });

@@ -186,6 +186,8 @@ const EN = {
 
 const PATTERNS = [
   [/^(\d+) joueurs?$/, (m) => `${m[1]} player${m[1] === "1" ? "" : "s"}`],
+  [/^Annuler le pari · (\d+:\d{2})$/, (m) => `Cancel bet · ${m[1]}`],
+  [/^Pari annulé : ([\d\s\u202f\u00a0]+) crédits remboursés\.$/, (m) => `Bet cancelled: ${m[1]} credits refunded.`],
   [/^JOURNÉE (\d+)$/, (m) => `ROUND ${m[1]}`],
   [/^(.*)JOURNÉE (\d+)$/, (m) => `${EN[m[1].trim()] || m[1]}ROUND ${m[2]}`],
   [/^reprise dans (\d+) s$/, (m) => `resumes in ${m[1]} s`],
