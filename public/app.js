@@ -23,6 +23,7 @@ import { createSettings, loadTheme } from "/settings.js";
 import { initMusic } from "/music.js";
 import { quickSellPrice } from "/quick-sell.js";
 import { sfx } from "/sound.js";
+import { showInstallHint } from "/install-hint.js";
 import { positionLabel, positionName, fillPositionSelect } from "/positions.js";
 import { playedPositions } from "/position-rules.js";
 
@@ -190,6 +191,7 @@ async function showGame() {
   elements.logoutButton.hidden = !authEnabled;
   elements.settingsButton.hidden = !authEnabled;
   if (authEnabled && discordEnabled && !(await discordGate.ensureLinked())) return;
+  showInstallHint();
   try {
     await refreshClub();
   } catch (error) {

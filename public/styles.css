@@ -2088,3 +2088,7 @@ img, svg, canvas, video { max-width: 100%; }
 .settings-music-list li.is-playing span { font-weight: 800; }
 .settings-music-play { flex: none; width: 34px; height: 34px; border: 1px solid var(--line-strong); border-radius: 50%; background: transparent; color: var(--white); cursor: pointer; }
 .settings-music-play:hover, .settings-music-play:focus-visible { border-color: var(--rose); }
+
+/* iPhone : rappel pour ajouter le jeu à l'écran d'accueil */
+.install-hint { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line-strong); background: #0b0706; color: #fff; font-size: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, .5); }
+.install-hint p { margin: 0; flex: 1; }

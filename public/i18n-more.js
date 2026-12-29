@@ -128,7 +128,7 @@ export const MORE = {
   "Postes joués": "Positions played",
   "Chercher un joueur ou un club": "Search a player or a club",
   "Facultatif : relie ton club à ton compte Discord pour être mentionné quand un ami te défie en match amical et quand ton match de ligue va commencer. Tu pourras le faire plus tard dans les paramètres.": "Optional: link your club to your Discord account to be mentioned when a friend challenges you to a friendly and when your league match is about to start. You can do it later in the settings.",
-  "Plus tard": "Later", "Lier mon compte Discord": "Link my Discord account", "Non lié : tu ne seras pas mentionné dans les messages Discord.": "Not linked: you will not be mentioned in the Discord messages.",
+  "Plus tard": "Later", "Installe Matchlight sur ton iPhone": "Install Matchlight on your iPhone", "Dans Safari, touche Partager": "In Safari, tap Share", "puis « Sur l'écran d'accueil ».": "then \"Add to Home Screen\".", "Lier mon compte Discord": "Link my Discord account", "Non lié : tu ne seras pas mentionné dans les messages Discord.": "Not linked: you will not be mentioned in the Discord messages.",
   "Pseudo exact du joueur": "Exact username of the player", "Ton message": "Your message",
   "3 à 20 caractères : lettres, chiffres, espaces, point, tiret.": "3 to 20 characters: letters, digits, spaces, dot, hyphen.",
   "Reçois": "Get", "remplaçant": "substitute", "Échange": "Trade",
