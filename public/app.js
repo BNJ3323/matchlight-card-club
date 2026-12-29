@@ -608,6 +608,9 @@ async function openPack(source, packId = "standard") {
           method: "POST",
           body: JSON.stringify({ source, pack: pack.id })
         });
+        // Cards already in the collection can be sold on the spot while they are revealed.
+        const ownedBefore = new Map(collectionCards.map((card) => [card.id, card.ownedCount || 0]));
+        opened.cards.forEach((card) => { card.ownedBefore = ownedBefore.get(card.id) || 0; });
         // The rarest card comes last, so the best one is revealed at the end.
         opened.cards.sort((left, right) => (RARITY_ORDER[left.rarity] ?? -1) - (RARITY_ORDER[right.rarity] ?? -1));
         return opened;
@@ -842,6 +845,18 @@ const packRitual = createPackRitual({
   renderCard: (card) => cardMarkup(card, 0, false),
   rarityLabel: (card) => RARITY_LABELS[card.rarity] || card.rarity,
   appRoot: elements.gameApp,
+  salePrice: (card) => (card.ownedBefore > 0 ? quickSellPrice(card.rarity) : 0),
+  onSell: async (card) => {
+    try {
+      const result = await requestJson("/api/cards/quick-sell", { method: "POST", body: JSON.stringify({ cardId: card.id, count: 1 }) });
+      clubState.credits = result.credits;
+      elements.creditCount.textContent = result.credits.toLocaleString("fr-FR");
+      setToast(`Doublon vendu : +${result.earned.toLocaleString("fr-FR")} crédits.`);
+    } catch (error) {
+      setToast(error.message, true);
+      throw error;
+    }
+  },
   // The Discord "gros tirage" message goes out when the card is turned over, not when the pack is torn.
   onReveal: (card, result) => {
     if (!result?.packId || !card?.id || card.rating < 86) return;

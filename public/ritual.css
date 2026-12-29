@@ -125,6 +125,9 @@ body.rt-lock { overflow: hidden; }
 .rt-pips span.is-current { background: var(--gold); }
 .rt-main { min-height: 52px; min-width: 200px; padding: 0 28px; border: 0; background: var(--chalk); color: #101215; font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif; font-weight: 900; font-size: 15px; letter-spacing: .01em; cursor: pointer; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
 .rt-main:hover { background: #fff; }
+.rt-sell { min-height: 40px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(8, 10, 16, .6); color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; }
+.rt-sell:hover:not(:disabled) { border-color: #fff; background: rgba(255, 255, 255, .12); }
+.rt-sell:disabled { opacity: .6; cursor: default; }
 
 @keyframes rt-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
 @keyframes rt-sheen { 0%, 25% { background-position: 160% 0; } 70%, 100% { background-position: -60% 0; } }

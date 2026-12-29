@@ -8,7 +8,9 @@ const MIN_WAIT_MS = 900;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function createPackRitual({ renderCard, rarityLabel, appRoot, onReveal = () => {} }) {
+// `salePrice(card)` gives what the game pays for a duplicate pulled from the pack (0 = not for sale) and
+// `onSell(card)` makes the sale; the player picks, card by card, whether to sell.
+export function createPackRitual({ renderCard, rarityLabel, appRoot, onReveal = () => {}, salePrice = () => 0, onSell = async () => {} }) {
   const root = document.querySelector("#packRitual");
   const find = (selector) => root.querySelector(selector);
   const pack = find(".rt-pack");
@@ -20,6 +22,11 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot, onReveal = 
   const mainButton = find('[data-rt="main"]');
   const cancelButton = find('[data-rt="cancel"]');
   const skipButton = find('[data-rt="skip"]');
+  const sellButton = document.createElement("button");
+  sellButton.type = "button";
+  sellButton.className = "rt-sell";
+  sellButton.hidden = true;
+  mainButton.before(sellButton);
   const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const fx = find(".rt-fx");
   let state = null;
@@ -103,6 +110,7 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot, onReveal = 
     pips.hidden = true;
     skipButton.hidden = true;
     cancelButton.hidden = false;
+    sellButton.hidden = true;
     mainButton.hidden = false;
     mainButton.textContent = "Déchirer le pack";
     hint.textContent = "Fais glisser le haut du pack vers la droite pour le déchirer.";
@@ -222,7 +230,28 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot, onReveal = 
     });
   }
 
+  function updateSell() {
+    const card = state?.phase === "cards" && state.flipped ? state.cards[state.index] : null;
+    const price = card ? salePrice(card) : 0;
+    sellButton.hidden = !(card && price > 0);
+    if (sellButton.hidden) return;
+    sellButton.disabled = Boolean(card.sold);
+    sellButton.textContent = card.sold ? "Doublon vendu" : `Vendre ce doublon · +${price.toLocaleString("fr-FR")} crédits`;
+  }
+
+  sellButton.addEventListener("click", async () => {
+    const card = state?.cards?.[state.index];
+    if (!card || card.sold || !salePrice(card)) return;
+    sellButton.disabled = true;
+    try {
+      await onSell(card);
+      card.sold = true;
+    } catch { /* the app shows the error; the card stays in the collection */ }
+    updateSell();
+  });
+
   function cueTop() {
+    sellButton.hidden = true;
     setGlow("COMMON");
     hint.textContent = state.index === 0 ? "Touche la carte pour la retourner." : `Carte ${state.index + 1} sur ${state.cards.length}. Touche pour retourner.`;
     mainButton.hidden = true;
@@ -253,6 +282,7 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot, onReveal = 
     layout();
     mainButton.textContent = last ? "Terminer" : "Carte suivante";
     mainButton.hidden = false;
+    updateSell();
     setTimeout(() => state?.phase === "cards" && mainButton.focus({ preventScroll: true }), reduced() ? 0 : 500);
   }
 
@@ -277,6 +307,7 @@ export function createPackRitual({ renderCard, rarityLabel, appRoot, onReveal = 
     if (!state || state.phase === "done" || !state.result) return;
     state.cards.forEach((_, index) => announce(index));
     state.phase = "done";
+    sellButton.hidden = true;
     root.dataset.phase = "done";
     setGlow("COMMON");
     walk(1);
