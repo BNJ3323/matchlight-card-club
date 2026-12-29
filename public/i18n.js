@@ -81,6 +81,7 @@ const EN = {
   "Retour à la collection": "Back to the collection",
   "Vente rapide": "Quick sale",
   "Confirmer la vente ?": "Confirm the sale?",
+  "Doublon vendu": "Duplicate sold",
   "Mettre en vente": "Put up for sale",
   "Prix en crédits": "Price in credits",
   "COMPOSITION": "LINE-UP",
@@ -186,6 +187,8 @@ const EN = {
 
 const PATTERNS = [
   [/^(\d+) joueurs?$/, (m) => `${m[1]} player${m[1] === "1" ? "" : "s"}`],
+  [/^Vendre ce doublon · \+([\d\s\u202f\u00a0]+) crédits$/, (m) => `Sell this duplicate · +${m[1]} credits`],
+  [/^Doublon vendu : \+([\d\s\u202f\u00a0]+) crédits\.$/, (m) => `Duplicate sold: +${m[1]} credits.`],
   [/^JOURNÉE (\d+)$/, (m) => `ROUND ${m[1]}`],
   [/^(.*)JOURNÉE (\d+)$/, (m) => `${EN[m[1].trim()] || m[1]}ROUND ${m[2]}`],
   [/^reprise dans (\d+) s$/, (m) => `resumes in ${m[1]} s`],
