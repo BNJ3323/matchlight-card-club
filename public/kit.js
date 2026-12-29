@@ -37,8 +37,16 @@ export function cardThemeStyle(clubId) {
   return Object.entries(cardThemeVars(clubId)).map(([name, value]) => `${name}:${value}`).join(";");
 }
 
+// Gallery cards wear the number of the season card they are based on.
+const GALLERY_BASE = {
+  "ga-iker-muniain-2021-22": "es-2021-22-iker-muniain-30636a525d6029",
+  "ga-steve-mandanda-2019-20": "l1-2019-20-steve-mandanda-504b15c48ff09061",
+  "ga-raphael-varane-2022-23": "pl-2022-23-rapha-l-varane-04e1bad8776151ab"
+};
+
 export function shirtNumber(cardId) {
-  return numberByKey?.get(String(cardId).slice(-(kits?.keyLength || 10))) ?? null;
+  const id = GALLERY_BASE[cardId] || String(cardId);
+  return numberByKey?.get(id.slice(-(kits?.keyLength || 10))) ?? null;
 }
 
 function paintAttributes(card) {
