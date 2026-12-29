@@ -12,7 +12,7 @@ import { emptyLineup, normalizeLineup } from "./lineup-domain.mjs";
 import { looksHuman } from "./public/human-signals.js";
 import { createSupabaseApiHandler } from "./supabase-backend.mjs";
 import { createSupabaseAuthHandler } from "./supabase-auth.mjs";
-import { findPackType, pickUltimateBracket } from "./public/pack-types.js";
+import { findPackType } from "./public/pack-types.js";
 import { quickSellPrice } from "./public/quick-sell.js";
 import { securityHeaders, isSecureRequest, isSameOrigin, createRateLimiter } from "./security.mjs";
 import { createDiscord } from "./discord.mjs";
@@ -403,14 +403,11 @@ function pullPackCardsPlain(db, pack) {
   }
   const picked = [];
   const pickedPlayers = [];
-  let ceiling = 100;
-  if (pack.odds) {
-    const bracket = pickUltimateBracket();
-    ceiling = bracket.max;
+  if (pack.guaranteed) {
     const star = db.prepare(`
       SELECT c.id, c.player_id AS playerId FROM cards c
-      WHERE (${pool}) AND c.rating BETWEEN ? AND ? ORDER BY RANDOM() LIMIT 1
-    `).get(...likes, bracket.min, bracket.max);
+      WHERE (${pool}) AND c.rarity = ? ORDER BY RANDOM() LIMIT 1
+    `).get(...likes, pack.guaranteed);
     if (!star) return null;
     picked.push(star.id);
     pickedPlayers.push(star.playerId);
@@ -419,9 +416,9 @@ function pullPackCardsPlain(db, pack) {
   const rest = db.prepare(`
     SELECT id FROM (
       SELECT c.id, ROW_NUMBER() OVER (PARTITION BY c.player_id ORDER BY RANDOM()) AS rn
-      FROM cards c WHERE (${pool}) AND c.rating <= ? ${excluded}
+      FROM cards c WHERE (${pool}) ${excluded}
     ) WHERE rn = 1 ORDER BY RANDOM() LIMIT ?
-  `).all(...likes, ceiling, ...pickedPlayers, pack.size - picked.length);
+  `).all(...likes, ...pickedPlayers, pack.size - picked.length);
   picked.push(...rest.map((row) => row.id));
   return picked.length === pack.size ? fetchOrdered(picked) : null;
 }
