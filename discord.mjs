@@ -112,11 +112,7 @@ export function createDiscord({ env = {}, supabaseUrl, anonKey, serviceRoleKey =
       }
       return true;
     }
-    // Everything else needs a linked account.
-    if (!(await status(user, accessToken)).linked) {
-      json(response, 403, { error: "Lie ton compte Discord pour continuer.", code: "discord_required" });
-      return true;
-    }
+    // Linking is optional: without it the player is simply not mentioned in the Discord messages.
     return false;
   }
 

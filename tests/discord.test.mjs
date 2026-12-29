@@ -53,12 +53,11 @@ test("the config says whether Discord is required", async () => {
   assert.equal((await (await fetch(`${(await start({ discord: false })).baseUrl}/api/auth/config`)).json()).discord, false);
 });
 
-test("an account without Discord is blocked everywhere except the link routes", async () => {
+test("an account without Discord can play: linking is optional", async () => {
   const { send } = await start();
-  const blocked = await send("/api/state");
-  assert.equal(blocked.status, 403);
-  assert.equal((await blocked.json()).code, "discord_required");
-  assert.equal((await send("/api/friendly")).status, 403);
+  // The requests go through to the game (the mock has no game data, hence not a 200), never a 403.
+  assert.notEqual((await send("/api/state")).status, 403);
+  assert.notEqual((await send("/api/friendly")).status, 403);
   const status = await send("/api/discord/status");
   assert.deepEqual(await status.json(), { enabled: true, linked: false, username: null });
 });

@@ -621,9 +621,10 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
     <dialog class="league-dialog discord-gate" id="discordGate" aria-labelledby="discordGateTitle">
       <p class="league-kicker">DISCORD</p>
       <h2 id="discordGateTitle">Lie ton compte Discord</h2>
-      <p class="league-copy">Chaque club Matchlight est relié à un compte Discord. Tu seras mentionné quand un ami te défie en match amical et quand ton match de ligue va commencer.</p>
+      <p class="league-copy">Facultatif : relie ton club à ton compte Discord pour être mentionné quand un ami te défie en match amical et quand ton match de ligue va commencer. Tu pourras le faire plus tard dans les paramètres.</p>
       <p class="league-note is-error" id="discordGateNote" hidden></p>
       <a class="primary-button" href="/api/discord/login">Lier mon compte Discord <span aria-hidden="true">↗</span></a>
+      <button type="button" class="team-clear" data-discord-later>Plus tard</button>
       <p class="league-copy">Nous ne lisons que ton pseudo et ton identifiant Discord.</p>
     </dialog>
     <dialog class="league-dialog friends-dialog" id="friendsDialog" aria-labelledby="friendsTitle">
@@ -690,6 +691,11 @@ FORM: Theatre-lighting cyclorama, dealt challenger; three authored distances (cl
             <option value="fr">Français</option>
             <option value="en">English</option>
           </select>
+        </section>
+        <section class="settings-section" id="settingsDiscord" hidden>
+          <h3>Discord</h3>
+          <p data-discord-state></p>
+          <a class="team-clear" href="/api/discord/login" data-discord-link>Lier mon compte Discord</a>
         </section>
         <section class="settings-section">
           <h3><label for="settingsVolume">Son</label></h3>
