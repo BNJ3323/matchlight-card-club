@@ -191,6 +191,7 @@ const PATTERNS = [
   [/^Pari annulé : ([\d\s\u202f\u00a0]+) crédits remboursés\.$/, (m) => `Bet cancelled: ${m[1]} credits refunded.`],
   [/^Vendre ce doublon · \+([\d\s\u202f\u00a0]+) crédits$/, (m) => `Sell this duplicate · +${m[1]} credits`],
   [/^Doublon vendu : \+([\d\s\u202f\u00a0]+) crédits\.$/, (m) => `Duplicate sold: +${m[1]} credits.`],
+  [/^Compte lié(?: : (.+))?\.$/, (m) => `Account linked${m[1] ? `: ${m[1]}` : ""}.`],
   [/^JOURNÉE (\d+)$/, (m) => `ROUND ${m[1]}`],
   [/^(.*)JOURNÉE (\d+)$/, (m) => `${EN[m[1].trim()] || m[1]}ROUND ${m[2]}`],
   [/^reprise dans (\d+) s$/, (m) => `resumes in ${m[1]} s`],
