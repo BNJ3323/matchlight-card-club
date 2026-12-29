@@ -1,22 +1,5 @@
 // The packs on sale. The server and the SQL function (supabase/schema.sql) apply these same
 // prices and sizes, so change them in both places; tests/packs.test.mjs checks they agree.
-// Rating bracket of the best card in an Ultimate pack, with its chance in percent. The other
-// nine cards never rate above the bracket's ceiling, so these odds describe the whole pack.
-export const ULTIMATE_ODDS = [
-  { min: 85, max: 99, chance: 15 },
-  { min: 80, max: 84, chance: 25 },
-  { min: 76, max: 79, chance: 60 }
-];
-
-export function pickUltimateBracket(roll = Math.random() * 100) {
-  let threshold = 0;
-  for (const bracket of ULTIMATE_ODDS) {
-    threshold += bracket.chance;
-    if (roll < threshold) return bracket;
-  }
-  return ULTIMATE_ODDS[ULTIMATE_ODDS.length - 1];
-}
-
 export const PACK_TYPES = [
   {
     id: "standard",
@@ -79,8 +62,8 @@ export const PACK_TYPES = [
     size: 10,
     cost: 1000,
     prefixes: ["pl-", "l1-", "es-", "de-", "it-"],
-    odds: ULTIMATE_ODDS,
-    blurb: "10 joueurs, 5 championnats. Meilleure carte : 15 % à 85+, 25 % à 80-84, 60 % à 76-79.",
+    guaranteed: "ELITE",
+    blurb: "10 joueurs, 5 championnats, dont 1 Projecteur garanti.",
     shop: true
   },
   {

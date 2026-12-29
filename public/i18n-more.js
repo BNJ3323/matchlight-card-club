@@ -254,7 +254,7 @@ export const MORE = {
   "3 joueurs du championnat français.": "3 players from the French league.",
   "3 joueurs du championnat allemand.": "3 players from the German league.", "3 joueurs du championnat italien.": "3 players from the Italian league.",
   "1 Icône garantie : une légende du football, rareté Iconique.": "1 guaranteed Icon: a football legend, Iconic rarity.",
-  "10 joueurs, 5 championnats. Meilleure carte : 15 % à 85+, 25 % à 80-84, 60 % à 76-79.": "10 players, 5 leagues. Best card: 15% at 85+, 25% at 80-84, 60% at 76-79.",
+  "10 joueurs, 5 championnats, dont 1 Projecteur garanti.": "10 players, 5 leagues, including 1 guaranteed Projecteur.",
   "La Liga": "La Liga", "Bundesliga": "Bundesliga", "Serie A": "Serie A",
 
   // Positions

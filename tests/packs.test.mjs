@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAppServer, pullPackCards } from "../server.mjs";
-import { PACK_TYPES, findPackType, ULTIMATE_ODDS, pickUltimateBracket } from "../public/pack-types.js";
+import { PACK_TYPES, findPackType } from "../public/pack-types.js";
 
 const running = [];
 let currentDb = null;
@@ -57,7 +57,7 @@ test("each league pack holds three different players from that league only", asy
   }
 });
 
-test("the Ultimate pack holds ten different players, its best card rated 76 or more", async () => {
+test("the Ultimate pack holds ten different players, at least one of them Projecteur", async () => {
   const { baseUrl, db } = await startTestServer();
   db.prepare("UPDATE wallets SET credits = 100000").run();
   const leagues = new Set();
@@ -68,22 +68,10 @@ test("the Ultimate pack holds ten different players, its best card rated 76 or m
     assert.equal(pack.cost, 1000);
     assert.equal(pack.cards.length, 10);
     assert.equal(new Set(pack.cards.map((card) => card.playerId)).size, 10);
-    const best = Math.max(...pack.cards.map((card) => card.rating));
-    assert.ok(best >= 76);
-    assert.ok(ULTIMATE_ODDS.some((bracket) => best >= bracket.min && best <= bracket.max), `best card ${best} sits in a bracket`);
+    assert.ok(pack.cards.some((card) => card.rarity === "ELITE"), "one Projecteur is guaranteed");
     pack.cards.forEach((card) => leagues.add(card.league));
   }
   assert.equal(leagues.size, 5, "an Ultimate pack draws from every championship");
-});
-
-test("the Ultimate odds are 15 % for 85+, 25 % for 80-84 and 60 % for 76-79", () => {
-  assert.equal(ULTIMATE_ODDS.reduce((sum, bracket) => sum + bracket.chance, 0), 100);
-  const count = new Map();
-  for (let roll = 0; roll < 100; roll += 0.5) {
-    const bracket = pickUltimateBracket(roll);
-    count.set(bracket.min, (count.get(bracket.min) || 0) + 0.5);
-  }
-  assert.deepEqual([count.get(85), count.get(80), count.get(76)], [15, 25, 60]);
 });
 
 test("the Icône pack costs 10 000 credits and gives one Iconique legend, other packs never do", async () => {
@@ -150,14 +138,8 @@ test("the SQL function charges and sizes packs exactly like the shared catalogue
   assert.match(fn, /WHEN 'ultimate' THEN 10 WHEN 'icon' THEN 1 ELSE 3/);
   assert.match(fn, /WHEN 'icon' THEN 10000/);
   assert.match(fn, /WHEN 'icon' THEN ARRAY\['ic-%'\]/);
-  let threshold = 0;
-  const lines = ULTIMATE_ODDS.slice(0, -1).map((bracket) => {
-    threshold += bracket.chance;
-    return `v_roll < ${threshold} THEN v_min_rating := ${bracket.min}; v_max_rating := ${bracket.max};`;
-  });
-  for (const line of lines) assert.ok(fn.replace(/\s+/g, " ").includes(line), `SQL odds: ${line}`);
-  const last = ULTIMATE_ODDS.at(-1);
-  assert.ok(fn.includes(`v_min_rating := ${last.min}; v_max_rating := ${last.max};`));
+  assert.match(fn, /c\.rarity = 'ELITE'/);
+  assert.equal(findPackType("ultimate").guaranteed, "ELITE");
   for (const pack of PACK_TYPES) assert.ok(fn.includes(`'${pack.id}'`), `${pack.id} is known to the SQL function`);
   assert.equal(findPackType("standard").cost, 100);
   assert.equal(findPackType("laliga").cost, 450);
