@@ -2,7 +2,8 @@
 // something happens (an attack, a tackle, a card): it opens just before the action and folds away after it.
 import { translate } from "./i18n.js";
 import { tacticsOf } from "./tactics.js";
-import { ACTION_SECONDS, GOAL_LAND, INCIDENT_LABELS, OUTCOME_LABELS, liveState, scene } from "./chances.js";
+import { ACTION_SECONDS, GOAL_LAND, INCIDENT_LABELS, OUTCOME_LABELS, lineOfPosition, liveState, scene } from "./chances.js";
+import { FORMATION_LINES } from "./formation-lines.js";
 
 const W = 800;
 const H = 520;
@@ -114,23 +115,41 @@ export function createChanceStage() {
   element.appendChild(canvas);
   const ctx = canvas.getContext("2d");
   let info = null;
-  // The squad of one side as it is at a given minute: the changes already made are taken into account.
+  // The squad of one side as it is at a given minute: the changes already made and the players sent off are
+  // taken into account. Each player knows his line (G, D, M, F) so the pitch can show the real formation.
   const squadAt = (side, minute) => {
-    let squad = [...(info?.lineups?.()?.[side] || [])];
+    const lineups = info?.lineups?.();
+    const starters = lineups?.[side] || [];
+    const slotLines = FORMATION_LINES[lineups?.[`${side}Formation`]]?.flatMap(([kind, spots]) => spots.map(() => ({ GK: "G", DF: "D", MF: "M", FW: "F" }[kind])));
+    let squad = starters.map((player, index) => ({
+      name: player.name, position: player.position,
+      line: slotLines?.length === starters.length ? slotLines[index] : lineOfPosition(player.position)
+    }));
+    const replace = (outName, incoming) => {
+      const out = squad.find((player) => player.name === outName);
+      if (!out || !incoming || squad.some((player) => player.name === incoming.name)) return;
+      squad = squad.filter((player) => player !== out);
+      squad.push({ name: incoming.name, position: incoming.position, line: out.line });
+    };
     for (const sub of info?.substitutions?.() || []) {
-      if (sub.side !== side || sub.minute > minute || !sub.sub) continue;
-      squad = squad.filter((player) => player.name !== sub.name);
-      squad.push({ name: sub.sub.name, position: sub.sub.position });
+      if (sub.side === side && sub.minute <= minute && sub.sub) replace(sub.name, sub.sub);
+    }
+    for (const incident of info?.incidents?.() || []) {
+      if (incident.side !== side || incident.minute >= minute) continue;
+      if (incident.type === "injury") replace(incident.name, incident.sub);
+      else if (incident.type === "red") squad = squad.filter((player) => player.name !== incident.name);
     }
     return squad;
   };
+  const squadsAt = (minute) => ({ home: squadAt("home", minute), away: squadAt("away", minute) });
   // The name of the player who takes the shot: the scorer, or a forward of the line-up when it is known.
-  const shooterNameOf = (chance) => {
+  const shooterNameOf = (chance, view) => {
     if (chance.name) return chance.name;
     // Free kicks and penalties are taken by the player the coach chose.
     const taker = chance.style === "penalty" ? "penalty" : chance.style === "freekick" ? "freeKick" : null;
     const chosen = taker && info?.lineups?.()?.[`${chance.side}Roles`]?.[taker];
     if (chosen) return chosen;
+    if (view?.attackerNames?.[view.shooter]) return view.attackerNames[view.shooter];
     const squad = squadAt(chance.side, chance.minute);
     if (!squad?.length) return null;
     const forwards = squad.filter((player) => /^(ST|CF|LW|RW|CAM|LM|RM|CM|CDM|FW|MF|AM)$/.test(player.position));
@@ -138,7 +157,8 @@ export function createChanceStage() {
     return pool.length ? pool[(chance.minute * 7 + chance.runner) % pool.length].name : null;
   };
   // The name of the defender (or goalkeeper) who makes the play, taken among the right positions of the defending side.
-  const defenderNameOf = (chance, index) => {
+  const defenderNameOf = (chance, index, view) => {
+    if (view?.defenderNames?.[index]) return view.defenderNames[index];
     const squad = squadAt(chance.side === "home" ? "away" : "home", chance.minute);
     if (!squad?.length) return null;
     const lines = index === 0 ? /^GK$/ : index <= 4 ? /^(CB|LB|RB|LWB|RWB|SW|DF|D)$/ : /^(CM|CDM|CAM|LM|RM|MF|M|AM|DM)$/;
@@ -161,7 +181,8 @@ export function createChanceStage() {
   }
 
   function drawAction(chance, progress, time) {
-    const view = scene(chance, progress);
+    const squads = squadsAt(chance.minute);
+    const view = scene(chance, progress, squads);
     const attackColor = view.attackingSide === "home" ? HOME : AWAY;
     const defendColor = view.attackingSide === "home" ? AWAY : HOME;
     drawPitch(ctx);
@@ -206,16 +227,16 @@ export function createChanceStage() {
       halo(ctx, target, time, "#7ee0ff");
       text(ctx, view.highlight.label, px(target.x), py(target.y) - 28, 15, "#7ee0ff");
       if (view.highlight.team === "def") {
-        const defenderName = defenderNameOf(chance, view.highlight.index);
+        const defenderName = defenderNameOf(chance, view.highlight.index, view);
         if (defenderName) text(ctx, defenderName, px(target.x), py(target.y) + 32, 15, "#7ee0ff");
       }
     }
     for (let i = 3; i >= 1; i -= 1) {
-      const earlier = scene(chance, Math.max(0, progress - i * 0.025));
+      const earlier = scene(chance, Math.max(0, progress - i * 0.025), squads);
       if (Math.hypot(earlier.ball.x - view.ball.x, earlier.ball.y - view.ball.y) > 0.004) ball(ctx, earlier.ball, 0.14 * (4 - i), 3.5 + (3 - i), earlier.lift);
     }
     ball(ctx, view.ball, 1, 6.5, view.lift);
-    const shooterName = shooterNameOf(chance);
+    const shooterName = shooterNameOf(chance, view);
     if (shooterName && (view.setPiece || progress > 0.35)) {
       halo(ctx, attacker, time, GOLD);
       text(ctx, shooterName, px(attacker.x), py(attacker.y) + 32, 15);

@@ -227,3 +227,49 @@ test("changes made by hand are listed but never played as pitch actions", () => 
   assert.equal(withSub.filter((action) => action.kind === "incident").length, 0);
   assert.equal(withSub.length, plain.length);
 });
+
+// ---- the pitch shows the real line-ups ----
+const named = (positions) => positions.map((position, i) => ({ name: `${position}${i}`, position }));
+const THREE_FOUR_ONE_TWO = named(["GK", "CB", "CB", "CB", "LM", "CM", "CM", "RM", "CAM", "ST", "ST"]);
+const FOUR_THREE_THREE = named(["GK", "LB", "CB", "CB", "RB", "CM", "CM", "CM", "LW", "ST", "RW"]);
+const attack = () => planActions("squads").find((a) => a.kind === "goal" || a.outcome === "off") || goalChance("squads", { minute: 20, side: "home", name: "X" });
+
+test("a side that plays with three defenders shows three defenders on the pitch", () => {
+  const chance = { ...goalChance("s", { minute: 5, side: "home", name: "H" }) };
+  const view = scene(chance, 0.05, { home: THREE_FOUR_ONE_TWO, away: FOUR_THREE_THREE });
+  const back = (dots) => dots.filter((d) => d.x > 0.12 && d.x < 0.3).length;
+  assert.equal(view.attackers.length, 11);
+  assert.equal(back(view.attackers), 3);
+  // the opponent keeps its four defenders in its own half
+  assert.equal(view.defenders.filter((d) => d.x > 0.72 && d.x < 0.9).length, 4);
+});
+
+test("a player sent off leaves the pitch: ten dots, never eleven", () => {
+  const tenMen = THREE_FOUR_ONE_TWO.filter((player) => player.name !== "CM5");
+  for (const side of ["home", "away"]) {
+    const chance = { ...goalChance("s", { minute: 70, side, name: "H" }) };
+    const view = scene(chance, 0.6, { home: tenMen, away: FOUR_THREE_THREE });
+    assert.equal(view.attackers.length, side === "home" ? 10 : 11);
+    assert.equal(view.defenders.length, side === "home" ? 11 : 10);
+    for (const point of [...view.attackers, ...view.defenders]) assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y));
+  }
+});
+
+test("every action of every formation keeps the ball carrier and the highlight on real dots", () => {
+  const squads = { home: THREE_FOUR_ONE_TWO, away: named(["GK", "CB", "CB", "LB", "RB", "CDM", "CM", "CM", "CM", "ST", "ST"]) };
+  for (const chance of [...planActions("a"), ...planActions("b"), goalChance("a", { minute: 10, side: "away", name: "Y" })]) {
+    for (let p = 0; p <= 1; p += 0.1) {
+      const view = scene(chance, p, squads);
+      assert.ok(view.shooter >= 0 && view.shooter < view.attackers.length, "shooter is a dot");
+      if (view.highlight?.team === "def") assert.ok(view.highlight.index >= 0 && view.highlight.index < view.defenders.length);
+    }
+  }
+});
+
+test("a card for a named player is shown on that player", () => {
+  const incident = { minute: 30, side: "home", type: "red", name: "ST9", position: "ST", cardId: "r" };
+  const chance = buildTimeline("a", [], [incident]).find((a) => a.kind === "incident");
+  const view = scene(chance, 0.5, { home: THREE_FOUR_ONE_TWO, away: FOUR_THREE_THREE });
+  assert.equal(view.attackers.length, 11);
+  assert.equal(view.attackerNames[view.highlight.index], "ST9");
+});
