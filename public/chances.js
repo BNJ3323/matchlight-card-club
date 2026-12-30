@@ -254,6 +254,95 @@ const BASE_DEF = [
   [0.52, 0.35], [0.52, 0.65]
 ];
 
+
+// ---- Real line-ups on the pitch -----------------------------------------------------------------
+// The animation below is written for 11 virtual spots (slot 0 = goalkeeper, 1-4 defenders, 5-7 midfield,
+// 8-10 forwards when attacking; 1-4, 5-8 and 9-10 when defending). A real side has its own formation
+// and may be reduced after a red card: its players are put on the spots closest to where they stand in
+// the formation, and a player who is not part of the action stands in his own place of the formation.
+const VIRTUAL_LINES = {
+  att: { D: [1, 2, 3, 4], M: [5, 6, 7], F: [8, 9, 10] },
+  def: { D: [1, 2, 3, 4], M: [5, 6, 7, 8], F: [9, 10] }
+};
+const REST_U = { att: { G: 0.03, D: 0.22, M: 0.45, F: 0.65 }, def: { G: 0.97, D: 0.82, M: 0.68, F: 0.52 } };
+const LINE_ORDER = ["D", "M", "F"];
+
+export function lineOfPosition(position) {
+  if (position === "GK") return "G";
+  if (/^(CB|LB|RB|LWB|RWB|SW|DF|D)$/.test(position)) return "D";
+  if (/^(LW|RW|ST|CF|SS|FW|F)$/.test(position)) return "F";
+  return "M";
+}
+
+const spreadV = (n) => (n === 1 ? [0.5] : Array.from({ length: n }, (_, i) => 0.5 + (i - (n - 1) / 2) * ((n >= 5 ? 0.8 : n === 4 ? 0.7 : n === 3 ? 0.6 : 0.3) / (n - 1))));
+
+// The dots of one side: the goalkeeper first, then defenders, midfielders and forwards, each with the
+// place it holds at rest. `squad` is [{ name, line }] with line G, D, M or F. Null when it is unusable.
+export function shapeOf(squad, phase) {
+  if (!Array.isArray(squad) || squad.length < 7 || squad.length > 11) return null;
+  const lines = { G: [], D: [], M: [], F: [] };
+  for (const player of squad) lines[player.line || lineOfPosition(player.position)].push(player);
+  // A side without goalkeeper (red card) puts an outfield player in goal.
+  while (lines.G.length > 1) lines.M.push(lines.G.pop());
+  if (!lines.G.length) {
+    const from = lines.F.length ? lines.F : lines.M.length ? lines.M : lines.D;
+    lines.G.push(from.pop());
+  }
+  const dots = [{ player: lines.G[0], line: "G", rest: { u: REST_U[phase].G, v: 0.5 } }];
+  for (const line of LINE_ORDER) {
+    const spots = spreadV(Math.max(1, lines[line].length));
+    lines[line].forEach((player, index) => dots.push({ player, line, rest: { u: REST_U[phase][line], v: spots[index] } }));
+  }
+  return dots;
+}
+
+const smooth = (x, a, b) => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+// Turns the 11 virtual positions of one side into the dots of the real squad. `owner[slot]` is the dot that
+// plays the virtual spot, so that the shooter, the defender who makes the play, etc. are real players.
+function retarget(virtual, rest, dots, phase) {
+  const virtualLines = VIRTUAL_LINES[phase];
+  const slotOf = dots.map((dot) => {
+    if (dot.line === "G") return 0;
+    return virtualLines[dot.line].reduce((best, slot) => (Math.abs(rest[slot].v - dot.rest.v) < Math.abs(rest[best].v - dot.rest.v) ? slot : best), virtualLines[dot.line][0]);
+  });
+  const owner = new Array(11).fill(-1);
+  slotOf.forEach((slot, index) => { if (owner[slot] < 0) owner[slot] = index; });
+  const moved = (slot) => Math.hypot(virtual[slot].u - rest[slot].u, virtual[slot].v - rest[slot].v);
+  const points = dots.map((dot, index) => {
+    const slot = slotOf[index];
+    const weight = 1 - smooth(moved(slot), 0.06, 0.2); // a player who is part of the action leaves the formation
+    return at(virtual[slot].u + (dot.rest.u - rest[slot].u) * weight, virtual[slot].v + (dot.rest.v - rest[slot].v) * weight);
+  });
+  // A virtual spot nobody holds (a formation with one forward has no right winger) still takes part in the
+  // action when it is needed: the closest free player goes there.
+  for (let slot = 1; slot < 11; slot += 1) {
+    if (owner[slot] >= 0 || moved(slot) < 0.05) continue;
+    let best = -1;
+    let gap = Infinity;
+    dots.forEach((dot, index) => {
+      if (dot.line === "G" || moved(slotOf[index]) >= 0.05) return;
+      const d = Math.hypot(dot.rest.u - rest[slot].u, dot.rest.v - rest[slot].v);
+      if (d < gap) { gap = d; best = index; }
+    });
+    if (best >= 0) { points[best] = at(virtual[slot].u, virtual[slot].v); owner[slot] = best; }
+  }
+  for (let slot = 0; slot < 11; slot += 1) {
+    if (owner[slot] >= 0) continue;
+    let best = 0;
+    let gap = Infinity;
+    dots.forEach((dot, index) => {
+      const d = Math.hypot(dot.rest.u - rest[slot].u, dot.rest.v - rest[slot].v);
+      if (d < gap) { gap = d; best = index; }
+    });
+    owner[slot] = best;
+  }
+  return { points, owner };
+}
+
 // The ball goes through a list of players: each one receives it, keeps it for a moment, then passes it
 // on. `chain` is [{ p: player index, pos }]; the last one is the shooter (or the player who loses the ball).
 function chainOf(c) {
@@ -485,9 +574,12 @@ const DEFENSE_LABELS = { tackle: "TACLE", interception: "INTERCEPTION", block: "
 // The two teams for one action, in pitch coordinates (home attacks to the right). Each team has 11
 // dots, the goalkeeper first. `lift` is the height of the ball for lobs; `highlight` marks the player
 // who makes a defensive play; `shooter` is the index of the attacker who strikes.
-export function scene(chance, progress) {
+export function scene(chance, progress, squads = null) {
   const p = clamp01(progress);
-  if (chance.kind === "incident") return incidentScene(chance, p);
+  const other = chance.side === "home" ? "away" : "home";
+  const attackShape = shapeOf(squads?.[chance.side], "att");
+  const defendShape = shapeOf(squads?.[other], "def");
+  if (chance.kind === "incident") return incidentScene(chance, p, attackShape, defendShape);
   const chain = chainOf(chance);
   const times = timesOf(chance, chain);
   const strike = strikeAt(chance);
@@ -527,28 +619,52 @@ export function scene(chance, progress) {
   let highlight = null;
   if (chance.kind === "defense") highlight = { team: "def", index: chance.defender, label: DEFENSE_LABELS[chance.outcome], show: p > 0.45 };
   else if (chance.outcome === "saved") highlight = { team: "def", index: 0, label: DEFENSE_LABELS.saved, show: p > 0.8 };
+  let shooter = shooterIndex;
+  let attackerList = attackers;
+  let defenderList = defenders;
+  if (attackShape) {
+    const fit = retarget(attackers, BASE_ATT.map(([u, v]) => ({ u, v })), attackShape, "att");
+    attackerList = fit.points;
+    shooter = fit.owner[shooterIndex];
+  }
+  if (defendShape) {
+    const fit = retarget(defenders, BASE_DEF.map(([u, v]) => ({ u, v })), defendShape, "def");
+    defenderList = fit.points;
+    if (highlight?.team === "def") highlight = { ...highlight, index: fit.owner[highlight.index] };
+  }
   const place = (list) => list.map((point) => toPitch(chance.side, point));
   return {
-    attackers: place(attackers), defenders: place(defenders), ball: toPitch(chance.side, ballNow.pos), lift: ballNow.lift,
-    highlight, shooter: shooterIndex, striking: p >= strike - 0.02, attackingSide: chance.side, setPiece: isSetPiece(chance) || chance.style === "corner"
+    attackers: place(attackerList), defenders: place(defenderList), ball: toPitch(chance.side, ballNow.pos), lift: ballNow.lift,
+    attackerNames: attackShape ? attackShape.map((dot) => dot.player.name) : null,
+    defenderNames: defendShape ? defendShape.map((dot) => dot.player.name) : null,
+    highlight, shooter, striking: p >= strike - 0.02, attackingSide: chance.side, setPiece: isSetPiece(chance) || chance.style === "corner"
   };
 }
 
 // Cards and injuries: everybody stands still, the player concerned is marked and the referee comes.
-function incidentScene(incident, p) {
+function incidentScene(incident, p, attackShape, defendShape) {
   const side = incident.side;
-  const base = BASE_ATT.map(([u, v]) => ({ u, v }));
-  const role = /^(GK)$/.test(incident.position) ? 0
+  let base = BASE_ATT.map(([u, v]) => ({ u, v }));
+  let role = /^(GK)$/.test(incident.position) ? 0
     : /^(CB|LB|RB|DF)$/.test(incident.position) ? 1 + ((incident.name || "").length % 4)
     : /^(CM|CDM|CAM|LM|RM|MF)$/.test(incident.position) ? 5 + ((incident.name || "").length % 3)
     : 8 + ((incident.name || "").length % 3);
+  let against = BASE_DEF.map(([u, v]) => ({ u, v }));
+  if (attackShape) {
+    base = attackShape.map((dot) => ({ ...dot.rest }));
+    const named = attackShape.findIndex((dot) => dot.player.name === incident.name);
+    role = named >= 0 ? named : 0;
+  }
+  if (defendShape) against = defendShape.map((dot) => ({ ...dot.rest }));
   const spot = incident.spot;
   base[role] = { u: lerp(base[role].u, spot.u, 0.35), v: lerp(base[role].v, spot.v, 0.35) };
   const player = base[role];
   const referee = { u: player.u - 0.045, v: player.v + 0.07 };
   const around = (list) => list.map((point) => toPitch(side, point));
   return {
-    attackers: around(base), defenders: around(BASE_DEF.map(([u, v]) => ({ u, v }))),
+    attackers: around(base), defenders: around(against),
+    attackerNames: attackShape ? attackShape.map((dot) => dot.player.name) : null,
+    defenderNames: defendShape ? defendShape.map((dot) => dot.player.name) : null,
     ball: toPitch(side, { u: player.u + 0.03, v: player.v + 0.02 }),
     highlight: { team: "att", index: role, label: null, show: true },
     referee: toPitch(side, referee), incident: true, attackingSide: side, rise: seg(p, 0.1, 0.5)

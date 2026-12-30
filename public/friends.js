@@ -291,6 +291,7 @@ export function createFriendsView({ requestJson, setToast, escapeHtml }) {
         lineups: () => ({
           home: (match?.home?.starters || []).filter(Boolean).map((card) => ({ name: card.name, position: card.position })),
           away: (match?.away?.starters || []).filter(Boolean).map((card) => ({ name: card.name, position: card.position })),
+          homeFormation: match?.home?.formation, awayFormation: match?.away?.formation,
           homeRoles: roleNamesOf(match?.home),
           awayRoles: roleNamesOf(match?.away)
         })

@@ -4956,7 +4956,9 @@ AS $function$
     'home', coalesce((SELECT jsonb_agg(jsonb_build_object('name', c ->> 'name', 'position', c ->> 'position')) FROM jsonb_array_elements(coalesce(p_home -> 'starters', '[]'::jsonb)) AS c WHERE jsonb_typeof(c) = 'object'), '[]'::jsonb),
     'away', coalesce((SELECT jsonb_agg(jsonb_build_object('name', c ->> 'name', 'position', c ->> 'position')) FROM jsonb_array_elements(coalesce(p_away -> 'starters', '[]'::jsonb)) AS c WHERE jsonb_typeof(c) = 'object'), '[]'::jsonb),
     'homeRoles', public.matchlight_role_names(p_home),
-    'awayRoles', public.matchlight_role_names(p_away)
+    'awayRoles', public.matchlight_role_names(p_away),
+    'homeFormation', p_home ->> 'formation',
+    'awayFormation', p_away ->> 'formation'
   );
 $function$;
 
