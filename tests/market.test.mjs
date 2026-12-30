@@ -47,7 +47,7 @@ test("the market is advertised and can be browsed with sanitised filters", async
   const call = calls.find((entry) => entry.url.endsWith("/rpc/matchlight_market_browse")).body;
   assert.deepEqual(call, {
     p_search: "mbappe", p_position: "", p_rarity: "ICONIC", p_sort: "recent", p_limit: 50, p_offset: 0,
-    p_nation: "", p_league: "", p_club: "", p_min_price: null, p_max_price: null
+    p_nation: "", p_league: "", p_club: "", p_min_price: null, p_max_price: null, p_seller: ""
   });
 });
 

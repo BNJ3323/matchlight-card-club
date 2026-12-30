@@ -95,7 +95,7 @@ export const MORE = {
   "Achète des cartes à d’autres joueurs avec tes crédits, ou mets tes doublons en vente. Le prix est libre.": "Buy cards from other players with your credits, or put your duplicates up for sale. The price is up to you.",
   "Nom du joueur, club ou saison": "Player name, club or season",
   "Rechercher une annonce": "Search a listing",
-  "Rareté": "Rarity", "Icône": "Icon", "Poste": "Position", "Pays": "Country", "Club": "Club", "Tri": "Sort",
+  "Rareté": "Rarity", "Vendu par": "Sold by", "Icône": "Icon", "Poste": "Position", "Pays": "Country", "Club": "Club", "Tri": "Sort",
   "Prix (crédits)": "Price (credits)", "Illimité": "Unlimited", "Min": "Min", "Max": "Max",
   "Réinitialiser": "Reset", "Rechercher": "Search",
   "Propose jusqu’à 5 de tes cartes contre jusqu’à 5 des siennes. L’échange n’a lieu que si le joueur de ta ligue accepte.": "Offer up to 5 of your cards for up to 5 of theirs. The trade only happens if the player in your league accepts.",

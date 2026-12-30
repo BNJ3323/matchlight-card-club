@@ -384,7 +384,8 @@ export function createSupabaseApiHandler({
           p_league: String(params.get("league") ?? "").slice(0, 60),
           p_club: String(params.get("club") ?? "").slice(0, 80),
           p_min_price: priceParam(params.get("minPrice")),
-          p_max_price: priceParam(params.get("maxPrice"))
+          p_max_price: priceParam(params.get("maxPrice")),
+          p_seller: String(params.get("seller") ?? "").slice(0, 40)
         }, { accessToken });
       return sendJson(response, 200, result);
     }

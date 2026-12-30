@@ -34,7 +34,7 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
 
   // Countries, leagues and clubs of the cards on sale: filled when the market opens, so the menu only
   // offers choices that have results. The club list follows the league and stays shut until one is picked.
-  let menu = { nations: [], leagues: [], clubs: [] };
+  let menu = { nations: [], leagues: [], clubs: [], sellers: [] };
   function setOptions(select, values, keep) {
     const entries = values.map((value) => (typeof value === "string" ? { value, label: value } : value));
     const first = select.querySelector("option").outerHTML;
@@ -73,6 +73,7 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
       menu = await requestJson("/api/market/filters");
       setOptions(form.elements.nation, nationEntries(menu.nations), form.elements.nation.value);
       setOptions(form.elements.league, menu.leagues, form.elements.league.value);
+      setOptions(form.elements.seller, menu.sellers || [], form.elements.seller.value);
       fillClubs();
     } catch {
       // The menu keeps its last choices; the search itself still works.
@@ -82,7 +83,7 @@ export function createMarketView({ requestJson, setToast, escapeHtml, onTrade, g
   function buildQuery(offset) {
     const params = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
     const data = new FormData(form);
-    for (const key of ["q", "position", "rarity", "sort", "nation", "league", "club", "minPrice", "maxPrice"]) {
+    for (const key of ["q", "position", "rarity", "sort", "nation", "league", "club", "seller", "minPrice", "maxPrice"]) {
       const value = String(data.get(key) ?? "").trim();
       if (value) params.set(key, value);
     }
