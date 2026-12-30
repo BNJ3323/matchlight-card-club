@@ -7872,3 +7872,38 @@ BEGIN
   END IF;
 END
 $patch$;
+
+-- Market search menu: "Vendu par" filter (a player's name, or "Marché" for the shop's own listings).
+DO $patch$
+DECLARE
+  v_def text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_market_browse(text,text,text,text,integer,integer,text,text,text,integer,integer)'::regprocedure);
+  v_def := replace(v_def, 'p_max_price integer DEFAULT NULL::integer)', 'p_max_price integer DEFAULT NULL::integer, p_seller text DEFAULT NULL::text)');
+  v_def := replace(v_def, $a$AND (p_max_price IS NULL OR ml.price <= p_max_price)$a$,
+    $b$AND (p_max_price IS NULL OR ml.price <= p_max_price)
+      AND (coalesce(p_seller, '') = '' OR coalesce(a.name, 'Marché') = p_seller)$b$);
+  IF position('p_seller text' in v_def) = 0 OR position('= p_seller' in v_def) = 0 THEN
+    RAISE EXCEPTION 'seller filter patch anchor not found';
+  END IF;
+  EXECUTE v_def;
+END
+$patch$;
+DROP FUNCTION IF EXISTS public.matchlight_market_browse(text, text, text, text, integer, integer, text, text, text, integer, integer);
+REVOKE ALL ON FUNCTION public.matchlight_market_browse(text, text, text, text, integer, integer, text, text, text, integer, integer, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.matchlight_market_browse(text, text, text, text, integer, integer, text, text, text, integer, integer, text) TO authenticated;
+
+-- The menu also lists the sellers that have an active listing.
+DO $patch$
+DECLARE
+  v_def text;
+BEGIN
+  v_def := pg_get_functiondef('public.matchlight_market_filters()'::regprocedure);
+  v_def := replace(v_def, $a$    'clubs', coalesce($a$, $b$    'sellers', coalesce((SELECT jsonb_agg(s ORDER BY (s <> 'Marché'), s) FROM (SELECT DISTINCT coalesce(a.name, 'Marché') AS s FROM public.market_listings AS ml LEFT JOIN public.accounts AS a ON a.id = ml.seller_id WHERE ml.status = 'active' AND auth.uid() IS NOT NULL) AS x), '[]'::jsonb),
+    'clubs', coalesce($b$);
+  IF position('''sellers''' in v_def) = 0 THEN
+    RAISE EXCEPTION 'sellers menu patch anchor not found';
+  END IF;
+  EXECUTE v_def;
+END
+$patch$;
