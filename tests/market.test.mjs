@@ -22,6 +22,7 @@ async function start() {
     if (url.endsWith("/rpc/matchlight_market_list")) return json({ listingId: LISTING, copiesLeft: 1 });
     if (url.endsWith("/rpc/matchlight_market_buy")) return json({ listingId: LISTING, price: 300, credits: 4700, card: { id: "pl-a", name: "A" } });
     if (url.endsWith("/rpc/matchlight_market_cancel")) return json({ listingId: LISTING });
+    if (url.endsWith("/rpc/matchlight_quick_sell")) return json({ sold: 1, earned: 25, credits: 825, copiesLeft: 1 });
     if (url.endsWith("/rpc/matchlight_market_mine")) return json({ active: [], sold: [] });
     throw new Error(`Unexpected Supabase request: ${url}`);
   };
@@ -79,4 +80,12 @@ test("the market refuses invalid prices and listing ids", async () => {
   assert.equal((await post("buy", { listingId: "nope" })).status, 400);
   assert.equal((await fetch(`${baseUrl}/api/market`, {})).status, 401);
   assert.equal(calls.filter((entry) => entry.url.includes("matchlight_market")).length, 0);
+});
+
+test("quick sale is reachable on the Supabase server", async () => {
+  const { baseUrl, headers, calls } = await start();
+  const answer = await fetch(`${baseUrl}/api/cards/quick-sell`, { method: "POST", headers, body: JSON.stringify({ cardId: "pl-a", count: 1 }) });
+  assert.equal(answer.status, 200);
+  assert.deepEqual(await answer.json(), { sold: 1, earned: 25, credits: 825, copiesLeft: 1 });
+  assert.deepEqual(calls.find((entry) => entry.url.endsWith("/rpc/matchlight_quick_sell")).body, { p_card_id: "pl-a", p_count: 1 });
 });

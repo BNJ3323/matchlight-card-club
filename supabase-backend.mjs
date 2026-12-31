@@ -824,7 +824,7 @@ export function createSupabaseApiHandler({
       return sendJson(response, 201, { imported, catalogCount: Number(state.catalogCount) });
     }
 
-    if (url.pathname === "/api/market" || url.pathname.startsWith("/api/market/") || url.pathname === "/api/challenges/submit") {
+    if (url.pathname === "/api/market" || url.pathname.startsWith("/api/market/") || url.pathname === "/api/challenges/submit" || url.pathname === "/api/cards/quick-sell") {
       return handleMarket(request, response, url, accessToken);
     }
 
