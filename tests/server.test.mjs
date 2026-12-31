@@ -463,7 +463,9 @@ test("after ten packs a human check is required before the next one", async () =
   assert.equal((await open()).status, 201);
 });
 
-test("quick sale pays a fixed price by rarity, keeps the card of the team and pays Icons 6000", async () => {
+const QUICK_BY_RATING = { 95: 3000, 94: 2000, 93: 1000, 92: 900, 91: 800, 90: 700, 89: 650, 88: 600, 87: 550, 86: 500 };
+
+test("quick sale pays a fixed price by rarity, keeps the card of the team and prices Projecteur and Icons by rating", async () => {
   const { baseUrl, db } = await startTestServer();
   const sell = (cardId, count) => fetch(`${baseUrl}/api/cards/quick-sell`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardId, count }) });
   const credits = () => db.prepare("SELECT credits FROM wallets WHERE account_id = 'demo-club'").get().credits;
@@ -475,11 +477,13 @@ test("quick sale pays a fixed price by rarity, keeps the card of the team and pa
   const before = credits();
   const common = give("COMMON", 3);
   const rare = give("RARE", 1);
-  const elite = give("ELITE", 1);
+  const eliteRow = db.prepare("SELECT id, rating FROM cards WHERE rarity = 'ELITE' ORDER BY rating LIMIT 1").get();
+  db.prepare("INSERT INTO collection_cards (account_id, card_id) VALUES ('demo-club', ?)").run(eliteRow.id);
+  const elite = eliteRow.id;
   assert.equal(await (await sell(common, 2)).json().then((r) => r.earned), 50);
   assert.equal((await (await sell(rare, 1)).json()).earned, 150);
-  assert.equal((await (await sell(elite, 1)).json()).earned, 400);
-  assert.equal(credits(), before + 50 + 150 + 400);
+  assert.equal((await (await sell(elite, 1)).json()).earned, QUICK_BY_RATING[eliteRow.rating]);
+  assert.equal(credits(), before + 50 + 150 + QUICK_BY_RATING[eliteRow.rating]);
   assert.equal(db.prepare("SELECT count(*) AS n FROM collection_cards WHERE card_id = ?").get(common).n, 1);
 
   // Nothing left to sell, an unknown card and a bad count are refused.
@@ -496,7 +500,8 @@ test("quick sale pays a fixed price by rarity, keeps the card of the team and pa
   const icon = db.prepare("SELECT id FROM cards WHERE rarity = 'ICONIC' LIMIT 1").get();
   if (icon) {
     db.prepare("INSERT INTO collection_cards (account_id, card_id) VALUES ('demo-club', ?)").run(icon.id);
-    assert.equal((await (await sell(icon.id, 1)).json()).earned, 6000);
+    const iconRow = db.prepare("SELECT rating FROM cards WHERE id = ?").get(icon.id);
+    assert.equal((await (await sell(icon.id, 1)).json()).earned, QUICK_BY_RATING[iconRow.rating]);
   }
   // Galerie cards are still never bought back.
   const gallery = db.prepare("SELECT id FROM cards WHERE rarity = 'GALLERY' LIMIT 1").get();
@@ -504,4 +509,16 @@ test("quick sale pays a fixed price by rarity, keeps the card of the team and pa
     db.prepare("INSERT INTO collection_cards (account_id, card_id) VALUES ('demo-club', ?)").run(gallery.id);
     assert.equal((await sell(gallery.id, 1)).status, 409);
   }
+});
+
+test("quick sale prices follow the rating grid for Projecteur and Iconique", async () => {
+  const { quickSellPrice } = await import("../public/quick-sell.js");
+  const grid = { 95: 3000, 94: 2000, 93: 1000, 92: 900, 91: 800, 90: 700, 89: 650, 88: 600, 87: 550, 86: 500 };
+  for (const [rating, price] of Object.entries(grid)) {
+    assert.equal(quickSellPrice("ELITE", Number(rating)), price);
+    assert.equal(quickSellPrice("ICONIC", Number(rating)), price);
+  }
+  assert.equal(quickSellPrice("RARE", 80), 150);
+  assert.equal(quickSellPrice("COMMON", 60), 25);
+  assert.equal(quickSellPrice("GALLERY", 86), 0);
 });

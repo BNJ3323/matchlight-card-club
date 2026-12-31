@@ -1610,6 +1610,7 @@ AS $function$
 DECLARE
   v_user_id uuid;
   v_rarity text;
+  v_rating integer;
   v_price integer;
   v_copies integer;
   v_n integer;
@@ -1619,8 +1620,16 @@ BEGIN
   IF p_count IS NULL OR p_count < 1 OR p_count > 500 THEN
     RAISE EXCEPTION 'Choisis un nombre d''exemplaires entre 1 et 500.' USING ERRCODE = '22023';
   END IF;
-  SELECT rarity INTO v_rarity FROM public.cards WHERE id = p_card_id;
-  v_price := CASE v_rarity WHEN 'ICONIC' THEN 6000 WHEN 'ELITE' THEN 400 WHEN 'RARE' THEN 150 WHEN 'COMMON' THEN 25 ELSE 0 END;
+  SELECT rarity, rating INTO v_rarity, v_rating FROM public.cards WHERE id = p_card_id;
+  -- Projecteur and Iconique are bought back by rating, Rare and Fondation at a fixed price.
+  v_price := CASE
+    WHEN v_rarity IN ('ELITE', 'ICONIC') THEN CASE least(greatest(v_rating, 86), 95)
+      WHEN 95 THEN 3000 WHEN 94 THEN 2000 WHEN 93 THEN 1000 WHEN 92 THEN 900 WHEN 91 THEN 800
+      WHEN 90 THEN 700 WHEN 89 THEN 650 WHEN 88 THEN 600 WHEN 87 THEN 550 ELSE 500 END
+    WHEN v_rarity = 'RARE' THEN 150
+    WHEN v_rarity = 'COMMON' THEN 25
+    ELSE 0
+  END;
   IF v_price = 0 THEN
     RAISE EXCEPTION 'Cette carte ne peut pas être vendue rapidement.' USING ERRCODE = 'P0001';
   END IF;

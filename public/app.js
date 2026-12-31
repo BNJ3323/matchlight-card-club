@@ -857,7 +857,7 @@ const packRitual = createPackRitual({
   renderCard: (card) => cardMarkup(card, 0, false),
   rarityLabel: (card) => RARITY_LABELS[card.rarity] || card.rarity,
   appRoot: elements.gameApp,
-  salePrice: (card) => (card.ownedBefore > 0 ? quickSellPrice(card.rarity) : 0),
+  salePrice: (card) => (card.ownedBefore > 0 ? quickSellPrice(card.rarity, card.rating) : 0),
   onSell: async (card) => {
     try {
       const result = await requestJson("/api/cards/quick-sell", { method: "POST", body: JSON.stringify({ cardId: card.id, count: 1 }) });
@@ -1037,7 +1037,7 @@ let quickSellCard = null;
 let quickSellArmed = null;
 function renderQuickSell(card, ownedCount) {
   const box = document.querySelector("#detailQuickSell");
-  const price = quickSellPrice(card.rarity);
+  const price = quickSellPrice(card.rarity, card.rating);
   quickSellCard = card;
   quickSellArmed = null;
   box.hidden = !(price > 0 && ownedCount > 0);
