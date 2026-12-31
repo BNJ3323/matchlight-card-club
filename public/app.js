@@ -267,7 +267,17 @@ async function startApp() {
       await showGame();
       return;
     }
-    const session = await requestJson("/api/auth/session");
+    // A hiccup on the server must not look like a logout: retry a couple of times before giving up.
+    let session;
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        session = await requestJson("/api/auth/session");
+        break;
+      } catch (error) {
+        if (attempt >= 2) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+      }
+    }
     const params = new URLSearchParams(location.search);
     const authError = params.get("auth_error");
     if (authError) history.replaceState(null, "", location.pathname);

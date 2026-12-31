@@ -268,3 +268,36 @@ test("Supabase signup refuses throwaway and alias addresses before calling Supab
   }
   assert.equal(calls, 0);
 });
+
+test("parallel requests with an expired access token share one refresh and keep the session", async () => {
+  const user = { id: "3e51e08a-518e-4d27-9482-ff95db7e2bb4", email: "club@example.test" };
+  let refreshes = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/auth/v1/user")) return new Response(JSON.stringify({ msg: "expired" }), { status: 401 });
+    if (url.endsWith("/auth/v1/token?grant_type=refresh_token")) {
+      refreshes += 1;
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      // Supabase rotates the token: a second use of the same one would end the session.
+      if (refreshes > 1) return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+      return new Response(JSON.stringify({ access_token: "new-access", refresh_token: "new-refresh", expires_in: 3600, user }), { status: 200 });
+    }
+    throw new Error(`Unexpected Supabase request: ${url}`);
+  };
+  const { baseUrl } = await startCloudServer(fetchImpl);
+  const ask = () => fetch(`${baseUrl}/api/auth/session`, { headers: { Cookie: "matchlight_access=old-access; matchlight_refresh=old-refresh" } });
+  const answers = await Promise.all([ask(), ask(), ask(), ask()]);
+  for (const answer of answers) assert.deepEqual(await answer.json(), { authenticated: true });
+  assert.equal(refreshes, 1);
+});
+
+test("a busy Supabase never logs the player out", async () => {
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/auth/v1/user")) return new Response("{}", { status: 429 });
+    if (url.endsWith("/auth/v1/token?grant_type=refresh_token")) return new Response("{}", { status: 429 });
+    throw new Error(`Unexpected Supabase request: ${url}`);
+  };
+  const { baseUrl } = await startCloudServer(fetchImpl);
+  const answer = await fetch(`${baseUrl}/api/auth/session`, { headers: { Cookie: "matchlight_access=a; matchlight_refresh=r" } });
+  assert.equal(answer.status, 502);
+  assert.doesNotMatch(answer.headers.get("set-cookie") || "", /Max-Age=0/);
+});

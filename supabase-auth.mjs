@@ -131,13 +131,49 @@ export function createSupabaseAuthHandler({ supabaseUrl, anonKey, publicUrl = ""
     return { response, payload };
   }
 
+  // The game fires many requests at once when it starts. With an expired access cookie, each of them used to
+  // refresh with the same refresh token: Supabase rotates it, sees the old one reused and ends the whole session.
+  // Now one refresh is shared by every request that carries the same token, and its result is kept briefly so
+  // late requests still holding the old cookie reuse it instead of refreshing again.
+  const refreshes = new Map();
+  const verified = new Map();
+  const REFRESH_MEMORY_MS = 60_000;
+  const VERIFIED_MEMORY_MS = 20_000;
+  const forget = (map, key, delay) => setTimeout(() => map.delete(key), delay).unref?.();
+
+  function refreshOnce(refreshToken) {
+    if (!refreshes.has(refreshToken)) {
+      const attempt = authRequest("token?grant_type=refresh_token", { body: { refresh_token: refreshToken } });
+      refreshes.set(refreshToken, attempt);
+      attempt.then(
+        (result) => {
+          // A failure is not kept: the next request may try again.
+          if (!result.response.ok) refreshes.delete(refreshToken);
+          else forget(refreshes, refreshToken, REFRESH_MEMORY_MS);
+        },
+        () => refreshes.delete(refreshToken)
+      );
+    }
+    return refreshes.get(refreshToken);
+  }
+
+  // Only an answer that says the token itself is dead may log the player out. A busy or failing Supabase
+  // (rate limit, 5xx) never does: the cookies stay and the next request retries.
+  const tokenIsDead = (status) => status === 400 || status === 401 || status === 403 || status === 404 || status === 422;
+
   async function getSession(request, response) {
     const accessToken = getCookie(request, ACCESS_COOKIE);
     const refreshToken = getCookie(request, REFRESH_COOKIE);
     if (accessToken) {
+      const known = verified.get(accessToken);
+      if (known) return { user: known, accessToken };
       const current = await authRequest("user", { method: "GET", accessToken });
-      if (current.response.ok) return { user: current.payload, accessToken };
-      if (current.response.status >= 500) {
+      if (current.response.ok) {
+        verified.set(accessToken, current.payload);
+        forget(verified, accessToken, VERIFIED_MEMORY_MS);
+        return { user: current.payload, accessToken };
+      }
+      if (current.response.status >= 500 || current.response.status === 429) {
         throw Object.assign(new Error("Supabase Auth could not verify the session."), { status: 502 });
       }
     }
@@ -145,11 +181,9 @@ export function createSupabaseAuthHandler({ supabaseUrl, anonKey, publicUrl = ""
       clearSessionCookies(request, response);
       return null;
     }
-    const refreshed = await authRequest("token?grant_type=refresh_token", {
-      body: { refresh_token: refreshToken }
-    });
+    const refreshed = await refreshOnce(refreshToken);
     if (!refreshed.response.ok) {
-      if (refreshed.response.status >= 500) {
+      if (!tokenIsDead(refreshed.response.status)) {
         throw Object.assign(new Error("Supabase Auth could not refresh the session."), { status: 502 });
       }
       clearSessionCookies(request, response);
@@ -265,6 +299,7 @@ export function createSupabaseAuthHandler({ supabaseUrl, anonKey, publicUrl = ""
         const accessToken = getCookie(request, ACCESS_COOKIE);
         clearSessionCookies(request, response);
         if (accessToken) {
+          verified.delete(accessToken);
           const result = await authRequest("logout", { accessToken });
           if (!result.response.ok && result.response.status >= 500) {
             throw Object.assign(new Error("La session locale est fermée, mais Supabase n’a pas confirmé la déconnexion."), { status: 502 });
