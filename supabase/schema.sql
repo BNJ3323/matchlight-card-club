@@ -1620,7 +1620,7 @@ BEGIN
     RAISE EXCEPTION 'Choisis un nombre d''exemplaires entre 1 et 500.' USING ERRCODE = '22023';
   END IF;
   SELECT rarity INTO v_rarity FROM public.cards WHERE id = p_card_id;
-  v_price := CASE v_rarity WHEN 'ELITE' THEN 400 WHEN 'RARE' THEN 150 WHEN 'COMMON' THEN 25 ELSE 0 END;
+  v_price := CASE v_rarity WHEN 'ICONIC' THEN 6000 WHEN 'ELITE' THEN 400 WHEN 'RARE' THEN 150 WHEN 'COMMON' THEN 25 ELSE 0 END;
   IF v_price = 0 THEN
     RAISE EXCEPTION 'Cette carte ne peut pas être vendue rapidement.' USING ERRCODE = 'P0001';
   END IF;

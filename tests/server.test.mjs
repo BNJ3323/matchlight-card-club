@@ -463,7 +463,7 @@ test("after ten packs a human check is required before the next one", async () =
   assert.equal((await open()).status, 201);
 });
 
-test("quick sale pays a fixed price by rarity, keeps the card of the team and refuses Icons", async () => {
+test("quick sale pays a fixed price by rarity, keeps the card of the team and pays Icons 6000", async () => {
   const { baseUrl, db } = await startTestServer();
   const sell = (cardId, count) => fetch(`${baseUrl}/api/cards/quick-sell`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardId, count }) });
   const credits = () => db.prepare("SELECT credits FROM wallets WHERE account_id = 'demo-club'").get().credits;
@@ -496,6 +496,12 @@ test("quick sale pays a fixed price by rarity, keeps the card of the team and re
   const icon = db.prepare("SELECT id FROM cards WHERE rarity = 'ICONIC' LIMIT 1").get();
   if (icon) {
     db.prepare("INSERT INTO collection_cards (account_id, card_id) VALUES ('demo-club', ?)").run(icon.id);
-    assert.equal((await sell(icon.id, 1)).status, 409);
+    assert.equal((await (await sell(icon.id, 1)).json()).earned, 6000);
+  }
+  // Galerie cards are still never bought back.
+  const gallery = db.prepare("SELECT id FROM cards WHERE rarity = 'GALLERY' LIMIT 1").get();
+  if (gallery) {
+    db.prepare("INSERT INTO collection_cards (account_id, card_id) VALUES ('demo-club', ?)").run(gallery.id);
+    assert.equal((await sell(gallery.id, 1)).status, 409);
   }
 });
