@@ -524,8 +524,8 @@ function getCollection(db) {
 // Quick sale: the game buys copies back at a fixed price by rarity. The last copy of a card that is
 // in the team stays: remove it from the team first.
 function quickSell(db, cardId, count) {
-  const card = db.prepare("SELECT rarity FROM cards WHERE id = ?").get(cardId);
-  const price = card ? quickSellPrice(card.rarity) : 0;
+  const card = db.prepare("SELECT rarity, rating FROM cards WHERE id = ?").get(cardId);
+  const price = card ? quickSellPrice(card.rarity, card.rating) : 0;
   if (!card || price === 0) throw Object.assign(new Error("Cette carte ne peut pas être vendue rapidement."), { status: 409 });
   const copies = db.prepare("SELECT id FROM collection_cards WHERE account_id = ? AND card_id = ? ORDER BY acquired_at DESC, id DESC").all(ACCOUNT_ID, cardId);
   if (copies.length === 0) throw Object.assign(new Error("Tu ne possèdes pas cette carte."), { status: 409 });
