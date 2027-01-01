@@ -459,7 +459,8 @@ export function createTeamView({ requestJson, setToast, getCards, escapeHtml, is
     pickerRemove.hidden = !lineup[zone][index];
     renderPicker();
     if (!dialog.open) dialog.showModal();
-    pickerSearch.focus();
+    // On a phone the keyboard would hide the list of players: the search is only focused with a mouse.
+    if (!window.matchMedia?.("(pointer: coarse)").matches) pickerSearch.focus();
   }
 
   function closePicker() {
