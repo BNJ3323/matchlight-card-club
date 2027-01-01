@@ -1,0 +1,21 @@
+# Jeu + HTTPS automatique (Caddy). Lancé depuis ce dossier : docker compose up -d --build
+services:
+  matchlight:
+    build: ../..
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "4173"
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [matchlight]
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+volumes:
+  caddy_data:
