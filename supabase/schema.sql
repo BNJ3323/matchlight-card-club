@@ -7918,3 +7918,60 @@ BEGIN
   EXECUTE v_def;
 END
 $patch$;
+
+-- Gallery: the progress screen used to re-read the whole `cards` table (34k rows) on every opening, several
+-- seconds each on the small database. The per-set totals now live in two small tables rebuilt every hour
+-- (and by hand after an import: SELECT public.matchlight_gallery_reindex()).
+CREATE TABLE IF NOT EXISTS public.gallery_card_index (
+  card_id text PRIMARY KEY, club_id text NOT NULL, league text, season text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS public.gallery_set_totals (
+  set_key text PRIMARY KEY, scope text NOT NULL, league text, club_id text, club text, season text,
+  weight integer NOT NULL, total integer NOT NULL
+);
+ALTER TABLE public.gallery_card_index ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gallery_set_totals ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.gallery_card_index, public.gallery_set_totals FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_gallery_reindex()
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $function$
+BEGIN
+  CREATE TEMP TABLE _gi ON COMMIT DROP AS
+    SELECT c.id AS card_id, c.club_id, cl.name AS club, cl.league,
+           coalesce(substring(c.edition FROM '(\d{4}/\d{2})$'), 'Icônes') AS season
+    FROM public.cards AS c JOIN public.clubs AS cl ON cl.id = c.club_id WHERE c.rarity <> 'GALLERY';
+  DELETE FROM public.gallery_card_index WHERE card_id IS NOT NULL;
+  INSERT INTO public.gallery_card_index SELECT card_id, club_id, league, season FROM _gi;
+  DELETE FROM public.gallery_set_totals WHERE set_key IS NOT NULL;
+  INSERT INTO public.gallery_set_totals
+    SELECT 'cs:' || club_id || ':' || season, 'cs', league, club_id, club, season, 1, count(*)::integer FROM _gi GROUP BY league, club_id, club, season
+    UNION ALL SELECT 'ls:' || league || ':' || season, 'ls', league, NULL, NULL, season, 2, count(*)::integer FROM _gi GROUP BY league, season
+    UNION ALL SELECT 'club:' || club_id, 'club', league, club_id, club, NULL, 3, count(*)::integer FROM _gi GROUP BY league, club_id, club
+    UNION ALL SELECT 'lg:' || league, 'lg', league, NULL, NULL, NULL, 10, count(*)::integer FROM _gi GROUP BY league;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_gallery_reindex() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_gallery_progress(p_account uuid)
+RETURNS TABLE (set_key text, scope text, league text, club_id text, club text, season text, weight integer, total integer, owned integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $function$
+  WITH own AS MATERIALIZED (
+    SELECT i.club_id, i.league, i.season, count(*)::integer AS n
+    FROM public.gallery_archive AS a JOIN public.gallery_card_index AS i ON i.card_id = a.card_id
+    WHERE a.account_id = p_account GROUP BY i.club_id, i.league, i.season),
+  lv AS MATERIALIZED (
+    SELECT 'cs'::text AS sc, club_id AS k1, season AS k2, sum(n)::integer AS n FROM own GROUP BY 1, 2, 3
+    UNION ALL SELECT 'ls', league, season, sum(n)::integer FROM own GROUP BY 1, 2, 3
+    UNION ALL SELECT 'club', club_id, NULL, sum(n)::integer FROM own GROUP BY 1, 2
+    UNION ALL SELECT 'lg', league, NULL, sum(n)::integer FROM own GROUP BY 1, 2)
+  SELECT t.set_key, t.scope, t.league, t.club_id, t.club, t.season, t.weight, t.total, coalesce(l.n, 0)::integer
+  FROM public.gallery_set_totals AS t
+  LEFT JOIN lv AS l ON l.sc = t.scope
+    AND l.k1 = (CASE t.scope WHEN 'cs' THEN t.club_id WHEN 'ls' THEN t.league WHEN 'club' THEN t.club_id ELSE t.league END)
+    AND l.k2 IS NOT DISTINCT FROM (CASE WHEN t.scope IN ('cs', 'ls') THEN t.season END);
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_gallery_progress(uuid) FROM PUBLIC, anon, authenticated;
+
+SELECT public.matchlight_gallery_reindex();
+SELECT cron.unschedule('gallery-reindex') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'gallery-reindex');
+SELECT cron.schedule('gallery-reindex', '7 * * * *', $cron$SELECT public.matchlight_gallery_reindex()$cron$);
