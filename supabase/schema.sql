@@ -4264,6 +4264,8 @@ AS $function$
     ELSE CASE p_pos
       WHEN 'ST' THEN 10.0 WHEN 'LW' THEN 8.0 WHEN 'RW' THEN 8.0 WHEN 'CAM' THEN 2.4 WHEN 'LM' THEN 2.0 WHEN 'RM' THEN 2.0
       WHEN 'CM' THEN 1.4 WHEN 'CDM' THEN 0.7 WHEN 'CB' THEN 0.25 WHEN 'LB' THEN 0.2 WHEN 'RB' THEN 0.2
+      -- A goalkeeper never scores.
+      WHEN 'GK' THEN 0.0
       ELSE 0.005 END
   END)::double precision;
 $function$;
