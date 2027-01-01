@@ -483,9 +483,9 @@ export function createSupabaseApiHandler({
   }
 
   // Gallery: archive of every card the club ever owned, sets by league / club / season, tokens and token store.
-  async function handleGallery(request, response, url, accessToken) {
+  async function handleGallery(request, response, url, user, accessToken) {
     if (request.method === "GET" && url.pathname === "/api/gallery") {
-      return sendJson(response, 200, await rpc("matchlight_gallery_overview", {}, { accessToken }));
+      return sendJson(response, 200, await readGallery(user, accessToken));
     }
     if (request.method === "GET" && url.pathname === "/api/gallery/cards") {
       const club = url.searchParams.get("club") || "";
@@ -605,8 +605,25 @@ export function createSupabaseApiHandler({
     return promise;
   }
 
+  // Same idea for the Gallery overview: one short-lived answer per player, dropped as soon as they change anything.
+  const GALLERY_TTL_MS = 10_000;
+  const galleries = new Map();
+  function readGallery(user, accessToken) {
+    const key = user?.id;
+    const hit = key && galleries.get(key);
+    if (hit && Date.now() - hit.at < GALLERY_TTL_MS) return hit.promise;
+    if (galleries.size > 500) for (const [k, v] of galleries) if (Date.now() - v.at >= GALLERY_TTL_MS) galleries.delete(k);
+    const promise = rpc("matchlight_gallery_overview", {}, { accessToken });
+    if (key) {
+      const entry = { at: Date.now(), promise };
+      galleries.set(key, entry);
+      promise.catch(() => { if (galleries.get(key) === entry) galleries.delete(key); });
+    }
+    return promise;
+  }
+
   return async (request, response, url, user, accessToken) => {
-    if (request.method !== "GET" && user?.id) forgetRanking(user.id);
+    if (request.method !== "GET" && user?.id) { forgetRanking(user.id); galleries.delete(user.id); }
     if (!accessToken) {
       throw Object.assign(new Error("Reconnecte-toi pour accéder à ton club."), { status: 401 });
     }
@@ -764,7 +781,7 @@ export function createSupabaseApiHandler({
     }
 
     if (url.pathname === "/api/gallery" || url.pathname.startsWith("/api/gallery/")) {
-      return handleGallery(request, response, url, accessToken);
+      return handleGallery(request, response, url, user, accessToken);
     }
 
     if (url.pathname === "/api/league-bets" || url.pathname === "/api/league-bets/cancel") {
