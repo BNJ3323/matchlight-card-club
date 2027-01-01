@@ -127,7 +127,7 @@ BEGIN
   END IF;
 
   INSERT INTO public.wallets (account_id, credits)
-  VALUES (v_user_id, 1200)
+  VALUES (v_user_id, 5000)
   ON CONFLICT (account_id) DO NOTHING;
 
   RETURN v_user_id;
