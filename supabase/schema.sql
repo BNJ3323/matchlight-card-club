@@ -7975,3 +7975,157 @@ REVOKE ALL ON FUNCTION public.matchlight_gallery_progress(uuid) FROM PUBLIC, ano
 SELECT public.matchlight_gallery_reindex();
 SELECT cron.unschedule('gallery-reindex') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'gallery-reindex');
 SELECT cron.schedule('gallery-reindex', '7 * * * *', $cron$SELECT public.matchlight_gallery_reindex()$cron$);
+
+-- Club state (/api/state, called by every open page): it used to write on every call (row locks on the free-pack
+-- stock and the human-check counter, two upserts, a full count of the cards table), which made it time out under
+-- load. Reading is now read-only; only opening a pack (p_take / p_consume) writes.
+CREATE TABLE IF NOT EXISTS public.catalog_stats (id boolean PRIMARY KEY DEFAULT true CHECK (id), cards integer NOT NULL);
+ALTER TABLE public.catalog_stats ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.catalog_stats FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.matchlight_catalog_refresh()
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $function$
+  INSERT INTO public.catalog_stats (id, cards) SELECT true, count(*)::integer FROM public.cards
+  ON CONFLICT (id) DO UPDATE SET cards = excluded.cards;
+$function$;
+REVOKE ALL ON FUNCTION public.matchlight_catalog_refresh() FROM PUBLIC, anon, authenticated;
+SELECT public.matchlight_catalog_refresh();
+SELECT cron.unschedule('catalog-refresh') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'catalog-refresh');
+SELECT cron.schedule('catalog-refresh', '12 * * * *', $cron$SELECT public.matchlight_catalog_refresh()$cron$);
+
+CREATE OR REPLACE FUNCTION public.matchlight_free_packs(p_account uuid, p_take boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $function$
+DECLARE
+  v_stock integer;
+  v_refilled timestamptz;
+  v_steps integer;
+  v_wait integer;
+BEGIN
+  IF NOT p_take THEN
+    -- Read only: the stock is worked out from the stored value and the clock, nothing is written.
+    SELECT f.stock, f.refilled_at INTO v_stock, v_refilled FROM public.free_pack_stock AS f WHERE f.account_id = p_account;
+    IF NOT FOUND THEN v_stock := 5; v_refilled := now(); END IF;
+    IF v_stock >= 5 THEN
+      v_refilled := now();
+    ELSE
+      v_steps := floor(extract(epoch FROM (now() - v_refilled)) / 600)::integer;
+      v_stock := least(5, v_stock + v_steps);
+      v_refilled := CASE WHEN v_stock >= 5 THEN now() ELSE v_refilled + make_interval(secs => v_steps * 600) END;
+    END IF;
+    RETURN jsonb_build_object(
+      'dailyPacksRemaining', v_stock,
+      'dailyPacksLimit', 5,
+      'nextFreePackInSeconds', CASE WHEN v_stock >= 5 THEN NULL
+        ELSE greatest(1, ceil(600 - extract(epoch FROM (now() - v_refilled)))::integer) END
+    );
+  END IF;
+
+  INSERT INTO public.free_pack_stock (account_id, stock, refilled_at)
+  VALUES (p_account, 5, now())
+  ON CONFLICT (account_id) DO NOTHING;
+
+  SELECT f.stock, f.refilled_at INTO v_stock, v_refilled
+  FROM public.free_pack_stock AS f
+  WHERE f.account_id = p_account
+  FOR UPDATE;
+
+  IF v_stock >= 5 THEN
+    v_refilled := now();
+  ELSE
+    v_steps := floor(extract(epoch FROM (now() - v_refilled)) / 600)::integer;
+    v_stock := least(5, v_stock + v_steps);
+    v_refilled := CASE WHEN v_stock >= 5 THEN now() ELSE v_refilled + make_interval(secs => v_steps * 600) END;
+  END IF;
+
+  IF v_stock <= 0 THEN
+    v_wait := ceil((600 - extract(epoch FROM (now() - v_refilled))) / 60)::integer;
+    RAISE EXCEPTION 'Plus de pack gratuit pour le moment : le prochain arrive dans % min. Les packs supplémentaires coûtent 100 crédits.', greatest(1, v_wait)
+      USING ERRCODE = 'P0001';
+  END IF;
+  IF v_stock >= 5 THEN v_refilled := now(); END IF;
+  v_stock := v_stock - 1;
+
+  UPDATE public.free_pack_stock SET stock = v_stock, refilled_at = v_refilled WHERE account_id = p_account;
+
+  RETURN jsonb_build_object(
+    'dailyPacksRemaining', v_stock,
+    'dailyPacksLimit', 5,
+    'nextFreePackInSeconds', CASE WHEN v_stock >= 5 THEN NULL
+      ELSE greatest(1, ceil(600 - extract(epoch FROM (now() - v_refilled)))::integer) END
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_human_count(p_account uuid, p_consume boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $function$
+DECLARE
+  v_count integer;
+BEGIN
+  IF NOT p_consume THEN
+    SELECT packs_since_check INTO v_count FROM public.human_checks WHERE account_id = p_account;
+    v_count := coalesce(v_count, 0);
+    RETURN jsonb_build_object('humanCheckRequired', v_count >= 10, 'packsUntilHumanCheck', greatest(0, 10 - v_count));
+  END IF;
+  INSERT INTO public.human_checks (account_id) VALUES (p_account) ON CONFLICT (account_id) DO NOTHING;
+  SELECT packs_since_check INTO v_count FROM public.human_checks WHERE account_id = p_account FOR UPDATE;
+  IF v_count >= 10 THEN
+    RAISE EXCEPTION 'HUMAN_CHECK_REQUIRED : vérifie que tu es un humain pour continuer à ouvrir des packs.' USING ERRCODE = 'P0001';
+  END IF;
+  v_count := v_count + 1;
+  UPDATE public.human_checks SET packs_since_check = v_count WHERE account_id = p_account;
+  RETURN jsonb_build_object('humanCheckRequired', v_count >= 10, 'packsUntilHumanCheck', greatest(0, 10 - v_count));
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.matchlight_state(p_day_key date DEFAULT CURRENT_DATE)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, auth AS $function$
+DECLARE
+  v_user_id uuid;
+  v_credits integer;
+  v_collection_count integer;
+  v_catalog_count integer;
+BEGIN
+  v_user_id := public.matchlight_ensure_account();
+  SELECT w.credits INTO v_credits FROM public.wallets AS w WHERE w.account_id = v_user_id;
+  SELECT count(*)::integer INTO v_collection_count FROM public.collection_cards AS cc WHERE cc.account_id = v_user_id;
+  SELECT s.cards INTO v_catalog_count FROM public.catalog_stats AS s;
+  IF v_catalog_count IS NULL THEN SELECT count(*)::integer INTO v_catalog_count FROM public.cards; END IF;
+  RETURN jsonb_build_object('credits', v_credits, 'collectionCount', v_collection_count, 'catalogCount', v_catalog_count)
+    || public.matchlight_free_packs(v_user_id, false) || public.matchlight_human_count(v_user_id, false);
+END;
+$function$;
+
+-- Every page calls this: skip the two upserts when the club already exists.
+CREATE OR REPLACE FUNCTION public.matchlight_ensure_account()
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, auth AS $function$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_email text := coalesce(auth.jwt() ->> 'email', '');
+  v_club_name text;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication is required.' USING ERRCODE = '28000';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.accounts WHERE id = v_user_id) AND EXISTS (SELECT 1 FROM public.wallets WHERE account_id = v_user_id) THEN
+    RETURN v_user_id;
+  END IF;
+
+  v_club_name := coalesce(
+    nullif(btrim(auth.jwt() -> 'user_metadata' ->> 'club_name'), ''),
+    'Club de ' || coalesce(nullif(split_part(v_email, '@', 1), ''), 'Matchlight')
+  );
+
+  INSERT INTO public.accounts (id, name)
+  VALUES (v_user_id, left(v_club_name, 80))
+  ON CONFLICT (id) DO NOTHING;
+  IF FOUND THEN
+    INSERT INTO public.league_queue (account_id) VALUES (v_user_id) ON CONFLICT DO NOTHING;
+  END IF;
+
+  INSERT INTO public.wallets (account_id, credits)
+  VALUES (v_user_id, 5000)
+  ON CONFLICT (account_id) DO NOTHING;
+
+  RETURN v_user_id;
+END;
+$function$;
