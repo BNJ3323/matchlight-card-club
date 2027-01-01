@@ -780,7 +780,7 @@ code { color: var(--dawn); font-family: Consolas, monospace; font-size: .95em; }
 .team-summary .has-warning strong { color: #ffcf6a; }
 .team-bench-title { margin: 0 0 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .team-bench { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 14px 8px; }
-.team-picker { width: min(560px, calc(100vw - 32px)); max-height: min(720px, calc(100vh - 48px)); padding: 0; border: 1px solid var(--line-strong); background: var(--black-soft); color: var(--white); }
+.team-picker { width: min(560px, calc(100vw - 32px)); max-height: min(720px, calc(100vh - 48px)); max-height: min(720px, calc(100dvh - 48px)); padding: 0; border: 1px solid var(--line-strong); background: var(--black-soft); color: var(--white); }
 .team-picker[open] { display: flex; flex-direction: column; }
 .team-picker::backdrop { background: rgba(5, 8, 17, .78); }
 .team-picker-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--line); }
@@ -789,7 +789,7 @@ code { color: var(--dawn); font-family: Consolas, monospace; font-size: .95em; }
 .team-picker-filters { display: flex; gap: 8px; padding: 12px 18px; }
 .team-picker-filters input, .team-picker-filters select { height: 40px; border: 1px solid var(--line-strong); background: var(--bg2); color: var(--white); padding: 0 10px; font: inherit; font-size: 12px; }
 .team-picker-filters input { flex: 1; min-width: 0; }
-.team-picker-list { list-style: none; margin: 0; padding: 0 18px 12px; overflow-y: auto; flex: 1; }
+.team-picker-list { list-style: none; margin: 0; padding: 0 18px 12px; overflow-y: auto; -webkit-overflow-scrolling: touch; /* `auto` basis: Safari on iPhone collapses a `flex: 1` (0%) list to zero height */ flex: 1 1 auto; min-height: 160px; }
 .team-pick { width: 100%; display: grid; grid-template-columns: 38px 1fr auto auto; gap: 10px; align-items: center; padding: 9px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--white); font: inherit; text-align: left; cursor: pointer; }
 .team-pick:hover:not(:disabled), .team-pick:focus-visible { background: rgba(255, 255, 255, .06); }
 .team-pick:disabled { opacity: .4; cursor: not-allowed; }
