@@ -1,0 +1,10 @@
+.git
+.github
+android
+node_modules
+tests
+data/matchlight.sqlite*
+.env
+.env.*
+!.env.example
+deploy
